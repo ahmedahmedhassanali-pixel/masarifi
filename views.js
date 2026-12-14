@@ -95,6 +95,7 @@ let lastRoute = null;
 function render(){
   ensureIds();
   migrateUncat();
+  attachUncatToOilOnce();
   fuel25Once();
   removeBrakeOnce();
   pinUndatedPayments();
@@ -843,7 +844,7 @@ function itemPayRows(k){
     const it = String(m.item || '').trim();
     return !!((nm && it === nm) || (it && maintItemKey(it) === k));
   }).slice().sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')))
-    .map(m => ({ date: String(m.date || ''), amount: Number(m.amount) || 0 }));
+    .map(m => ({ date: String(m.date || ''), amount: Number(m.amount) || 0, note: String(m.note || '') }));
 }
 function editMaintItemSheet(k){
   const it = { k:k, name:itemName(k) };
@@ -861,7 +862,7 @@ function editMaintItemSheet(k){
       </select></div>
       <div class="field"><label>دفعت (في الشهر ده)</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="${itemPaidMonth(k) ? money(itemPaidMonth(k)) : ''}" placeholder="\u2014"></div>
       ${itemPayRows(k).length ? `<div class="field"><label>الدفعات المسجلة على البند</label>
-        <div class="paylist">${itemPayRows(k).map(p => `<div class="payrow"><span>${p.date ? dmy(p.date) : 'بدون تاريخ'}</span><b class="num">${money(p.amount)}</b></div>`).join('')}</div></div>` : ''}
+        <div class="paylist">${itemPayRows(k).map(p => `<div class="payrow"><span>${p.date ? dmy(p.date) : (p.note === 'مرحّل' ? 'مرحّل' : 'بدون تاريخ')}</span><b class="num">${money(p.amount)}</b></div>`).join('')}</div></div>` : ''}
       <div class="field" style="margin-bottom:0"><label>آخر تغيير على عدّاد العربية</label>
         <input class="input" type="text" inputmode="numeric" data-mk="car" value="${(maintLastGet(k) || {}).car ? Math.round(maintLastGet(k).car) : ''}" placeholder="\u2014"></div>`, v => {
         const km = Number(v.km) || 0;

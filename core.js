@@ -61,6 +61,22 @@ function migrateUncat(){
   return false;
 }
 
+/* مرة واحدة: أي دفعة مش على بند = فلوس زيت مترحّلة → تتكتب على «زيت موتور» بعلامة «مرحّل» */
+function attachUncatToOilOnce(){
+  if (!DB.settings) DB.settings = {};
+  if (DB.settings.migUncatOil === 1) return false;
+  const oilName = (typeof itemName === 'function' ? itemName('oil') : '') || 'زيت موتور';
+  let n = 0;
+  (DB.maintenance || []).forEach(m => {
+    const it = String(m.item || '').trim();
+    const known = it && ((typeof maintItemKey === 'function' && maintItemKey(it)) || (typeof maintGrpKey === 'function' && maintGrpKey(it)));
+    if (!known) { m.item = oilName; m.date = ''; m.note = 'مرحّل'; n++; }
+  });
+  DB.settings.migUncatOil = 1;
+  if (n) { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch(e){} }
+  return n > 0;
+}
+
 /* مرة واحدة: سعر البنزين بقى 2.5 جنيه/كم */
 function fuel25Once(){
   if (!DB.settings) DB.settings = {};
