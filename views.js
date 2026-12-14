@@ -834,6 +834,15 @@ function addMaintItemSheet(grp){
         render();
       }, 'حفظ');
 }
+/* كل دفعات البند (بالتواريخ) — بتتعرض جوه شاشة البند بس */
+function itemPayRows(k){
+  const nm = itemName(k);
+  return (DB.maintenance || []).filter(m => {
+    const it = String(m.item || '').trim();
+    return !!((nm && it === nm) || (it && maintItemKey(it) === k));
+  }).slice().sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')))
+    .map(m => ({ date: String(m.date || ''), amount: Number(m.amount) || 0 }));
+}
 function editMaintItemSheet(k){
   const it = { k:k, name:itemName(k) };
   const ev = maintEvery()[k] || { km:0 };
@@ -849,6 +858,8 @@ function editMaintItemSheet(k){
         ${MAINT_GROUPS.map(g => `<option value="${g.k}" ${g.k === (cur.grp || 'maint') ? 'selected' : ''}>${g.name}</option>`).join('')}
       </select></div>
       <div class="field"><label>دفعت ${isOilsItem(k) ? '(إجمالي — الزيوت بتترحّل)' : '(في الشهر ده)'}</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="${itemPaidMonth(k) ? money(itemPaidMonth(k)) : ''}" placeholder="\u2014"></div>
+      ${itemPayRows(k).length ? `<div class="field"><label>الدفعات المسجلة على البند</label>
+        <div class="paylist">${itemPayRows(k).map(p => `<div class="payrow"><span>${p.date ? dmy(p.date) : 'بدون تاريخ'}</span><b class="num">${money(p.amount)}</b></div>`).join('')}</div></div>` : ''}
       <div class="field" style="margin-bottom:0"><label>آخر تغيير على عدّاد العربية</label>
         <input class="input" type="text" inputmode="numeric" data-mk="car" value="${(maintLastGet(k) || {}).car ? Math.round(maintLastGet(k).car) : ''}" placeholder="\u2014"></div>`, v => {
         const km = Number(v.km) || 0;
@@ -1125,24 +1136,15 @@ function viewMaint(){
     return e > 0 ? e : payFor(it.k);
   };
   const grpVal = g => items.filter(i => i.grp === g.k).reduce((a,it) => a + itemVal(it), 0) + payFor(g.k);
-  /* سطر الدفعة بيظهر بس لو فيه معلومة زيادة: أكتر من دفعة، أو دفعة جزئية */
-  const payLinesFor = (list, val) => {
-    if (!list.length) return '';
-    if (list.length === 1 && Math.abs((Number(list[0].amount) || 0) - (Number(val) || 0)) < 0.005) return '';
-    return list.map(p => payLine(p)).join('');
-  };
   /* التفصيل: كل قسم بفلوسه، وتحته كل بند بفلوسه، وتحت كل بند دفعاته باسمها */
   const brk = MAINT_GROUPS.map(g => {
     const kids = items.filter(i => i.grp === g.k);
     if (!kids.length) return '';
     const gPays = pays.filter(p => p.key === g.k);
     return `<div class="brk-g"><span>${esc(g.name)}</span><b class="num">${money(grpVal(g))}</b></div>` +
-      payLinesFor(gPays, grpVal(g)) +
       kids.map(it => {
         const iv = itemVal(it);
-        const iPays = pays.filter(p => p.key === it.k);
-        return `<div class="brk-i"><span>${esc(itemName(it.k))}</span><b class="num">${iv > 0 ? money(iv) : '\u2014'}</b></div>` +
-          payLinesFor(iPays, iv);
+        return `<div class="brk-i"><span>${esc(itemName(it.k))}</span><b class="num">${iv > 0 ? money(iv) : '\u2014'}</b></div>`;
       }).join('');
   }).join('');
   const others = pays.filter(p => p.key === 'other');
@@ -1155,7 +1157,7 @@ function viewMaint(){
       <div class="eq-row"><span>المدفوع</span><b class="num pd">${money(allPaid)}</b></div>
       <div class="mbar"><i style="width:${allEst ? Math.min(100, Math.round(allPaid / allEst * 100)) : 0}%"></i></div>
       <div class="eq-row big"><span>المتبقي</span><b class="num">${money(allRem)}</b></div>
-      <div class="brk">${brk}${others.length ? `<div class="brk-g"><span>دفعات غير مصنفة</span><b class="num">${money(paid.other)}</b></div>` + payLinesFor(others, paid.other) : ''}</div>
+      <div class="brk">${brk}${others.length ? `<div class="brk-g"><span>دفعات غير مصنفة</span><b class="num">${money(paid.other)}</b></div>` : ''}</div>
     </div>
     <div class="mcards">${MAINT_GROUPS.map(groupBlock).join('')}</div>
 `;

@@ -757,3 +757,9 @@ html.sheet-open body, body.sheet-open{height:100%}
 .remind .rt i{font-size:12px;color:#9A7B1F;font-style:normal;font-weight:600}
 .remind .rc{color:#C9A227;font-weight:800}
 .remind-x{width:34px;border:1px solid #F0DFAE;background:#fff;border-radius:12px;color:#A98C2E;cursor:pointer;font-size:14px}
+
+/* ---------- دفعات البند جوه شاشة التعديل ---------- */
+.paylist{border:1px solid #EDF1F4;border-radius:12px;padding:4px 10px;background:#FAFCFD}
+.payrow{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 0;font-size:13px;font-weight:600;color:#63737C;border-bottom:1px solid #F1F5F7}
+.payrow:last-child{border-bottom:0}
+.payrow b{font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
