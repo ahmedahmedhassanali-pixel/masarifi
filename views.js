@@ -467,18 +467,31 @@ function fmtOdo(v){
   const n = numv(v);
   return isNaN(n) ? String(v) : money(n);
 }
-/* تذكير النسخة الاحتياطية: لو عدّى 30 يوم من غير تصدير */
+/* تذكير النسخة الاحتياطية: مرة واحدة في اليوم بحد أقصى، ويختفي أول ما ينزّل نسخة */
+let _remindShownToday = false;   /* ظهر في الجلسة دي */
+function localDayOfStamp(v){
+  if (!v) return '';
+  const ms = new Date(v).getTime();
+  if (!ms || isNaN(ms)) return '';
+  const d = new Date(ms);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
 function backupReminderHTML(){
-  const last = localStorage.getItem('masarifi.lastExcel') || '';
-  const lastMs = last ? new Date(last).getTime() : 0;
-  const days = lastMs ? Math.floor((Date.now() - lastMs) / 86400000) : null;
-  if (days !== null && days < 30) return '';
-  const snooze = localStorage.getItem('masarifi.remindSnooze') || '';
-  if (snooze && snooze >= todayISO()) return '';
+  const today = todayISO();
+  /* نزّل نسخة النهاردة → يختفي على طول */
+  if (localDayOfStamp(localStorage.getItem('masarifi.lastExcel') || '') === today) return '';
+  /* قال «بعدين» النهاردة → يختفي لحد بكرة */
+  if ((localStorage.getItem('masarifi.remindSnooze') || '') === today) return '';
+  if (!_remindShownToday) {
+    /* ظهر قبل كده النهاردة في فتحة تانية → مايتكررش */
+    if ((localStorage.getItem('masarifi.remindDay') || '') === today) return '';
+    try { localStorage.setItem('masarifi.remindDay', today); } catch(e){}
+    _remindShownToday = true;
+  }
   return `<div class="remind">
       <button class="remind-main" data-act="goBackup">
         <span class="ri">!</span>
-        <span class="rt"><b>${days === null ? 'لسه ما عملتش نسخة احتياطية' : 'بقالك ' + days + ' يوم من غير نسخة'}</b><i>نزّل نسخة الإكسل بإيدك</i></span>
+        <span class="rt"><b>لسه ما نزّلتش نسخة النهاردة</b><i>نزّل نسخة الإكسل بإيدك</i></span>
         <span class="rc">\u2039</span>
       </button>
       <button class="remind-x" data-act="snoozeRemind" aria-label="بعدين">✕</button>
@@ -1607,9 +1620,8 @@ document.addEventListener('click', e => {
   if (act === 'openMonths') return openMonthsSheet();
   if (act === 'goBackup') return go('#/backup');
   if (act === 'snoozeRemind') {
-    const d = new Date(); d.setDate(d.getDate() + 7);
-    const iso = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
-    try { localStorage.setItem('masarifi.remindSnooze', iso); } catch(e){}
+    /* «بعدين» = يختفي لليوم ده بس، ويرجع بكرة */
+    try { localStorage.setItem('masarifi.remindSnooze', todayISO()); } catch(e){}
     render(); return;
   }
   if (act === 'exportClosed') {
