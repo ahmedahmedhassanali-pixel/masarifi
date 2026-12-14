@@ -219,7 +219,7 @@ function dbForPeriod(from, to){
   const months = workMonths();
   const firstStart = months.length ? months[0].start : from;
   const days = DB.days.filter(d => d.date >= from && d.date <= to);
-  const variable = DB.variable.filter(v => !v.date || (v.date >= from && v.date <= to));
+  const variable = DB.variable.filter(v => !v.date ? (from === firstStart) : (v.date >= from && v.date <= to));
   const maintenance = DB.maintenance.filter(m => {
     const dt = String(m.date || '');
     const k = maintItemKey(m.item) || maintGrpKey(m.item);
@@ -234,15 +234,15 @@ function dbForPeriod(from, to){
 }
 /* تنفيذ دالة والتطبيق شايف داتا محددة (للتصدير) */
 function withDB(tmp, fn){ const saved = DB; DB = tmp; try { return fn(); } finally { DB = saved; } }
-function xlsxNameMonth(){
-  const per = periodGet();
+function xlsxNameRange(per){
   return 'masarifi-' + (per.from || todayISO()) + '_' + (per.to || todayISO()) + '.xlsx';
 }
-async function exportExcelNow(quiet, scope){
+function xlsxNameMonth(){ return xlsxNameRange(periodGet()); }
+async function exportExcelNow(quiet, scope, rng){
   scope = scope || 'all';
-  const per = periodGet();
+  const per = (rng && rng.from) ? { from: rng.from, to: rng.to || rng.from } : periodGet();
   const tmp = (scope === 'month') ? dbForPeriod(per.from, per.to) : DB;
-  const name = (scope === 'month') ? xlsxNameMonth() : xlsxName();
+  const name = (scope === 'month') ? xlsxNameRange(per) : xlsxName();
   try {
     const r = await HIS.build(tmp, await hisTemplate());
     saveBlob(r.blob, name);
@@ -302,7 +302,7 @@ async function runDailyCopy(silent){
   try { b64 = await hisBase64(); } catch(e){ try { b64 = xlsxBase64(); } catch(e2){} }
   try {
     s.items.unshift({ at: new Date().toISOString(), b64 });
-    s.items = s.items.slice(0, 5);
+    s.items = s.items.slice(0, 2);
     s.last = new Date().toISOString();
     saveDailyState(s);
   } catch(e){ /* الملف هينزل على أي حال */ }
@@ -410,30 +410,9 @@ function viewBackup(){
       </div>
     </div>
 
-    <div class="card">
-      <div class="between">
-        <div>
-          <div style="font-weight:800;font-size:18px">نسخة يومية تلقائية</div>
-        </div>
-        <button class="switch ${dl.on?'on':''}" data-act="toggleDaily"><i></i></button>
-      </div>
-      <div class="between" style="margin-top:10px"><span class="muted small">آخر نسخة يومية</span><b class="small">${whenStr(dl.last)}</b></div>
-      ${dl.items.length ? dl.items.map((it,i) => `
-        <div class="item">
-          <div class="avatar" style="font-size:12px">XLS</div>
-          <div class="stack" style="flex:1"><div class="t" style="font-size:15px">${it.at.slice(0,10)}</div><div class="s">محفوظة جوا التطبيق</div></div>
-          <button class="btn sm soft" data-act="dlDaily" data-i="${i}">تنزيل</button>
-        </div>`).join('') : `<div class="empty">لسه مفيش نسخة يومية</div>`}
-    </div>
-
-    <div class="card">
-      <div style="font-weight:800;font-size:18px;margin-bottom:4px">نسخة الشهر (إكسيل)</div>
-      ${monthlyState().items.length ? monthlyState().items.map((it,i) => `
-        <div class="item">
-          <div class="avatar" style="font-size:12px">XLS</div>
-          <div class="stack" style="flex:1"><div class="t" style="font-size:15px">شهر ${Number(it.ym.slice(5,7))}</div><div class="s">${whenStr(it.at)}</div></div>
-          <button class="btn sm soft" data-act="dlMonthly" data-i="${i}">تنزيل</button>
-        </div>`).join('') : `<div class="empty">بتتعمل لوحدها أول يوم في الشهر</div>`}
+    <div class="card" style="background:#FFFDF3;border-color:#F3E7C2">
+      <div style="font-weight:800;font-size:16px;margin-bottom:4px">مفيش نسخ تلقائية</div>
+      <div class="muted small" style="line-height:1.6">التطبيق مش بيحفظ نسخ لوحده. بنفكّرك أول ما تقفل شهر، وكمان لو عدّى شهر من غير نسخة — وتنزّل النسخة بإيدك من هنا.</div>
     </div>
 
     <div class="card">
@@ -453,9 +432,10 @@ function viewBackup(){
 
     <div class="card">
       <div class="between" style="margin-bottom:6px">
-        <div style="font-weight:800;font-size:18px">نسخ تلقائية</div>
+        <div style="font-weight:800;font-size:18px">نقط استرجاع جوه التطبيق</div>
         <span class="pill green">${snaps.length} نسخة</span>
       </div>
+      <div class="muted tiny" style="margin-bottom:8px">دي مش نسخ ملفات — دي لقطات سريعة للسجلات عشان تقدر ترجّع خطوة بالغلط.</div>
       ${snaps.length ? snaps.slice(0,5).map((s,i) => `
         <div class="item">
           <div class="avatar" style="background:#EEF2F5;color:#5A6B75">↺</div>

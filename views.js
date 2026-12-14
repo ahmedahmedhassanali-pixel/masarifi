@@ -96,6 +96,7 @@ function render(){
   ensureIds();
   migrateUncat();
   pinUndatedPayments();
+  pinUndatedVariable();
   const h = location.hash || '#/today';
   const parts = h.replace(/^#\//,'').split('/');
   const route = parts[0] || 'today';
@@ -198,6 +199,7 @@ function applyMonthStart(start){
   const ms = workMonths();
   const i = monthIdxNow();
   const cur = ms[i];
+  let closed = null;
   if (cur && start === cur.start) { toast('الشهر بيبدأ من ' + dmy(start)); return; }
   if (cur && start < cur.start) {
     /* بداية أبكر: الشهر الحالي يبدأ من التاريخ الجديد، واللي قبله يقفل قبله بيوم */
@@ -205,7 +207,7 @@ function applyMonthStart(start){
     if (i > 0) ms[i - 1].end = addDays(start, -1);
   } else {
     /* بداية بعد بداية الشهر الحالي: الشهر الحالي يقفل قبل التاريخ، وشهر جديد يبدأ منه */
-    if (cur && !cur.end) cur.end = addDays(start, -1);
+    if (cur && !cur.end) { cur.end = addDays(start, -1); closed = { from: cur.start, to: cur.end }; }
     ms.push({ start: start, end: null });
   }
   ms.sort((a,b)=> String(a.start) < String(b.start) ? -1 : 1);
@@ -213,8 +215,9 @@ function applyMonthStart(start){
   const ni = ms.findIndex(m => m.start === start);
   DB.settings.monthIdx = ni >= 0 ? ni : ms.length - 1;
   saveDB();
-  toast('الشهر بقى من ' + dmy(start));
   render();
+  if (closed) { monthClosedSheet(closed); return; }
+  toast('الشهر بقى من ' + dmy(start));
   openMonthsSheet();
 }
 function logPeriod(){
@@ -455,12 +458,49 @@ function fmtOdo(v){
   const n = numv(v);
   return isNaN(n) ? String(v) : money(n);
 }
+/* تذكير النسخة الاحتياطية: لو عدّى 30 يوم من غير تصدير */
+function backupReminderHTML(){
+  const last = localStorage.getItem('masarifi.lastExcel') || '';
+  const lastMs = last ? new Date(last).getTime() : 0;
+  const days = lastMs ? Math.floor((Date.now() - lastMs) / 86400000) : null;
+  if (days !== null && days < 30) return '';
+  const snooze = localStorage.getItem('masarifi.remindSnooze') || '';
+  if (snooze && snooze >= todayISO()) return '';
+  return `<div class="remind">
+      <button class="remind-main" data-act="goBackup">
+        <span class="ri">!</span>
+        <span class="rt"><b>${days === null ? 'لسه ما عملتش نسخة احتياطية' : 'بقالك ' + days + ' يوم من غير نسخة'}</b><i>نزّل نسخة الإكسل بإيدك</i></span>
+        <span class="rc">\u2039</span>
+      </button>
+      <button class="remind-x" data-act="snoozeRemind" aria-label="بعدين">✕</button>
+    </div>`;
+}
+/* أول ما يقفل شهر: نعرضله ينزّل نسخته */
+function monthClosedSheet(rng){
+  closeModal();
+  const wrap = document.createElement('div');
+  wrap.className = 'drawer-wrap'; wrap.id = 'modalWrap';
+  wrap.innerHTML = `
+    <div class="drawer-bg" data-act="closeModal"></div>
+    <div class="sheet">
+      <div class="sheet-h">قفلت شهر ${dmy(rng.from)} \u2190 ${dmy(rng.to)}</div>
+      <div class="sheet-b">
+        <div class="muted small" style="line-height:1.75">قبل ما تبدأ الشهر الجديد، نزّل نسخة إكسل للشهر اللي قفلته — التطبيق مش بيحفظ نسخ لوحده.</div>
+      </div>
+      <div class="btn-row" style="margin-top:6px">
+        <button class="btn" data-act="exportClosed" data-from="${rng.from}" data-to="${rng.to}">تنزيل نسخة الشهر</button>
+        <button class="btn ghost" data-act="closeModal">بعدين</button>
+      </div>
+    </div>`;
+  document.getElementById('app').appendChild(wrap);
+}
 function viewToday(){
   if (!S.draft) S.draft = blankDay();
   const d = S.draft;
   const c2 = calcDay(S.draft);
   const per = periodGet();
   viewEl.innerHTML = `
+    ${backupReminderHTML()}
     <button class="log-pill period-pill" data-act="openMonths">
       <span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5.2" width="17" height="15.3" rx="2.6"/><path d="M3.5 10.2h17M8 3v3.4M16 3v3.4"/></svg></span>
       <span>الشهر</span>
@@ -574,7 +614,7 @@ function expensesHTML(){
             </button>
             <div class="stack" style="flex:1">
               <div class="t">${esc(f.name)}</div>
-              <div class="s">${f.paid ? 'مدفوع' : 'لسه'} · كل شهر 1</div>
+              <div class="s">${f.paid ? 'مدفوع' : 'لسه'} · كل شهر</div>
             </div>
             <b class="num">${money(f.amount)}</b>
             <button class="iact" data-act="editFixed" data-id="${f.id}" aria-label="تعديل">${IC_EDIT}</button>
@@ -808,7 +848,7 @@ function editMaintItemSheet(k){
       <div class="field"><label>القسم</label><select class="input" data-mk="grp">
         ${MAINT_GROUPS.map(g => `<option value="${g.k}" ${g.k === (cur.grp || 'maint') ? 'selected' : ''}>${g.name}</option>`).join('')}
       </select></div>
-      <div class="field"><label>دفعت (إجمالي على البند)</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="${itemPaid(k) ? money(itemPaid(k)) : ''}" placeholder="\u2014"></div>
+      <div class="field"><label>دفعت ${isOilsItem(k) ? '(إجمالي — الزيوت بتترحّل)' : '(في الشهر ده)'}</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="${itemPaidMonth(k) ? money(itemPaidMonth(k)) : ''}" placeholder="\u2014"></div>
       <div class="field" style="margin-bottom:0"><label>آخر تغيير على عدّاد العربية</label>
         <input class="input" type="text" inputmode="numeric" data-mk="car" value="${(maintLastGet(k) || {}).car ? Math.round(maintLastGet(k).car) : ''}" placeholder="\u2014"></div>`, v => {
         const km = Number(v.km) || 0;
@@ -831,14 +871,30 @@ function editMaintItemSheet(k){
         if (oldNm && newNm && oldNm !== newNm) {
           (DB.maintenance || []).forEach(m => { if (String(m.item || '').trim() === oldNm) m.item = newNm; });
         }
-        const paidWas = itemPaid(k);
+        /* «دفعت» بيعدّل دفعات الشهر الحالي بس — دفعات الشهور التانية ما تتلمسش */
+        const scopeAll = isOilsItem(k);
+        const paidWas = scopeAll ? itemPaid(k) : itemPaidMonth(k);
         const paidIn = (v.paid === '' || v.paid == null) ? 0 : (numv(v.paid) || 0);
         if (Math.round(paidIn * 100) !== Math.round(paidWas * 100)) {
-          DB.maintenance = (DB.maintenance || []).filter(m => {
+          const per = periodGet();
+          const ms0 = workMonths();
+          const firstStart = ms0.length ? ms0[0].start : '';
+          const mine = m => {
             const it = String(m.item || '').trim();
-            return !((newNm && it === newNm) || (it && maintItemKey(it) === k));
-          });
-          if (paidIn > 0) DB.maintenance.push({ date: todayISO(), item: newNm, amount: paidIn, note: '' });
+            return !!((newNm && it === newNm) || (it && maintItemKey(it) === k));
+          };
+          const inScope = m => {
+            if (scopeAll) return true;
+            const dt = String(m.date || '');
+            if (!dt) return per.from === firstStart;
+            return dt >= per.from && dt <= per.to;
+          };
+          DB.maintenance = (DB.maintenance || []).filter(m => !(mine(m) && inScope(m)));
+          if (paidIn > 0) {
+            const today = todayISO();
+            const dt = (per.from && per.to && today >= per.from && today <= per.to) ? today : (per.from || today);
+            DB.maintenance.push({ date: dt, item: newNm, amount: paidIn, note: '' });
+          }
         }
         /* العد بيبدأ من عدّاد العربية الحالي أول مرة، أو لما يغيّر «كل كم» */
         const prev = maintLastGet(k) || {};
@@ -1014,6 +1070,15 @@ function maintPaymentsIn(){
   });
   return out;
 }
+/* مدفوع البند في الشهر الحالي بس (الزيوت بتترحّل فبنجمع كل حاجة) */
+function isOilsItem(k){
+  const it = maintItems().filter(x => x.k === k)[0];
+  return !!(it && it.grp === 'oils');
+}
+function itemPaidMonth(k){
+  if (isOilsItem(k)) return itemPaid(k);
+  return maintPaymentsIn().filter(p => p.key === k).reduce((a,p) => a + (Number(p.amount) || 0), 0);
+}
 const IC_EDIT = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 const IC_TRASH = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
 function viewMaint(){
@@ -1053,23 +1118,30 @@ function viewMaint(){
     if (!kids.length) return '';
     return `<div class="glab"><span>${esc(g.name)}<button class="gadd" data-act="addMaintItem" data-grp="${g.k}" type="button" aria-label="بند جديد">+</button></span></div>` + kids.map(itemCard).join('');
   };
+  /* مبلغ البند = التقديري، ولو مفيش تقدير يبقى اللي اتدفع فعلاً */
+  const payFor = k => pays.filter(p => p.key === k).reduce((a,p) => a + (Number(p.amount) || 0), 0);
+  const itemVal = it => {
+    const e = Number(est[it.k]) || 0;
+    return e > 0 ? e : payFor(it.k);
+  };
+  const grpVal = g => items.filter(i => i.grp === g.k).reduce((a,it) => a + itemVal(it), 0) + payFor(g.k);
   /* التفصيل: كل قسم بفلوسه، وتحته كل بند بفلوسه، وتحت كل بند دفعاته باسمها */
   const brk = MAINT_GROUPS.map(g => {
     const kids = items.filter(i => i.grp === g.k);
     if (!kids.length) return '';
-    const ge = kids.reduce((a,it) => a + (Number(est[it.k]) || 0), 0);
     const gPays = pays.filter(p => p.key === g.k);
-    return `<div class="brk-g"><span>${esc(g.name)}</span><b class="num">${money(ge)}</b></div>` +
+    return `<div class="brk-g"><span>${esc(g.name)}</span><b class="num">${money(grpVal(g))}</b></div>` +
       gPays.map(p => payLine(p)).join('') +
       kids.map(it => {
-        const ie = Number(est[it.k]) || 0;
+        const iv = itemVal(it);
         const iPays = pays.filter(p => p.key === it.k);
-        return `<div class="brk-i"><span>${esc(itemName(it.k))}</span><b class="num">${ie > 0 ? money(ie) : '\u2014'}</b></div>` +
+        return `<div class="brk-i"><span>${esc(itemName(it.k))}</span><b class="num">${iv > 0 ? money(iv) : '\u2014'}</b></div>` +
           iPays.map(p => payLine(p)).join('');
       }).join('');
   }).join('');
   const others = pays.filter(p => p.key === 'other');
-  const allEst = Number(est.total) || 0, allPaid = Number(paid.total) || 0, allRem = Math.round(allEst - allPaid);
+  const allEst = MAINT_GROUPS.reduce((a,g) => a + grpVal(g), 0);
+  const allPaid = Number(paid.total) || 0, allRem = allEst - allPaid;
   viewEl.innerHTML = `
     <div class="card mcardB">
       <div class="k">إجمالي الصيانة والزيوت</div>
@@ -1410,6 +1482,18 @@ document.addEventListener('click', e => {
   }
   if (act === 'addMaintItem') return addMaintItemSheet(el.dataset.grp);
   if (act === 'openMonths') return openMonthsSheet();
+  if (act === 'goBackup') return go('#/backup');
+  if (act === 'snoozeRemind') {
+    const d = new Date(); d.setDate(d.getDate() + 7);
+    const iso = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    try { localStorage.setItem('masarifi.remindSnooze', iso); } catch(e){}
+    render(); return;
+  }
+  if (act === 'exportClosed') {
+    const rng = { from: el.dataset.from, to: el.dataset.to };
+    closeModal();
+    return exportExcelNow(false, 'month', rng);
+  }
   if (act === 'pickMonth') {
     DB.settings.monthIdx = Number(el.dataset.i) || 0;
     saveDB(); closeModal(); toast('الشهر: ' + periodLabel()); render(); return;
@@ -1539,7 +1623,7 @@ function boot(){
   syncSheetLock();
   const q = new URLSearchParams(location.search);
   if (q.get('demo') === 'menu') drawer.hidden = false;
-  if (!q.has('demo') && typeof maybeDailyCopy === 'function') setTimeout(maybeDailyCopy, 1200);
-  if (!q.has('demo') && typeof maybeMonthlyBackup === 'function') setTimeout(async () => { const made = await maybeMonthlyBackup(); if (made) render(); }, 1800);
+  /* مفيش نسخ تلقائية: التنزيل بإيده، والتطبيق بس بيفكّره */
+  try { localStorage.removeItem('masarifi.daily.v1'); } catch(e){}
 }
 if (document.readyState === 'complete') boot(); else window.addEventListener('load', boot);

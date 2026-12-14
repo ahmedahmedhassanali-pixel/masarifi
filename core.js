@@ -85,6 +85,20 @@ function pinUndatedPayments(){
   return changed;
 }
 
+/* مصروف متغير من غير تاريخ: يتثبت على أول شهر شغل عشان ما يتكررش في كل شهر */
+function pinUndatedVariable(){
+  if (!DB.settings) DB.settings = {};
+  if (DB.settings.migPinVar === 1) return false;
+  let firstStart = '';
+  try { const ms = workMonths(); firstStart = ms.length ? ms[0].start : ''; } catch(e){}
+  if (!firstStart) return false;
+  let changed = false;
+  (DB.variable || []).forEach(v => { if (!v.date) { v.date = firstStart; changed = true; } });
+  DB.settings.migPinVar = 1;
+  try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch(e){}
+  return changed;
+}
+
 /* كل سجل لازم يكون ليه id — بيانات ملف الاستعادة والشيت بتيجي من غير id */
 function ensureIds(){
   let changed = false;
@@ -289,8 +303,12 @@ function monthFirsts(from, to){
 }
 function fixedIn(from, to){ return fixedTotal() * monthFirsts(from, to).length; }
 function varIn(from, to){
-  return DB.variable.filter(v => !v.date || ((!from || v.date >= from) && (!to || v.date <= to)))
-    .reduce((a, v) => a + varItemsTotal(v), 0);
+  const ms = workMonths();
+  const firstStart = ms.length ? ms[0].start : '';
+  return DB.variable.filter(v => {
+    if (!v.date) return !from || from === firstStart;   /* بدون تاريخ: أول شهر بس */
+    return (!from || v.date >= from) && (!to || v.date <= to);
+  }).reduce((a, v) => a + varItemsTotal(v), 0);
 }
 function undatedCount(){ return DB.variable.filter(v => !v.date).length; }
 function reportRange(from, to){

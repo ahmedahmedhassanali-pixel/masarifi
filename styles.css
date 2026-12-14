@@ -747,3 +747,13 @@ html.sheet-open body, body.sheet-open{height:100%}
 .iact{width:34px;height:34px;border:0;border-radius:10px;background:#F1F5F7;color:#63737C;display:grid;place-items:center;cursor:pointer;padding:0}
 .iact:active{transform:translateY(1px)}
 .iact.del{background:#FDF1F0;color:#C0392B}
+
+/* ---------- تذكير النسخة الاحتياطية ---------- */
+.remind{display:flex;align-items:stretch;gap:6px;margin:0 0 12px}
+.remind-main{flex:1;display:flex;align-items:center;gap:10px;background:#FFF8E6;border:1px solid #F0DFAE;border-radius:16px;padding:11px 13px;cursor:pointer;text-align:right}
+.remind .ri{width:26px;height:26px;border-radius:99px;background:#E0A800;color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;flex:none}
+.remind .rt{flex:1;display:flex;flex-direction:column;gap:2px}
+.remind .rt b{font-size:13.5px;color:#7A5B00;font-weight:800}
+.remind .rt i{font-size:12px;color:#9A7B1F;font-style:normal;font-weight:600}
+.remind .rc{color:#C9A227;font-weight:800}
+.remind-x{width:34px;border:1px solid #F0DFAE;background:#fff;border-radius:12px;color:#A98C2E;cursor:pointer;font-size:14px}
