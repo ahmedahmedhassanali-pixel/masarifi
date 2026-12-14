@@ -161,7 +161,7 @@ function logDays(){
   const today = todayISO();
   const ds = ((!p.from && !p.to) ? DB.days.slice()
     : DB.days.filter(d => (!p.from || d.date >= p.from) && (!p.to || d.date <= p.to)))
-    .filter(d => d.date < today);   /* يوم النهاردة بيتسجل في السجل بكرة، مش وهو شغّال */
+    .filter(d => d.date <= today);   /* النهاردة بيظهر في السجل زي أي يوم */
   return ds.sort((a,b)=> a.date < b.date ? 1 : -1);
 }
 function logRangeDays(){ return logDays(); }
@@ -254,7 +254,7 @@ function logRowsHTML(){
       ${statCard('إجمالي أوبر', money(t.uber))}
       ${statCard('صافي الربح', money(t.profit), 'green')}
     </div>
-    ${DB.days.some(d => d.date === todayISO()) ? `<div class="muted small" style="margin:0 0 10px">يوم النهاردة لسه في تبويب «اليوم» — هينزل هنا بكرة.</div>` : ''}
+    ${DB.days.some(d => d.date === todayISO()) ? `<div class="muted small" style="margin:0 0 10px">النهاردة لسه مفتوح — أي تعديل عليه بيتحفظ على طول.</div>` : ''}
     <div class="log-head"><span class="t">الأيام</span><em>${days.length}</em></div>
     ${days.length ? '' : '<div class="empty">مفيش أيام</div>'}
     ${days.map(d => {
