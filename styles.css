@@ -775,3 +775,9 @@ html.sheet-open body, body.sheet-open{height:100%}
 .mcardB-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
 .mcardB-head .k{margin:0}
 .gadd.top{width:34px;height:34px;font-size:22px;line-height:1}
+
+/* ---------- المرحّل من الشهر اللي فات + المتبقي بالسالب ---------- */
+.eq-row.carry{padding-top:0;margin-top:-1px;font-size:13px;color:#8C9AA3;font-weight:600}
+.eq-row.carry b{font-size:13.5px;color:#63737C}
+.eq-row.big.neg b{color:var(--red)}
+.mbar i.over{background:var(--red)}

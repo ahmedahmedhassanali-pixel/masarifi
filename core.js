@@ -190,13 +190,13 @@ function maintItemRate(k){
   if (k === 'brake') return Number(DB.settings.maint) || 0;
   return 0;
 }
-function periodKm(){
-  const p = periodGet();
-  if (p && p.from && p.to) return dayTotals(DB.days.filter(d => d.date >= p.from && d.date <= p.to)).km;
+function periodKmFor(from, to){
+  if (from && to) return dayTotals(DB.days.filter(d => d.date >= from && d.date <= to)).km;
   return dayTotals(DB.days).km;
 }
-function maintEstimate(){
-  const km = periodKm();
+function periodKm(){ const p = periodGet(); return periodKmFor(p.from, p.to); }
+function maintEstimateFor(from, to){
+  const km = periodKmFor(from, to);
   const ex = DB.settings.maintExtra || {};
   const maint = km * DB.settings.maint + (Number(ex.maint) || 0);
   const gear = km * DB.settings.gear + (Number(ex.gear) || 0);
@@ -214,19 +214,13 @@ function maintEstimate(){
   out.total = items.length ? items.reduce((a,it) => a + (Number(out[it.k]) || 0), 0) : (maint + gear + oil);
   return out;
 }
-/* كل شهر مستقل: المدفوع بيتحسب على شهر الدفع بس */
-function maintPaid(){
+function maintEstimate(){ const p = periodGet(); return maintEstimateFor(p.from, p.to); }
+/* كل شهر مستقل: الدفعة بتتحسب على شهرها بس — مفيش دفعة بتتحسب مرتين.
+   اللي يفضل آخر الشهر (أو الزيادة) بيتحسب في الشهر اللي بعده بالترحيل. */
+function maintPaidFor(from, to){
   const out = { other:0, total:0 };
   const keyFor = (typeof maintItemKey === 'function') ? maintItemKey : function(){ return null; };
   const grpFor = (typeof maintGrpKey === 'function') ? maintGrpKey : function(){ return null; };
-  const per = (typeof periodGet === 'function') ? periodGet() : null;
-  /* الزيوت مالهاش علاقة بالشهر: دفعاتها بتترحّل وتفضل متخصومة. الصيانة كل شهر لوحده */
-  const isOilsKey = function(k){
-    if (!k) return false;
-    if (k === 'oils') return true;
-    const it = (typeof maintItems === 'function') ? maintItems().filter(x => x.k === k)[0] : null;
-    return !!(it && it.grp === 'oils');
-  };
   const msAll = (typeof workMonths === 'function') ? workMonths() : [];
   const firstStart = msAll.length ? msAll[0].start : '';
   DB.maintenance.forEach(m => {
@@ -234,11 +228,8 @@ function maintPaid(){
     /* دفعة من غير تاريخ، أو أقدم من أول شهر شغل: بتتحسب على أول شهر —
        كده ما تضيعش لما الشهور تتغيّر أو تندمج */
     if (firstStart && (!dt || dt < firstStart)) dt = firstStart;
-    const k0 = keyFor(m.item) || grpFor(m.item);
-    const carry = isOilsKey(k0);
-    if (!carry && per && per.from && per.to) {
-      if (dt && (dt < per.from || dt > per.to)) return;
-    }
+    if (!dt) { if (from && firstStart && from !== firstStart) return; }
+    else if (from && (dt < from || (to && dt > to))) return;
     const a = Number(m.amount)||0;
     const key = keyFor(m.item) || grpFor(m.item);
     if (key) out[key] = (out[key]||0) + a; else out.other += a;
@@ -246,6 +237,7 @@ function maintPaid(){
   });
   return out;
 }
+function maintPaid(){ const p = periodGet(); return maintPaidFor(p.from, p.to); }
 function report(){
   const t = dayTotals(DB.days);
   const fx = fixedTotal(), vr = varTotal();
