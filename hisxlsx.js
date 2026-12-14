@@ -199,6 +199,12 @@
       if (items.length) {
         const parts = [base].concat(items.map(x => Number(x.amount) || 0)).filter(x => x !== 0);
         put(1, 'C' + r, parts.length ? parts.join('+') : 0, true);   // =600+100 زي أسلوبه
+        if (parts.length) {                                          /* القيمة المحسوبة جوه الخلية كمان */
+          const vsum = parts.reduce((a, b) => a + b, 0);
+          const rr = new RegExp('(<c r="C' + r + '"[^>]*>)(<f>[^<]*</f>)(</c>)');
+          const mm = sheets[1].xml.match(rr);
+          if (mm) sheets[1].xml = sheets[1].xml.replace(rr, () => mm[1] + mm[2] + '<v>' + (Math.round(vsum * 1e6) / 1e6) + '</v>' + mm[3]);
+        }
       } else {
         put(1, 'C' + r, base === 0 ? null : base);
       }
@@ -253,7 +259,7 @@
     });
     function putCalc(sh, ref, val) {
       const xml = sheets[sh].xml;
-      const re = new RegExp('(<c r="' + ref + '"[^>]*>)(<f>[^<]*</f>)(</c>)');
+      const re = new RegExp('(<c r="' + ref + '"[^>]*>)(<f>[^<]*</f>)(<v\\s*/>|<v>[^<]*</v>)?(</c>)');
       const m = xml.match(re);
       if (!m) { notes.push('no formula ' + ref); return; }
       let open = m[1].replace(/ t="[^"]*"/, '');
@@ -261,7 +267,7 @@
       if (typeof val === 'string') { open = open.replace(/>$/, ' t="str">'); body = '<v>' + esc(val) + '</v>'; }
       else if (val == null) { return; }
       else body = '<v>' + R(val) + '</v>';
-      sheets[sh].xml = xml.replace(re, () => open + m[2] + body + m[3]);
+      sheets[sh].xml = xml.replace(re, () => open + m[2] + body + m[4]);
     }
     const sum = (arr, k) => arr.reduce((a, x) => a + (x[k] == null ? 0 : x[k]), 0);
     dRows.forEach(x => {
