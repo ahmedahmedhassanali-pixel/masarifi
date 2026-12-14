@@ -1084,7 +1084,8 @@ function maintPaymentsInFor(from, to){
       if (inAny || !firstStart || from !== firstStart) return;
     }
     const k = maintItemKey(m.item) || maintGrpKey(m.item);
-    out.push({ key: k || 'other', name: String(m.item || '').trim(), amount: Number(m.amount) || 0, date: dt });
+    if (!k) return;   /* مش على بند → مش بتتحسب */
+    out.push({ key: k, name: String(m.item || '').trim(), amount: Number(m.amount) || 0, date: dt });
   });
   return out;
 }
@@ -1181,7 +1182,6 @@ function viewMaint(){
   };
   /* البنود على طول: كل بند مرة واحدة باسمه ومبلغه — من غير سطور مجموع أقسام ولا سطور دفعات */
   /* البنود بقت بالكيلومتر تحت — الملخص فيه الأرقام الكبيرة بس */
-  const others = mc.others || [];
   const carry = Number(mc.carry) || 0;
   const allEst = Number(mc.estTotal) || 0;
   const allPaid = Number(mc.paidTotal) || 0;
@@ -1203,7 +1203,6 @@ function viewMaint(){
       <div class="eq-row"><span>المدفوع</span><b class="num pd">${money(allPaid)}</b></div>
       <div class="mbar"><i class="${neg ? 'over' : ''}" style="width:${barPct}%"></i></div>
       <div class="eq-row big${neg ? ' neg' : ''}"><span>${neg ? 'المتبقي (دفعت أكتر)' : 'المتبقي'}</span><b class="num">${remTxt}</b></div>
-      ${others.length ? `<div class="brk"><div class="brk-r brk-o"><span>دفعات غير مصنفة</span><b class="num">${money(others.reduce((a,p)=>a+(Number(p.amount)||0),0))}</b></div></div>` : ''}
     </div>
     <div class="mcards">${MAINT_GROUPS.map(groupBlock).join('')}</div>
 `;

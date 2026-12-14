@@ -264,7 +264,9 @@ function maintPaidFor(from, to){
     }
     const a = Number(m.amount)||0;
     const key = keyFor(m.item) || grpFor(m.item);
-    if (key) out[key] = (out[key]||0) + a; else out.other += a;
+    /* الدفعات اللي مش على بند مش بتتحسب خالص */
+    if (!key) return;
+    out[key] = (out[key]||0) + a;
     out.total += a;
   });
   return out;
