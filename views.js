@@ -1358,6 +1358,15 @@ function viewRates(){
       <div class="rate-row"><span>قبل تاريخ</span><input type="date" value="${DB.settings.oldFuelUntil}" data-r="oldFuelUntil" style="width:150px"></div>
       <div class="rate-row"><span>السعر القديم (جنيه/كم)</span><input type="text" inputmode="decimal" value="${DB.settings.oldFuel}" data-r="oldFuel"></div>
     </div>
+    <div class="card">
+      <div class="between">
+        <div>
+          <div style="font-weight:700">صوت الحفظ</div>
+          <div class="muted tiny" style="margin-top:2px">نغمة قصيرة أول ما تحفظ اليوم — وبتسكت لو التليفون على صامت</div>
+        </div>
+        <button class="switch ${soundOn() ? 'on' : ''}" data-act="toggleSound" aria-pressed="${soundOn()}"><i></i></button>
+      </div>
+    </div>
     <button class="btn" data-act="saveRates">حفظ المعدلات</button>`;
 }
 
@@ -1433,6 +1442,7 @@ document.addEventListener('click', e => {
     const savedDate = S.draft.date, savedEnd = numv(S.draft.end);
     const okSave = autosaveDay();
     if (okSave === false) return toast('مش قادر يحفظ — اعمل نسخة احتياطية');
+    playSaveSound();
     refreshExp();
     /* لسه النهاردة: البيانات تفضل قدامه على نفس التاريخ وتتعدل، مفيش نقل للسجل */
     if (savedDate >= todayISO()) {
@@ -1701,6 +1711,13 @@ document.addEventListener('click', e => {
   }
   if (act === 'expDate') return openExpDate(el.dataset.kind, el.dataset.id);
   if (act === 'closeExpDate') return closeExpDate();
+  if (act === 'toggleSound') {
+    DB.settings.sound = !soundOn();
+    saveDB();
+    if (DB.settings.sound) playSaveSound();
+    render();
+    return;
+  }
   if (act === 'saveRates') {
     document.querySelectorAll('[data-r]').forEach(inp => {
       const k = inp.dataset.r;

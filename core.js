@@ -425,3 +425,20 @@ function dmy(iso){ const d = new Date(iso + 'T00:00:00'); return isNaN(d) ? (iso
 function dayName(iso){ const d = new Date(iso + 'T00:00:00'); return isNaN(d) ? '' : AR_DAYS[d.getDay()]; }
 function todayISO(){ const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------- صوت الحفظ ---------- */
+const SOUND_SRC = 'masarifi-save.mp3?v=106';
+let _saveAudio = null;
+function soundOn(){ return !(DB && DB.settings && DB.settings.sound === false); }
+function phoneIsSilent(){
+  try { return !!(window.AndroidSave && AndroidSave.isSilent && AndroidSave.isSilent()); } catch(e){ return false; }
+}
+function playSaveSound(){
+  try {
+    if (!soundOn() || phoneIsSilent()) return;
+    if (!_saveAudio) { _saveAudio = new Audio(SOUND_SRC); _saveAudio.preload = 'auto'; _saveAudio.volume = 0.9; }
+    try { _saveAudio.currentTime = 0; } catch(e){}
+    const p = _saveAudio.play();
+    if (p && p.catch) p.catch(() => {});
+  } catch(e){}
+}
