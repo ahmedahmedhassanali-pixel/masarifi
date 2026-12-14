@@ -213,15 +213,49 @@ function saveBlob(blob, name){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 6000);
 }
-async function exportExcelNow(quiet){
+/* داتا الشهر المختار بس: نفس قاعدة الشاشات — الصيانة على شهرها، والزيوت بتترحّل */
+function dbForPeriod(from, to){
+  if (!from || !to) return DB;
+  const months = workMonths();
+  const firstStart = months.length ? months[0].start : from;
+  const days = DB.days.filter(d => d.date >= from && d.date <= to);
+  const variable = DB.variable.filter(v => !v.date || (v.date >= from && v.date <= to));
+  const maintenance = DB.maintenance.filter(m => {
+    const dt = String(m.date || '');
+    const k = maintItemKey(m.item) || maintGrpKey(m.item);
+    const it = k ? maintItems().filter(x => x.k === k)[0] : null;
+    const isOils = k === 'oils' || !!(it && it.grp === 'oils');
+    if (isOils) return true;                                  /* الزيوت مالهاش شهر */
+    if (!dt) return from === firstStart;                      /* بدون تاريخ: أول شهر */
+    if (dt < firstStart) return from === firstStart;          /* أقدم من أول شهر */
+    return dt >= from && dt <= to;
+  });
+  return Object.assign({}, DB, { days: days, variable: variable, maintenance: maintenance });
+}
+/* تنفيذ دالة والتطبيق شايف داتا محددة (للتصدير) */
+function withDB(tmp, fn){ const saved = DB; DB = tmp; try { return fn(); } finally { DB = saved; } }
+function xlsxNameMonth(){
+  const per = periodGet();
+  return 'masarifi-' + (per.from || todayISO()) + '_' + (per.to || todayISO()) + '.xlsx';
+}
+async function exportExcelNow(quiet, scope){
+  scope = scope || 'all';
+  const per = periodGet();
+  const tmp = (scope === 'month') ? dbForPeriod(per.from, per.to) : DB;
+  const name = (scope === 'month') ? xlsxNameMonth() : xlsxName();
   try {
-    const r = await hisBlob();
-    saveBlob(r.blob, xlsxName());
+    const r = await HIS.build(tmp, await hisTemplate());
+    saveBlob(r.blob, name);
     localStorage.setItem('masarifi.lastExcel', new Date().toISOString());
     if (!quiet) toast(r.notes && r.notes.length ? 'تم التصدير — ' + r.notes.join('، ') : 'تم تصدير ملف Excel ✓');
     if (location.hash.startsWith('#/backup')) render();
   } catch (e) {
-    if (typeof XLSX !== 'undefined') { XLSX.writeFile(buildWorkbook(), xlsxName()); if (!quiet) toast('تم تصدير ملف Excel ✓'); }
+    if (typeof XLSX !== 'undefined') {
+      withDB(tmp, () => XLSX.writeFile(buildWorkbook(), name));
+      localStorage.setItem('masarifi.lastExcel', new Date().toISOString());
+      if (!quiet) toast('تم تصدير ملف Excel ✓');
+      if (location.hash.startsWith('#/backup')) render();
+    }
     else if (!quiet) toast('Excel محتاج نت مرة واحدة');
   }
 }
@@ -240,16 +274,20 @@ function b64ToBlob(b64){
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new Blob([bytes], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
-async function shareExcel(){
+async function shareExcel(scope){
+  scope = scope || 'all';
+  const per = periodGet();
+  const tmp = (scope === 'month') ? dbForPeriod(per.from, per.to) : DB;
+  const name = (scope === 'month') ? xlsxNameMonth() : xlsxName();
   try {
-    const r = await hisBlob();
-    const file = new File([r.blob], xlsxName(), { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const r = await HIS.build(tmp, await hisTemplate());
+    const file = new File([r.blob], name, { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     if (navigator.canShare && navigator.canShare({ files:[file] })) {
       await navigator.share({ files:[file], title:'مصاريفي وأوبر — Excel' });
       toast('تم الإرسال ✓'); return;
     }
   } catch(e){ /* المستخدم قفل المشاركة */ }
-  return exportExcelNow();
+  return exportExcelNow(false, scope);
 }
 
 /* ---------- النسخة اليومية ---------- */
@@ -346,7 +384,7 @@ function whenStr(iso){
   return `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`;
 }
 function viewBackup(){
-  const snaps = readSnaps(), dl = dailyState(), p = backupPayload();
+  const snaps = readSnaps(), dl = dailyState(), p = backupPayload(), per = periodGet();
   let rec = [];
   try { rec = JSON.parse(localStorage.getItem('masarifi.recovered') || '[]'); } catch(e){}
   viewEl.innerHTML = `
@@ -358,8 +396,18 @@ function viewBackup(){
     <div class="card">
       <div style="font-weight:800;font-size:18px;margin-bottom:4px">نسخة Excel تقراها في أي وقت</div>
       <div class="between" style="margin-top:10px"><span class="muted small">آخر تصدير</span><b class="small">${whenStr(localStorage.getItem('masarifi.lastExcel')||'')}</b></div>
-      <button class="btn" data-act="exportExcel" style="margin-top:12px">تصدير ملف Excel</button>
-      <button class="btn soft" data-act="shareExcel" style="margin-top:10px">إرسال الإكسيل على واتساب</button>
+      <div class="exp2">
+        <div class="exp2-row">
+          <div class="exp2-lbl">الشهر المختار<div class="exp2-sub">${dmy(per.from)} \u2190 ${per.to ? dmy(per.to) : 'النهاردة'}</div></div>
+          <button class="btn sm" data-act="exportMonth">تصدير</button>
+          <button class="btn sm soft" data-act="shareMonth">واتساب</button>
+        </div>
+        <div class="exp2-row">
+          <div class="exp2-lbl">كل الشهور<div class="exp2-sub">${DB.days.length ? DB.days.length + ' يوم · ' + dmy(rangeBounds().from) + ' \u2190 ' + dmy(rangeBounds().to) : 'مفيش أيام مسجلة'}</div></div>
+          <button class="btn sm" data-act="exportAll">تصدير</button>
+          <button class="btn sm soft" data-act="shareAll">واتساب</button>
+        </div>
+      </div>
     </div>
 
     <div class="card">
@@ -432,8 +480,10 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act;
-  if (act === 'exportExcel') return exportExcelNow();
-  if (act === 'shareExcel') return shareExcel();
+  if (act === 'exportMonth') return exportExcelNow(false, 'month');
+  if (act === 'exportAll' || act === 'exportExcel') return exportExcelNow(false, 'all');
+  if (act === 'shareMonth') return shareExcel('month');
+  if (act === 'shareAll' || act === 'shareExcel') return shareExcel('all');
   if (act === 'backupDownload') return downloadBackup();
   if (act === 'backupShare') return shareBackup();
   if (act === 'pickRestore') return document.getElementById('restoreFile').click();

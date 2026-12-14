@@ -577,6 +577,7 @@ function expensesHTML(){
               <div class="s">${f.paid ? 'مدفوع' : 'لسه'} · كل شهر 1</div>
             </div>
             <b class="num">${money(f.amount)}</b>
+            <button class="iact" data-act="editFixed" data-id="${f.id}" aria-label="تعديل">${IC_EDIT}</button>
             <button class="del" data-act="delFixed" data-id="${f.id}" data-i="${i}">✕</button>
           </div>`).join('')}
         <div class="hr-soft"></div>
@@ -645,7 +646,9 @@ const MAINT_EVERY_DEF = { gear:{km:40000}, oil:{km:5000}, brake:{km:20000} };
 function maintCustom(){ return ((DB.settings && DB.settings.maintItems) || []).filter(x => x && x.k && x.name); }
 function maintItems(){
   const ov = (DB.settings && DB.settings.maintGrp) || {};
+  const hid = (DB.settings && Array.isArray(DB.settings.maintHidden)) ? DB.settings.maintHidden : [];
   return MAINT_ITEMS.concat(maintCustom().map(x => ({ k:x.k, name:x.name, grp:(x.grp === 'oils' ? 'oils' : 'maint'), custom:true })))
+    .filter(it => hid.indexOf(it.k) < 0)
     .map(it => Object.assign({}, it, { grp: ov[it.k] || it.grp }));
 }
 function grpName(k){ const g = MAINT_GROUPS.filter(x => x.k === k)[0]; return g ? g.name : ''; }
@@ -769,6 +772,15 @@ function addMaintItemSheet(grp){
         const nm = String(v.name || '').trim();
         if (!nm) { toast('اكتب اسم الحاجة'); return false; }
         const km = Number(v.km) || 0;
+        /* لو الاسم لبند أساسي كان اتمسح: نرجّعه بدل ما نعمل بند مكرر */
+        const base = MAINT_ITEMS.filter(x => x.name === nm)[0];
+        if (base && Array.isArray(DB.settings.maintHidden) && DB.settings.maintHidden.indexOf(base.k) >= 0) {
+          DB.settings.maintHidden = DB.settings.maintHidden.filter(x => x !== base.k);
+          if (km > 0) { if (!DB.settings.maintEvery) DB.settings.maintEvery = {}; DB.settings.maintEvery[base.k] = { km: km }; }
+          const pd0 = numv(v.paid) || 0;
+          if (pd0 > 0) DB.maintenance.push({ date: todayISO(), item: nm, amount: pd0, note: '' });
+          saveDB(); toast('رجّعنا ' + nm + ' ✓'); render(); return;
+        }
         const k = 'c' + uid('i').slice(1);
         if (!DB.settings.maintItems) DB.settings.maintItems = [];
         DB.settings.maintItems.push({ k:k, name:nm, grp:(v.grp === 'oils' ? 'oils' : 'maint') });
@@ -796,7 +808,7 @@ function editMaintItemSheet(k){
       <div class="field"><label>القسم</label><select class="input" data-mk="grp">
         ${MAINT_GROUPS.map(g => `<option value="${g.k}" ${g.k === (cur.grp || 'maint') ? 'selected' : ''}>${g.name}</option>`).join('')}
       </select></div>
-      <div class="field"><label>دفعت</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="${itemPaid(k) ? money(itemPaid(k)) : ''}" placeholder="\u2014"></div>
+      <div class="field"><label>دفعت (إجمالي على البند)</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="${itemPaid(k) ? money(itemPaid(k)) : ''}" placeholder="\u2014"></div>
       <div class="field" style="margin-bottom:0"><label>آخر تغيير على عدّاد العربية</label>
         <input class="input" type="text" inputmode="numeric" data-mk="car" value="${(maintLastGet(k) || {}).car ? Math.round(maintLastGet(k).car) : ''}" placeholder="\u2014"></div>`, v => {
         const km = Number(v.km) || 0;
@@ -985,15 +997,37 @@ function fixOdoSheet(){
       <div class="between" style="padding:6px 0"><span class="muted small">عدد الأيام</span><b class="num">${plan.n}</b></div>`,
     () => { fixOdoNow(); }, 'ظبط');
 }
+/* الدفعات اللي داخلة في حساب الشهر — نفس قاعدة maintPaid بالظبط */
+function maintPaymentsIn(){
+  const per = periodGet();
+  const months = workMonths();
+  const firstStart = months.length ? months[0].start : '';
+  const out = [];
+  (DB.maintenance || []).forEach(m => {
+    let dt = String(m.date || '');
+    if (firstStart && (!dt || dt < firstStart)) dt = firstStart;
+    const k = maintItemKey(m.item) || maintGrpKey(m.item);
+    const it = k ? maintItems().filter(x => x.k === k)[0] : null;
+    const isOils = k === 'oils' || !!(it && it.grp === 'oils');
+    if (!isOils && per && per.from && per.to && dt && (dt < per.from || dt > per.to)) return;
+    out.push({ key: k || 'other', name: String(m.item || '').trim(), amount: Number(m.amount) || 0, date: dt });
+  });
+  return out;
+}
+const IC_EDIT = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+const IC_TRASH = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
 function viewMaint(){
   const est = maintEstimate(), paid = maintPaid(), due = maintDue();
-  const pct = est.total ? Math.min(100, Math.round(paid.total / est.total * 100)) : 0;
   const items = maintItems();
-  const grpEst = k => items.filter(i => i.grp === k).reduce((a,i) => a + (Number(est[i.k]) || 0), 0);
-  const grpPaid = k => items.filter(i => i.grp === k).reduce((a,i) => a + (Number(paid[i.k]) || 0), 0);
+  const pays = maintPaymentsIn();
   const pctOf = o => {
     if (o.kmLeft == null || !o.km) return 0;
     return Math.max(0, Math.min(100, Math.round((o.km - o.kmLeft) / o.km * 100)));
+  };
+  const payLine = (p) => {
+    const nm = String(p.name || '').trim();
+    const lbl = (nm && nm !== 'دفعة') ? 'دفعة ' + nm : 'دفعة';
+    return `<div class="brk-p"><span>${esc(lbl)}${p.date ? ' · ' + dmy(p.date) : ''}</span><b class="num">${money(p.amount)}</b></div>`;
   };
   const itemCard = it => {
     const o = due.out[it.k] || {};
@@ -1002,8 +1036,14 @@ function viewMaint(){
       ? '\u2014'
       : `<span class="mc-w">${o.kmLeft >= 0 ? 'متبقي' : 'متأخر'}</span> <span class="num mc-n">${money(Math.abs(o.kmLeft))}</span> <small>كم</small>`;
     const at = (o.kmLeft == null || !o.km) ? '' : `<div class="mc-at">التغيير عند ${money(o.km)} كم</div>`;
-    return `<div class="mcard ${cls}" data-act="editMaintItem" data-k="${it.k}">
-        <div class="mc-nm">${esc(itemName(it.k))}</div>
+    return `<div class="mcard ${cls}">
+        <div class="mc-head">
+          <div class="mc-nm">${esc(itemName(it.k))}</div>
+          <div class="mc-acts">
+            <button class="iact" data-act="editMaintItem" data-k="${it.k}" aria-label="تعديل">${IC_EDIT}</button>
+            <button class="iact del" data-act="delMaintItem" data-k="${it.k}" aria-label="مسح">${IC_TRASH}</button>
+          </div>
+        </div>
         <div class="mc-line"><div class="mc-big">${big}</div>${at}</div>
         <div class="mc-bar"><i class="${cls}" style="width:${pctOf(o)}%"></i></div>
       </div>`;
@@ -1013,23 +1053,31 @@ function viewMaint(){
     if (!kids.length) return '';
     return `<div class="glab"><span>${esc(g.name)}<button class="gadd" data-act="addMaintItem" data-grp="${g.k}" type="button" aria-label="بند جديد">+</button></span></div>` + kids.map(itemCard).join('');
   };
-  /* التفصيل: كل قسم بفلوسه وتحته كل بند بفلوسه — كله في الملخص اللي فوق بس */
+  /* التفصيل: كل قسم بفلوسه، وتحته كل بند بفلوسه، وتحت كل بند دفعاته باسمها */
   const brk = MAINT_GROUPS.map(g => {
     const kids = items.filter(i => i.grp === g.k);
     if (!kids.length) return '';
     const ge = kids.reduce((a,it) => a + (Number(est[it.k]) || 0), 0);
+    const gPays = pays.filter(p => p.key === g.k);
     return `<div class="brk-g"><span>${esc(g.name)}</span><b class="num">${money(ge)}</b></div>` +
-      kids.map(it => `<div class="brk-i"><span>${esc(itemName(it.k))}</span><b class="num">${(Number(est[it.k]) || 0) > 0 ? money(est[it.k]) : '\u2014'}</b></div>`).join('');
+      gPays.map(p => payLine(p)).join('') +
+      kids.map(it => {
+        const ie = Number(est[it.k]) || 0;
+        const iPays = pays.filter(p => p.key === it.k);
+        return `<div class="brk-i"><span>${esc(itemName(it.k))}</span><b class="num">${ie > 0 ? money(ie) : '\u2014'}</b></div>` +
+          iPays.map(p => payLine(p)).join('');
+      }).join('');
   }).join('');
+  const others = pays.filter(p => p.key === 'other');
   const allEst = Number(est.total) || 0, allPaid = Number(paid.total) || 0, allRem = Math.round(allEst - allPaid);
   viewEl.innerHTML = `
     <div class="card mcardB">
       <div class="k">إجمالي الصيانة والزيوت</div>
-      <div class="v"><span class="num">${money(allEst)}</span> <span class="egp">ج.م</span></div>
+      <div class="eq-row"><span>التقديري</span><b class="num">${money(allEst)}</b></div>
+      <div class="eq-row"><span>المدفوع</span><b class="num pd">${money(allPaid)}</b></div>
       <div class="mbar"><i style="width:${allEst ? Math.min(100, Math.round(allPaid / allEst * 100)) : 0}%"></i></div>
-      <div class="mb-paid"><span class="dot"></span> المتبقي <b class="num">${money(allRem)}</b></div>
-      ${(Number(paid.other) || 0) > 0 ? `<div class="mb-paid" style="color:#8C9AA3"><span class="dot" style="background:#C3CDD3"></span> دفعات غير مصنفة <b class="num" style="color:#43545E">${money(paid.other)}</b></div>` : ''}
-      <div class="brk">${brk}</div>
+      <div class="eq-row big"><span>المتبقي</span><b class="num">${money(allRem)}</b></div>
+      <div class="brk">${brk}${others.length ? `<div class="brk-g"><span>دفعات غير مصنفة</span><b class="num">${money(paid.other)}</b></div>` + others.map(p => payLine(p)).join('') : ''}</div>
     </div>
     <div class="mcards">${MAINT_GROUPS.map(groupBlock).join('')}</div>
 `;
@@ -1128,6 +1176,7 @@ function viewDebts(){
           <div class="stack" style="flex:1"><div class="t">${esc(x.name)}</div>
             <div class="s">${x.due ? 'موعد السداد: ' + esc(x.due) : 'بدون موعد'}</div></div>
           <b class="num">${money(x.amount)}</b>
+          <button class="iact" data-act="editDebt" data-id="${x.id}" aria-label="تعديل">${IC_EDIT}</button>
           <button class="del" data-act="delDebt" data-id="${x.id}">✕</button>
         </div>`).join('')}
       ${DB.debts.length ? '' : '<div class="empty">مفيش ديون</div>'}
@@ -1338,6 +1387,27 @@ document.addEventListener('click', e => {
   if (act === 'odoSet') return odoSheet();
   if (act === 'maintEvery') return maintEverySheet();
   if (act === 'editMaintItem') return editMaintItemSheet(el.dataset.k);
+  if (act === 'delMaintItem') {
+    const k = el.dataset.k, nm = itemName(k);
+    const gone = (DB.maintenance || []).filter(m => {
+      const it = String(m.item || '').trim();
+      return !!((nm && it === nm) || (it && maintItemKey(it) === k));
+    });
+    const sum = gone.reduce((a,m) => a + (Number(m.amount) || 0), 0);
+    return confirmSheet('احذف ' + nm + '؟' + (sum ? ' — هيتشال معاه دفعاته (' + money(sum) + ')' : ''), () => {
+      DB.maintenance = (DB.maintenance || []).filter(m => gone.indexOf(m) < 0);
+      const cu = maintCustom().filter(x => x.k === k)[0];
+      if (cu) DB.settings.maintItems = (DB.settings.maintItems || []).filter(x => x.k !== k);
+      else {
+        if (!Array.isArray(DB.settings.maintHidden)) DB.settings.maintHidden = [];
+        if (DB.settings.maintHidden.indexOf(k) < 0) DB.settings.maintHidden.push(k);
+      }
+      ['maintEvery','maintLast','maintNames','maintGrp','maintRate'].forEach(f => {
+        if (DB.settings[f]) delete DB.settings[f][k];
+      });
+      saveDB(); toast('اتشال ' + nm); render();
+    });
+  }
   if (act === 'addMaintItem') return addMaintItemSheet(el.dataset.grp);
   if (act === 'openMonths') return openMonthsSheet();
   if (act === 'pickMonth') {

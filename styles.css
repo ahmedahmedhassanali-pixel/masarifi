@@ -725,3 +725,25 @@ html.sheet-open body, body.sheet-open{height:100%}
 .brk-g b{font-weight:800;font-variant-numeric:tabular-nums}
 .brk-i{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:4px 0;font-size:13.5px;font-weight:600;color:#63737C}
 .brk-i b{font-weight:700;color:#3C4B54;font-variant-numeric:tabular-nums}
+
+/* ---------- خيارين التصدير ---------- */
+.exp2{margin-top:12px;border-top:1px solid #EDF1F4}
+.exp2-row{display:flex;align-items:center;gap:8px;padding:11px 0;border-bottom:1px solid #F2F5F7}
+.exp2-row:last-child{border-bottom:0;padding-bottom:0}
+.exp2-lbl{flex:1;font-weight:700;font-size:14.5px;color:var(--ink);line-height:1.35}
+.exp2-sub{font-weight:600;font-size:12px;color:#8C9AA3;margin-top:2px}
+.exp2 .btn{box-shadow:none;min-height:42px;padding:0 15px;font-size:14px;border-radius:12px}
+
+/* ---------- معادلة الملخص + الدفعات باسمها ---------- */
+.eq-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px;font-weight:700;color:#63737C}
+.eq-row b{font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;font-size:15.5px}
+.eq-row b.pd{color:var(--paid)}
+.eq-row.big{padding-top:10px;font-size:15px}
+.eq-row.big b{font-size:27px;color:var(--green);letter-spacing:-.4px}
+.brk-p{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:3px 0;font-size:12.5px;font-weight:600;color:#93A1A9}
+.brk-p b{font-weight:700;color:#63737C;font-variant-numeric:tabular-nums}
+.mc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
+.mc-acts{display:flex;gap:6px}
+.iact{width:34px;height:34px;border:0;border-radius:10px;background:#F1F5F7;color:#63737C;display:grid;place-items:center;cursor:pointer;padding:0}
+.iact:active{transform:translateY(1px)}
+.iact.del{background:#FDF1F0;color:#C0392B}
