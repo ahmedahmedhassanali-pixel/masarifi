@@ -158,8 +158,10 @@ function logCalHTML(){
 }
 function logDays(){
   const p = logPeriod();
-  const ds = (!p.from && !p.to) ? DB.days.slice()
-    : DB.days.filter(d => (!p.from || d.date >= p.from) && (!p.to || d.date <= p.to));
+  const today = todayISO();
+  const ds = ((!p.from && !p.to) ? DB.days.slice()
+    : DB.days.filter(d => (!p.from || d.date >= p.from) && (!p.to || d.date <= p.to)))
+    .filter(d => d.date < today);   /* يوم النهاردة بيتسجل في السجل بكرة، مش وهو شغّال */
   return ds.sort((a,b)=> a.date < b.date ? 1 : -1);
 }
 function logRangeDays(){ return logDays(); }
@@ -252,6 +254,7 @@ function logRowsHTML(){
       ${statCard('إجمالي أوبر', money(t.uber))}
       ${statCard('صافي الربح', money(t.profit), 'green')}
     </div>
+    ${DB.days.some(d => d.date === todayISO()) ? `<div class="muted small" style="margin:0 0 10px">يوم النهاردة لسه في تبويب «اليوم» — هينزل هنا بكرة.</div>` : ''}
     <div class="log-head"><span class="t">الأيام</span><em>${days.length}</em></div>
     ${days.length ? '' : '<div class="empty">مفيش أيام</div>'}
     ${days.map(d => {
@@ -452,9 +455,12 @@ function blankDay(){
   const today = todayISO();
   const last = DB.days.slice().sort((a,b) => a.date < b.date ? 1 : -1)[0];
   if (!last) return { date: today, start:'', end:'', uber:'', gasPaid:'', _startAuto:false };
+  /* لسه في نفس اليوم اللي اتسجل: يفتح ببياناته زي ما هي بدل ما يفتح يوم جديد فاضي */
+  if (last.date >= today) {
+    return { date:last.date, start:last.start, end:last.end, uber:last.uber, gasPaid:last.gasPaid, _startTouched:true };
+  }
   const start = (last.end === '' || last.end == null) ? '' : last.end;
-  const nextDate = last.date >= today ? addDays(last.date, 1) : today;
-  return { date: nextDate, start, end:'', uber:'', gasPaid:'', _startAuto: start !== '' };
+  return { date: today, start, end:'', uber:'', gasPaid:'', _startAuto: start !== '' };
 }
 function fmtOdo(v){
   if (v === '' || v == null) return '';
@@ -1415,6 +1421,15 @@ document.addEventListener('click', e => {
     const okSave = autosaveDay();
     if (okSave === false) return toast('مش قادر يحفظ — اعمل نسخة احتياطية');
     refreshExp();
+    /* لسه النهاردة: البيانات تفضل قدامه على نفس التاريخ وتتعدل، مفيش نقل للسجل */
+    if (savedDate >= todayISO()) {
+      S.draft = { date: savedDate, start: numv(S.draft.start), end: savedEnd,
+                  uber: numv(S.draft.uber)||0, gasPaid: numv(S.draft.gasPaid)||0, _startTouched:true };
+      const keepYSame = window.scrollY || 0;
+      render();
+      window.scrollTo(0, keepYSame);
+      return toast('اتحفظ ✓ · لسه معاك لحد آخر اليوم');
+    }
     const nd = addDays(savedDate, 1);
     const taken = DB.days.some(d => d.date === nd);
     S.draft = taken ? blankDay() : { date: nd, start: savedEnd, end:'', uber:'', gasPaid:'', _startAuto:true };
