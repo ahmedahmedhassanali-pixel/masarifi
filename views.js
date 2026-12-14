@@ -95,7 +95,8 @@ let lastRoute = null;
 function render(){
   ensureIds();
   migrateUncat();
-  restoreMaintFromSnapshots();
+  fuel25Once();
+  removeBrakeOnce();
   pinUndatedPayments();
   pinUndatedVariable();
   const h = location.hash || '#/today';
@@ -1128,11 +1129,13 @@ function maintChain(){
     const from = r.from || '';
     const to = r.to || todayISO();
     const d = maintRowsFor(from, to);
-    const ownTotal = d.rows.reduce((a,x) => a + (Number(x.val) || 0), 0);
+    /* تقدير الشهر = كم الشهر × حصص الكيلو (مش مجموع أسعار البنود) */
+    const ownTotal = Number(d.est.total) || 0;
     const paidTotal = Number(maintPaidFor(from, to).total) || 0;
     const est = ownTotal + carry;
     const rem = est - paidTotal;
     out.push({ i, from, to, est:d.est, pays:d.pays, rows:d.rows, others:d.others,
+               km:Number(d.est.km)||0, perKm:Number(d.est.perKm)||0,
                ownTotal, carry, estTotal:est, paidTotal, rem });
     carry = rem;
   }
@@ -1177,8 +1180,8 @@ function viewMaint(){
     return `<div class="glab"><span>${esc(g.name)}</span></div>` + kids.map(itemCard).join('');
   };
   /* البنود على طول: كل بند مرة واحدة باسمه ومبلغه — من غير سطور مجموع أقسام ولا سطور دفعات */
-  const rows = mc.rows || [], others = mc.others || [];
-  const brk = rows.map(r => `<div class="brk-r"><span>${esc(r.name)}</span><b class="num">${r.val > 0 ? money(r.val) : '\u2014'}</b></div>`).join('');
+  /* البنود بقت بالكيلومتر تحت — الملخص فيه الأرقام الكبيرة بس */
+  const others = mc.others || [];
   const carry = Number(mc.carry) || 0;
   const allEst = Number(mc.estTotal) || 0;
   const allPaid = Number(mc.paidTotal) || 0;
@@ -1195,12 +1198,12 @@ function viewMaint(){
         <div class="k">إجمالي الصيانة والزيوت</div>
         <button class="gadd top" data-act="addMaintItem" type="button" aria-label="بند جديد">+</button>
       </div>
-      <div class="eq-row"><span>التقديري</span><b class="num">${money(allEst)}</b></div>
+      <div class="eq-row"><span>الفعلي (${money(Number(mc.km)||0)} كم × ${money(Number(mc.perKm)||0)})</span><b class="num">${money(allEst)}</b></div>
       ${carryRow}
       <div class="eq-row"><span>المدفوع</span><b class="num pd">${money(allPaid)}</b></div>
       <div class="mbar"><i class="${neg ? 'over' : ''}" style="width:${barPct}%"></i></div>
       <div class="eq-row big${neg ? ' neg' : ''}"><span>${neg ? 'المتبقي (دفعت أكتر)' : 'المتبقي'}</span><b class="num">${remTxt}</b></div>
-      <div class="brk">${brk}${others.length ? `<div class="brk-r brk-o"><span>دفعات غير مصنفة</span><b class="num">${money(mc.paidOther != null ? mc.paidOther : others.reduce((a,p)=>a+(Number(p.amount)||0),0))}</b></div>` : ''}</div>
+      ${others.length ? `<div class="brk"><div class="brk-r brk-o"><span>دفعات غير مصنفة</span><b class="num">${money(others.reduce((a,p)=>a+(Number(p.amount)||0),0))}</b></div></div>` : ''}
     </div>
     <div class="mcards">${MAINT_GROUPS.map(groupBlock).join('')}</div>
 `;

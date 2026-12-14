@@ -170,7 +170,7 @@ function buildWorkbook(){
   const mtRows = [['التاريخ','البند','المبلغ','ملاحظات']];
   DB.maintenance.forEach(m => mtRows.push([m.date || '', m.item || 'غير مصنف', Number(m.amount)||0, m.note || '']));
   mtRows.push(['','', '', '']);
-  mtRows.push(['ملخص الصيانة والزيوت','التقديري','المدفوع','المتبقي']);
+  mtRows.push(['ملخص الصيانة والزيوت','الفعلي','المدفوع','المتبقي']);
   mtRows.push(['صيانة', Math.round(est.maint*100)/100, Math.round((paid.maint||0)*100)/100, Math.round((est.maint-(paid.maint||0))*100)/100]);
   mtRows.push(['زيت فتيس', Math.round(est.gear*100)/100, Math.round((paid.gear||0)*100)/100, Math.round((est.gear-(paid.gear||0))*100)/100]);
   mtRows.push(['زيت موتور', Math.round(est.oil*100)/100, Math.round((paid.oil||0)*100)/100, Math.round((est.oil-(paid.oil||0))*100)/100]);
