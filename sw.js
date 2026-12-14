@@ -1,5 +1,5 @@
 /* مصاريفي وأوبر — service worker */
-const CACHE = 'masarifi-v81';
+const CACHE = 'masarifi-v84';
 const CORE = ['./', 'index.html', 'styles.css', 'core.js', 'views.js', 'backup.js', 'hisxlsx.js', 'template.xlsx', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
   'fonts/cairo-400-ar.woff2', 'fonts/cairo-400-lat.woff2', 'fonts/cairo-600-ar.woff2', 'fonts/cairo-600-lat.woff2',

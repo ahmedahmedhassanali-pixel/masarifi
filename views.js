@@ -95,6 +95,7 @@ let lastRoute = null;
 function render(){
   ensureIds();
   migrateUncat();
+  pinUndatedPayments();
   const h = location.hash || '#/today';
   const parts = h.replace(/^#\//,'').split('/');
   const route = parts[0] || 'today';
@@ -175,10 +176,46 @@ function openMonthsSheet(){
       <div class="ev-d">${i === cur ? 'الحالي' : ''}</div>
       <div class="ev-c">${i === cur ? '\u2713' : '\u2039'}</div></div>`;
   }).reverse().join('') || `<div class="empty">مفيش شهور مسجلة</div>`;
-  return modal('الشهور', `<div class="ev-wrap">${rows}</div>
-    <div class="field" style="margin-top:14px"><label>بداية الشهر</label>
-      <input class="input" type="date" data-mk="start" value="${todayISO()}"></div>
-    <button class="btn" data-act="newMonth" type="button" style="margin-top:10px">ابدأ الشهر</button>`, null, 'تمام');
+  closeModal();
+  const wrap = document.createElement('div');
+  wrap.className = 'drawer-wrap'; wrap.id = 'modalWrap';
+  wrap.innerHTML = `
+    <div class="drawer-bg" data-act="closeModal"></div>
+    <div class="sheet">
+      <div class="sheet-h">شهر شغلي</div>
+      <div class="sheet-b">
+        <div class="field"><label>شهر شغلي بدأ يوم</label>
+          <input class="input" type="date" data-monthstart value="${(ms[cur] && ms[cur].start) || todayISO()}"></div>
+        <div class="glab" style="margin-top:16px">سجل الشهور</div>
+        <div class="ev-wrap">${rows}</div>
+      </div>
+    </div>`;
+  document.getElementById('app').appendChild(wrap);
+  syncSheetLock();
+}
+/* تغيير تاريخ بداية الشهر بيتطبق فورًا — من غير أي زرار */
+function applyMonthStart(start){
+  const ms = workMonths();
+  const i = monthIdxNow();
+  const cur = ms[i];
+  if (cur && start === cur.start) { toast('الشهر بيبدأ من ' + dmy(start)); return; }
+  if (cur && start < cur.start) {
+    /* بداية أبكر: الشهر الحالي يبدأ من التاريخ الجديد، واللي قبله يقفل قبله بيوم */
+    cur.start = start;
+    if (i > 0) ms[i - 1].end = addDays(start, -1);
+  } else {
+    /* بداية بعد بداية الشهر الحالي: الشهر الحالي يقفل قبل التاريخ، وشهر جديد يبدأ منه */
+    if (cur && !cur.end) cur.end = addDays(start, -1);
+    ms.push({ start: start, end: null });
+  }
+  ms.sort((a,b)=> String(a.start) < String(b.start) ? -1 : 1);
+  DB.settings.months = ms;
+  const ni = ms.findIndex(m => m.start === start);
+  DB.settings.monthIdx = ni >= 0 ? ni : ms.length - 1;
+  saveDB();
+  toast('الشهر بقى من ' + dmy(start));
+  render();
+  openMonthsSheet();
 }
 function logPeriod(){
   const r = monthRange(monthIdxNow());
@@ -509,12 +546,12 @@ function autosaveDay(){
 /* ================= المصاريف ================= */
 function expPeriodTotal(){
   const per = periodGet();
-  const ranged = !!(DB.settings.period && DB.settings.period.from && DB.settings.period.to);
+  const ranged = !!(per.from && per.to);   /* المصاريف بتتبع الشهر المختار في «اليوم» */
   return ranged ? (fixedIn(per.from, per.to) + varIn(per.from, per.to)) : (fixedTotal() + varTotal());
 }
 function expensesHTML(){
   const per = periodGet();
-  const ranged = !!(DB.settings.period && DB.settings.period.from && DB.settings.period.to);
+  const ranged = !!(per.from && per.to);   /* المصاريف بتتبع الشهر المختار في «اليوم» */
   const fx = ranged ? fixedIn(per.from, per.to) : fixedTotal();
   const vr = ranged ? varIn(per.from, per.to) : varTotal();
   const varRows = ranged ? DB.variable.filter(x => !x.date || (x.date >= per.from && x.date <= per.to)) : DB.variable;
@@ -960,43 +997,24 @@ function viewMaint(){
   };
   const itemCard = it => {
     const o = due.out[it.k] || {};
-    const eNum = Number(est[it.k]) || 0;
-    const hasEst = (it.k in est) && eNum > 0;
-    const e = hasEst ? money(eNum) : '\u2014';
-    const pd = Number(paid[it.k]) || 0;
-    const rem = Math.round(eNum - pd);
     const cls = (o.kmLeft == null) ? 'none' : dueCls(o);
     const big = (o.kmLeft == null)
       ? '\u2014'
-      : (o.kmLeft >= 0 ? 'متبقي ' + money(o.kmLeft) + ' <small>كم</small>' : 'متأخر ' + money(-o.kmLeft) + ' <small>كم</small>');
+      : `<span class="mc-w">${o.kmLeft >= 0 ? 'متبقي' : 'متأخر'}</span> <span class="num mc-n">${money(Math.abs(o.kmLeft))}</span> <small>كم</small>`;
     const at = (o.kmLeft == null || !o.km) ? '' : `<div class="mc-at">التغيير عند ${money(o.km)} كم</div>`;
     return `<div class="mcard ${cls}" data-act="editMaintItem" data-k="${it.k}">
         <div class="mc-nm">${esc(itemName(it.k))}</div>
         <div class="mc-line"><div class="mc-big">${big}</div>${at}</div>
         <div class="mc-bar"><i class="${cls}" style="width:${pctOf(o)}%"></i></div>
-        <div class="mc-money">
-          <div class="mrow"><span>التقديري</span><b>${e}</b></div>
-          ${pd > 0 ? `<div class="mrow"><span>دفعت</span><b class="pd">${money(pd)}</b></div>` : ''}
-          <div class="mrow"><span>المتبقي</span><b class="rem">${hasEst ? money(rem) : '\u2014'}</b></div>
-        </div>
       </div>`;
   };
   const groupBlock = g => {
     const kids = items.filter(i => i.grp === g.k);
     if (!kids.length) return '';
-    const ge = grpEst(g.k), gp = grpPaid(g.k), gr = Math.round(ge - gp);
-    return `<div class="glab gsum"><span>${esc(g.name)}<button class="gadd" data-act="addMaintItem" data-grp="${g.k}" type="button" aria-label="بند جديد">+</button></span><b class="num">${money(ge)}</b></div>
-      <div class="gsub"><span>المتبقي</span><b class="num">${money(gr)}</b></div>` + kids.map(itemCard).join('');
+    return `<div class="glab"><span>${esc(g.name)}<button class="gadd" data-act="addMaintItem" data-grp="${g.k}" type="button" aria-label="بند جديد">+</button></span></div>` + kids.map(itemCard).join('');
   };
   const allEst = Number(est.total) || 0, allPaid = Number(paid.total) || 0, allRem = Math.round(allEst - allPaid);
-  const per = periodGet();
   viewEl.innerHTML = `
-    <button class="log-pill period-pill" data-act="openMonths">
-      <span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5.2" width="17" height="15.3" rx="2.6"/><path d="M3.5 10.2h17M8 3v3.4M16 3v3.4"/></svg></span>
-      <span>الشهر</span>
-      <em class="num">${periodLabel()}</em>
-      <b>\u2039</b>
-    </button>
     <div class="card mcardB">
       <div class="k">إجمالي الصيانة والزيوت</div>
       <div class="v"><span class="num">${money(allEst)}</span> <span class="egp">ج.م</span></div>
@@ -1013,12 +1031,6 @@ function viewResult(){
   const per = periodGet();
   const r = reportRange(per.from, per.to), t = r.t;
   viewEl.innerHTML = `
-    <button class="log-pill period-pill" data-act="openMonths">
-      <span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5.2" width="17" height="15.3" rx="2.6"/><path d="M3.5 10.2h17M8 3v3.4M16 3v3.4"/></svg></span>
-      <span>الشهر</span>
-      <em class="num">${periodLabel()}</em>
-      <b>‹</b>
-    </button>
     <div class="big-card">
       <div class="k">صافي ربح أوبر</div>
       <div class="v"><span class="num">${money(t.profit)}</span> <span style="font-size:16px;opacity:.8">ج.م</span></div>
@@ -1115,6 +1127,14 @@ function viewDebts(){
 }
 
 /* ================= أحداث ================= */
+/* خانة «شهر شغلي بدأ يوم»: أي تغيير بيتطبق على طول */
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (!el || !el.hasAttribute || !el.hasAttribute('data-monthstart')) return;
+  const val = String(el.value || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return;
+  applyMonthStart(val);
+});
 document.addEventListener('input', e => {
   const k = e.target.dataset.k;
   if (!k || !S.draft) return;
@@ -1316,24 +1336,12 @@ document.addEventListener('click', e => {
     saveDB(); closeModal(); toast('الشهر: ' + periodLabel()); render(); return;
   }
   if (act === 'newMonth') {
-    const inp = document.querySelector('#modalWrap [data-mk=start]');
+    const inp = document.querySelector('#modalWrap [data-monthstart]');
     const start = (inp && inp.value) ? String(inp.value).trim() : todayISO();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) { toast('اختار التاريخ'); return; }
-    const ms = workMonths();
-    const i = monthIdxNow();
-    const cur = ms[i];
-    if (cur && start === cur.start) { toast('الشهر بيبدأ من ' + dmy(start)); return; }
-    if (cur && start < cur.start) {
-      /* بداية أبكر: نقدّم بداية الشهر الحالي، والشهر اللي قبله يقفل قبل التاريخ الجديد */
-      cur.start = start;
-      if (i > 0) ms[i - 1].end = addDays(start, -1);
-      DB.settings.monthIdx = i;
-      saveDB(); closeModal(); toast('الشهر بقى من ' + dmy(start)); render(); return;
-    }
-    if (cur && !cur.end) cur.end = addDays(start, -1);
-    ms.push({ start: start, end: null });
-    DB.settings.monthIdx = ms.length - 1;
-    saveDB(); closeModal(); toast('شهر جديد من ' + dmy(start)); render(); return;
+    closeModal();
+    applyMonthStart(start);
+    return;
   }
   if (act === 'logPrev' || act === 'logNext') {
     const step = act === 'logNext' ? 1 : -1;

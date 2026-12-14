@@ -68,6 +68,23 @@ function migrateUncat(){
   return changed;
 }
 
+/* دفعة مسجلة من غير تاريخ: تتثبت على تاريخ أول شهر شغل وتتحفظ —
+   عشان ما تقعش من الحساب لما الشهور تتغيّر */
+function pinUndatedPayments(){
+  if (!DB.settings) DB.settings = {};
+  if (DB.settings.migPinDate === 1) return false;
+  let firstStart = '';
+  try { const ms = workMonths(); firstStart = ms.length ? ms[0].start : ''; } catch(e){}
+  if (!firstStart) return false;
+  let changed = false;
+  (DB.maintenance || []).forEach(m => {
+    if (!m.date) { m.date = firstStart; changed = true; }
+  });
+  DB.settings.migPinDate = 1;
+  try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch(e){}
+  return changed;
+}
+
 /* كل سجل لازم يكون ليه id — بيانات ملف الاستعادة والشيت بتيجي من غير id */
 function ensureIds(){
   let changed = false;
@@ -196,13 +213,17 @@ function maintPaid(){
     const it = (typeof maintItems === 'function') ? maintItems().filter(x => x.k === k)[0] : null;
     return !!(it && it.grp === 'oils');
   };
+  const msAll = (typeof workMonths === 'function') ? workMonths() : [];
+  const firstStart = msAll.length ? msAll[0].start : '';
   DB.maintenance.forEach(m => {
-    const dt = String(m.date || '');
+    let dt = String(m.date || '');
+    /* دفعة من غير تاريخ، أو أقدم من أول شهر شغل: بتتحسب على أول شهر —
+       كده ما تضيعش لما الشهور تتغيّر أو تندمج */
+    if (firstStart && (!dt || dt < firstStart)) dt = firstStart;
     const k0 = keyFor(m.item) || grpFor(m.item);
     const carry = isOilsKey(k0);
     if (!carry && per && per.from && per.to) {
-      if (dt) { if (dt < per.from || dt > per.to) return; }
-      else if (monthIdxNow() !== 0) return;   /* الدفعات القديمة بدون تاريخ بتتحسب على أول شهر بس */
+      if (dt && (dt < per.from || dt > per.to)) return;
     }
     const a = Number(m.amount)||0;
     const key = keyFor(m.item) || grpFor(m.item);
