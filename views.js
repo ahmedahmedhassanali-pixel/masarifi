@@ -1013,6 +1013,14 @@ function viewMaint(){
     if (!kids.length) return '';
     return `<div class="glab"><span>${esc(g.name)}<button class="gadd" data-act="addMaintItem" data-grp="${g.k}" type="button" aria-label="بند جديد">+</button></span></div>` + kids.map(itemCard).join('');
   };
+  /* التفصيل: كل قسم بفلوسه وتحته كل بند بفلوسه — كله في الملخص اللي فوق بس */
+  const brk = MAINT_GROUPS.map(g => {
+    const kids = items.filter(i => i.grp === g.k);
+    if (!kids.length) return '';
+    const ge = kids.reduce((a,it) => a + (Number(est[it.k]) || 0), 0);
+    return `<div class="brk-g"><span>${esc(g.name)}</span><b class="num">${money(ge)}</b></div>` +
+      kids.map(it => `<div class="brk-i"><span>${esc(itemName(it.k))}</span><b class="num">${(Number(est[it.k]) || 0) > 0 ? money(est[it.k]) : '\u2014'}</b></div>`).join('');
+  }).join('');
   const allEst = Number(est.total) || 0, allPaid = Number(paid.total) || 0, allRem = Math.round(allEst - allPaid);
   viewEl.innerHTML = `
     <div class="card mcardB">
@@ -1021,6 +1029,7 @@ function viewMaint(){
       <div class="mbar"><i style="width:${allEst ? Math.min(100, Math.round(allPaid / allEst * 100)) : 0}%"></i></div>
       <div class="mb-paid"><span class="dot"></span> المتبقي <b class="num">${money(allRem)}</b></div>
       ${(Number(paid.other) || 0) > 0 ? `<div class="mb-paid" style="color:#8C9AA3"><span class="dot" style="background:#C3CDD3"></span> دفعات غير مصنفة <b class="num" style="color:#43545E">${money(paid.other)}</b></div>` : ''}
+      <div class="brk">${brk}</div>
     </div>
     <div class="mcards">${MAINT_GROUPS.map(groupBlock).join('')}</div>
 `;

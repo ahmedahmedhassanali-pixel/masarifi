@@ -718,3 +718,10 @@ html.sheet-open body, body.sheet-open{height:100%}
 .gsub{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
 .mcardB .v{ text-align:left; }
 .mb-paid{ justify-content:space-between; }
+
+/* ---------- تفصيل الصيانة والزيوت جوه الملخص ---------- */
+.brk{margin-top:13px;border-top:1px solid #EDF1F4;padding-top:6px}
+.brk-g{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:9px 0 3px;font-size:14.5px;font-weight:800;color:var(--ink)}
+.brk-g b{font-weight:800;font-variant-numeric:tabular-nums}
+.brk-i{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:4px 0;font-size:13.5px;font-weight:600;color:#63737C}
+.brk-i b{font-weight:700;color:#3C4B54;font-variant-numeric:tabular-nums}
