@@ -841,6 +841,7 @@ function addMaintItemSheet(grp){
 function itemPayRows(k){
   const nm = itemName(k);
   return (DB.maintenance || []).filter(m => {
+    if (String(m.note || '') === 'مرحّل') return false;
     const it = String(m.item || '').trim();
     return !!((nm && it === nm) || (it && maintItemKey(it) === k));
   }).slice().sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')))
@@ -898,6 +899,7 @@ function editMaintItemSheet(k){
             return !!((newNm && it === newNm) || (it && maintItemKey(it) === k));
           };
           const inScope = m => {
+            if (String(m.note || '') === 'مرحّل') return false;
             const dt = String(m.date || '');
             if (!dt) return per.from === firstStart;
             return dt >= per.from && dt <= per.to;
@@ -1087,6 +1089,7 @@ function maintPaymentsInFor(from, to){
     }
     const k = maintItemKey(m.item) || maintGrpKey(m.item);
     if (!k) return;   /* مش على بند → مش بتتحسب */
+    if (String(m.note || '') === 'مرحّل') return;   /* فلوس معاه مش مدفوعة */
     out.push({ key: k, name: String(m.item || '').trim(), amount: Number(m.amount) || 0, date: dt });
   });
   return out;

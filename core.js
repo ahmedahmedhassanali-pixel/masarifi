@@ -282,6 +282,8 @@ function maintPaidFor(from, to){
     const key = keyFor(m.item) || grpFor(m.item);
     /* الدفعات اللي مش على بند مش بتتحسب خالص */
     if (!key) return;
+    /* «مرحّل» = فلوس معاه مش مدفوعة — بتظهر في المتبقي بس */
+    if (String(m.note || '') === 'مرحّل') return;
     out[key] = (out[key]||0) + a;
     out.total += a;
   });
