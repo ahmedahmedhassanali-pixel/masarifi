@@ -807,7 +807,7 @@ function addMaintItemSheet(grp){
         ${MAINT_GROUPS.map(g => `<option value="${g.k}" ${g.k === g0 ? 'selected' : ''}>${g.name}</option>`).join('')}
       </select></div>
       <div class="field"><label>اسم الحاجة</label><input class="input" data-mk="name" placeholder="اكتب اسم الحاجة"></div>
-      <div class="field"><label>دفعت (اختياري)</label><input class="input" type="text" inputmode="decimal" data-mk="paid" placeholder="\u2014"></div>
+      <div class="field"><label>المبلغ (بيتخصم من القسم)</label><input class="input" type="text" inputmode="decimal" data-mk="paid" placeholder="\u2014"></div>
       <div class="grid2">
         <div class="field"><label>آخر كم (اختياري)</label><input class="input" type="text" inputmode="numeric" data-mk="last" placeholder="\u2014"></div>
         <div class="field"><label>كل كم (اختياري)</label><input class="input" type="text" inputmode="numeric" data-mk="km" placeholder="\u2014"></div>
@@ -860,7 +860,7 @@ function editMaintItemSheet(k){
       <div class="field"><label>القسم</label><select class="input" data-mk="grp">
         ${MAINT_GROUPS.map(g => `<option value="${g.k}" ${g.k === (cur.grp || 'maint') ? 'selected' : ''}>${g.name}</option>`).join('')}
       </select></div>
-      <div class="field"><label>دفعت (في الشهر ده)</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="${itemPaidMonth(k) ? money(itemPaidMonth(k)) : ''}" placeholder="\u2014"></div>
+      <div class="field"><label>المبلغ (بيتخصم من القسم)</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="${itemPaidMonth(k) ? money(itemPaidMonth(k)) : ''}" placeholder="\u2014"></div>
       ${itemPayRows(k).length ? `<div class="field"><label>الدفعات المسجلة على البند</label>
         <div class="paylist">${itemPayRows(k).map(p => `<div class="payrow"><span>${p.date ? dmy(p.date) : (p.note === 'مرحّل' ? 'مرحّل' : 'بدون تاريخ')}</span><b class="num">${money(p.amount)}</b></div>`).join('')}</div></div>` : ''}
       <button class="btn danger" type="button" data-act="delMaintItem" data-k="${k}" style="width:100%;margin:4px 0 12px">حذف البند</button>
@@ -1212,7 +1212,8 @@ function viewMaint(){
   };
   const groupBlock = g => {
     const kids = items.filter(i => grpOfItem(i) === g.k);
-    if (!kids.length) return '';
+    /* قسم الصيانة بيظهر دايماً حتى لو مفيش بنود ولا كم — الزيوت بس اللي بتختفي لو مفيش بنود */
+    if (!kids.length && g.k !== 'maint') return '';
     const kmv2 = Number(mc.km) || 0;
     if (g.k === 'maint') {
       const rate = Number(DB.settings.maint) || 0;
@@ -1221,11 +1222,11 @@ function viewMaint(){
       const left = sum - paidAll;
       const pct = sum > 0 ? Math.max(0, Math.min(100, Math.round(paidAll / sum * 100))) : (paidAll > 0 ? 100 : 0);
       const subs = kids.map(x => `<div class="sub-r">
-          <span class="sub-n">${esc(itemName(x.k))}</span>
-          <span class="sub-a">
+          <div class="sub-top">
+            <span class="sub-n">${esc(itemName(x.k))}</span>
             <button class="iact sm" data-act="editMaintItem" data-k="${x.k}" aria-label="تعديل">${IC_EDIT}</button>
-          </span>
-          <b class="num pd">${money(payFor(x.k))}</b></div>`).join('');
+          </div>
+          <div class="sub-amt"><b class="num pd">${payFor(x.k) > 0 ? money(payFor(x.k)) : '\u2014'}</b></div></div>`).join('');
       return `<div class="mcard none">
           <div class="mc-head"><div class="mc-nm">${esc(g.name)}</div></div>
           <div class="mc-bar"><i style="width:${pct}%"></i></div>
