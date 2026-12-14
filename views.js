@@ -1125,18 +1125,24 @@ function viewMaint(){
     return e > 0 ? e : payFor(it.k);
   };
   const grpVal = g => items.filter(i => i.grp === g.k).reduce((a,it) => a + itemVal(it), 0) + payFor(g.k);
+  /* سطر الدفعة بيظهر بس لو فيه معلومة زيادة: أكتر من دفعة، أو دفعة جزئية */
+  const payLinesFor = (list, val) => {
+    if (!list.length) return '';
+    if (list.length === 1 && Math.abs((Number(list[0].amount) || 0) - (Number(val) || 0)) < 0.005) return '';
+    return list.map(p => payLine(p)).join('');
+  };
   /* التفصيل: كل قسم بفلوسه، وتحته كل بند بفلوسه، وتحت كل بند دفعاته باسمها */
   const brk = MAINT_GROUPS.map(g => {
     const kids = items.filter(i => i.grp === g.k);
     if (!kids.length) return '';
     const gPays = pays.filter(p => p.key === g.k);
     return `<div class="brk-g"><span>${esc(g.name)}</span><b class="num">${money(grpVal(g))}</b></div>` +
-      gPays.map(p => payLine(p)).join('') +
+      payLinesFor(gPays, grpVal(g)) +
       kids.map(it => {
         const iv = itemVal(it);
         const iPays = pays.filter(p => p.key === it.k);
         return `<div class="brk-i"><span>${esc(itemName(it.k))}</span><b class="num">${iv > 0 ? money(iv) : '\u2014'}</b></div>` +
-          iPays.map(p => payLine(p)).join('');
+          payLinesFor(iPays, iv);
       }).join('');
   }).join('');
   const others = pays.filter(p => p.key === 'other');
@@ -1149,7 +1155,7 @@ function viewMaint(){
       <div class="eq-row"><span>المدفوع</span><b class="num pd">${money(allPaid)}</b></div>
       <div class="mbar"><i style="width:${allEst ? Math.min(100, Math.round(allPaid / allEst * 100)) : 0}%"></i></div>
       <div class="eq-row big"><span>المتبقي</span><b class="num">${money(allRem)}</b></div>
-      <div class="brk">${brk}${others.length ? `<div class="brk-g"><span>دفعات غير مصنفة</span><b class="num">${money(paid.other)}</b></div>` + others.map(p => payLine(p)).join('') : ''}</div>
+      <div class="brk">${brk}${others.length ? `<div class="brk-g"><span>دفعات غير مصنفة</span><b class="num">${money(paid.other)}</b></div>` + payLinesFor(others, paid.other) : ''}</div>
     </div>
     <div class="mcards">${MAINT_GROUPS.map(groupBlock).join('')}</div>
 `;
