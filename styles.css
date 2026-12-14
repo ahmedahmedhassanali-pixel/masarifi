@@ -782,3 +782,24 @@ html.sheet-open body, body.sheet-open{height:100%}
 .eq-row.big.neg b{color:var(--red)}
 .mbar i.over{background:var(--red)}
 .brk-r.brk-pd b{color:var(--paid)}
+
+/* ---------- v98: بار الصيانة زي كارت الزيوت + بنود جوه نفس البار ---------- */
+.madd{display:flex;justify-content:flex-end;margin:2px 4px 10px}
+.mcard.none .mc-money{padding-top:0}
+.mc-money-top{border-top:0;margin-top:0;padding-top:0}
+.mc-money{margin-top:10px;border-top:1px solid #F1F5F7;padding-top:6px}
+.mm-r{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:3px 0;font-size:13px;font-weight:600;color:#63737C}
+.mm-r b{font-size:14px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.mm-r b.pd{color:var(--paid)}
+.mm-r b.neg{color:var(--red)}
+.mc-subs{margin-top:8px;border-top:1px solid #F1F5F7;padding-top:4px}
+.sub-r{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;font-size:13.5px;font-weight:700;color:#43545E;border-bottom:1px solid #F6F9FA}
+.sub-r:last-child{border-bottom:0}
+.sub-n{flex:1;font-weight:700}
+.sub-a{display:flex;gap:6px}
+.sub-r b{font-size:14.5px;font-weight:800;font-variant-numeric:tabular-nums}
+.sub-r b.pd{color:var(--paid)}
+.iact.sm{width:28px;height:28px;border-radius:9px}
+.iact.sm svg{width:15px;height:15px}
+.carry-strip{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 4px 10px;padding:9px 12px;background:#F7FAFC;border:1px solid #E8EFF4;border-radius:12px;font-size:12.5px;font-weight:700;color:#63737C}
+.carry-strip b{font-size:14px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}

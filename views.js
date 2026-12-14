@@ -863,6 +863,7 @@ function editMaintItemSheet(k){
       <div class="field"><label>دفعت (في الشهر ده)</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="${itemPaidMonth(k) ? money(itemPaidMonth(k)) : ''}" placeholder="\u2014"></div>
       ${itemPayRows(k).length ? `<div class="field"><label>الدفعات المسجلة على البند</label>
         <div class="paylist">${itemPayRows(k).map(p => `<div class="payrow"><span>${p.date ? dmy(p.date) : (p.note === 'مرحّل' ? 'مرحّل' : 'بدون تاريخ')}</span><b class="num">${money(p.amount)}</b></div>`).join('')}</div></div>` : ''}
+      <button class="btn danger" type="button" data-act="delMaintItem" data-k="${k}" style="width:100%;margin:4px 0 12px">حذف البند</button>
       <div class="field" style="margin-bottom:0"><label>آخر تغيير على عدّاد العربية</label>
         <input class="input" type="text" inputmode="numeric" data-mk="car" value="${(maintLastGet(k) || {}).car ? Math.round(maintLastGet(k).car) : ''}" placeholder="\u2014"></div>`, v => {
         const km = Number(v.km) || 0;
@@ -1157,6 +1158,19 @@ function viewMaint(){
     if (o.kmLeft == null || !o.km) return 0;
     return Math.max(0, Math.min(100, Math.round((o.km - o.kmLeft) / o.km * 100)));
   };
+  const payFor = k => (mc.pays || []).filter(x => x.key === k).reduce((a,x) => a + (Number(x.amount) || 0), 0);
+  const perKmOf = it => {
+    const k = it.k;
+    if (k === 'oil') return Number(DB.settings.oil) || 0;
+    if (k === 'gear') return Number(DB.settings.gear) || 0;
+    if (k === 'brake') return Number(DB.settings.maint) || 0;
+    const r = (DB.settings.maintRate || {})[k];
+    return Number(r) || 0;
+  };
+  const kmNow = Number(mc.km) || 0;
+  const maintAllow = kmNow * (Number(DB.settings.maint) || 0);
+  const maintPaidAll = items.filter(x => grpOfItem(x) === 'maint').reduce((a,x) => a + payFor(x.k), 0);
+  const maintLeft0 = maintAllow - maintPaidAll;
   const itemCard = it => {
     const o = due.out[it.k] || {};
     const cls = (o.kmLeft == null) ? 'none' : dueCls(o);
@@ -1164,24 +1178,67 @@ function viewMaint(){
       ? '\u2014'
       : `<span class="mc-w">${o.kmLeft >= 0 ? 'متبقي' : 'متأخر'}</span> <span class="num mc-n">${money(Math.abs(o.kmLeft))}</span> <small>كم</small>`;
     const at = (o.kmLeft == null || !o.km) ? '' : `<div class="mc-at">التغيير عند ${money(o.km)} كم</div>`;
+    const pk = perKmOf(it);
+    const pd = payFor(it.k);
+    let moneyBlock;
+    if (pk > 0) {
+      const eff = kmNow * pk;
+      const rem = eff - pd;
+      moneyBlock = `<div class="mc-money">
+        <div class="mm-r"><span>الفعلي (${money(kmNow)} كم × ${money(pk)})</span><b class="num">${money(eff)}</b></div>
+        <div class="mm-r"><span>المدفوع</span><b class="num pd">${money(pd)}</b></div>
+        <div class="mm-r"><span>المتبقي</span><b class="num ${rem < 0 ? 'neg' : ''}">${rem < 0 ? '\u2212' + money(-rem) : money(rem)}</b></div>
+      </div>`;
+    } else {
+      const mine = items.filter(x => grpOfItem(x) === 'maint');
+      let used = 0;
+      for (const x of mine) { used += payFor(x.k); if (x.k === it.k) break; }
+      const left = maintAllow - used;
+      moneyBlock = `<div class="mc-money">
+        <div class="mm-r"><span>المدفوع</span><b class="num pd">${money(pd)}</b></div>
+      </div>`;
+    }
     return `<div class="mcard ${cls}">
         <div class="mc-head">
           <div class="mc-nm">${esc(itemName(it.k))}</div>
           <div class="mc-acts">
             <button class="iact" data-act="editMaintItem" data-k="${it.k}" aria-label="تعديل">${IC_EDIT}</button>
-            <button class="iact del" data-act="delMaintItem" data-k="${it.k}" aria-label="مسح">${IC_TRASH}</button>
           </div>
         </div>
-        <div class="mc-line"><div class="mc-big">${big}</div>${at}</div>
-        <div class="mc-bar"><i class="${cls}" style="width:${pctOf(o)}%"></i></div>
+        ${o.kmLeft == null ? '' : `<div class="mc-line"><div class="mc-big">${big}</div>${at}</div>
+        <div class="mc-bar"><i class="${cls}" style="width:${pctOf(o)}%"></i></div>`}
+        ${moneyBlock}
       </div>`;
   };
   const groupBlock = g => {
     const kids = items.filter(i => grpOfItem(i) === g.k);
     if (!kids.length) return '';
+    const kmv2 = Number(mc.km) || 0;
+    if (g.k === 'maint') {
+      const rate = Number(DB.settings.maint) || 0;
+      const sum = kmv2 * rate;
+      const paidAll = kids.reduce((a,x) => a + payFor(x.k), 0);
+      const left = sum - paidAll;
+      const pct = sum > 0 ? Math.max(0, Math.min(100, Math.round(paidAll / sum * 100))) : (paidAll > 0 ? 100 : 0);
+      const subs = kids.map(x => `<div class="sub-r">
+          <span class="sub-n">${esc(itemName(x.k))}</span>
+          <span class="sub-a">
+            <button class="iact sm" data-act="editMaintItem" data-k="${x.k}" aria-label="تعديل">${IC_EDIT}</button>
+          </span>
+          <b class="num pd">${money(payFor(x.k))}</b></div>`).join('');
+      return `<div class="mcard none">
+          <div class="mc-head"><div class="mc-nm">${esc(g.name)}</div></div>
+          <div class="mc-bar"><i style="width:${pct}%"></i></div>
+          <div class="mc-money mc-money-top">
+            <div class="mm-r"><span>الفعلي (${money(kmv2)} كم × ${money(rate)} = ${money(sum)})</span><b class="num">${money(sum)}</b></div>
+            <div class="mm-r"><span>المدفوع</span><b class="num pd">${money(paidAll)}</b></div>
+            <div class="mm-r"><span>المتبقي</span><b class="num${left < 0 ? ' neg' : ''}">${left < 0 ? '\u2212' + money(-left) : money(left)}</b></div>
+          </div>
+          <div class="mc-subs">${subs}</div>
+        </div>`;
+    }
     return `<div class="glab"><span>${esc(g.name)}</span></div>` + kids.map(itemCard).join('');
   };
-  /* البنود على طول: كل بند مرة واحدة باسمه ومبلغه — من غير سطور مجموع أقسام ولا سطور دفعات */
   /* البنود بقت بالكيلومتر تحت — الملخص فيه الأرقام الكبيرة بس */
   const carry = Number(mc.carry) || 0;
   const allEst = Number(mc.estTotal) || 0;
@@ -1193,18 +1250,12 @@ function viewMaint(){
     ? `<div class="eq-row carry"><span>منه مرحّل من الشهر اللي فات</span><b class="num">${carry > 0 ? '+' : '\u2212'}${money(Math.abs(carry))}</b></div>`
     : '';
   const barPct = allEst > 0 ? Math.min(100, Math.round(allPaid / allEst * 100)) : (allPaid > 0 ? 100 : 0);
+  const carryStrip = (Number(mc.carry) || 0)
+    ? `<div class="carry-strip"><span>مرحّل من الشهر اللي فات</span><b class="num">${(Number(mc.carry) > 0 ? '+' : '\u2212') + money(Math.abs(Number(mc.carry)))}</b></div>`
+    : '';
   viewEl.innerHTML = `
-    <div class="card mcardB">
-      <div class="mcardB-head">
-        <div class="k">إجمالي الصيانة والزيوت</div>
-        <button class="gadd top" data-act="addMaintItem" type="button" aria-label="بند جديد">+</button>
-      </div>
-      <div class="eq-row"><span>الفعلي (${money(Number(mc.km)||0)} كم × ${money(Number(mc.perKm)||0)})</span><b class="num">${money(allEst)}</b></div>
-      ${carryRow}
-      <div class="eq-row"><span>المدفوع</span><b class="num pd">${money(allPaid)}</b></div>
-      <div class="mbar"><i class="${neg ? 'over' : ''}" style="width:${barPct}%"></i></div>
-      <div class="eq-row big${neg ? ' neg' : ''}"><span>${neg ? 'المتبقي (دفعت أكتر)' : 'المتبقي'}</span><b class="num">${remTxt}</b></div>
-    </div>
+    <div class="madd"><button class="gadd top" data-act="addMaintItem" type="button" aria-label="بند جديد">+</button></div>
+    ${carryStrip}
     <div class="mcards">${MAINT_GROUPS.map(groupBlock).join('')}</div>
 `;
 }
