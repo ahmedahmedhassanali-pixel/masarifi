@@ -95,6 +95,7 @@ let lastRoute = null;
 function render(){
   ensureIds();
   migrateUncat();
+  restoreMaintFromSnapshots();
   pinUndatedPayments();
   pinUndatedVariable();
   const h = location.hash || '#/today';
@@ -1071,7 +1072,16 @@ function maintPaymentsInFor(from, to){
     let dt = String(m.date || '');
     if (firstStart && (!dt || dt < firstStart)) dt = firstStart;
     if (!dt) { if (from && firstStart && from !== firstStart) return; }
-    else if (from && (dt < from || (to && dt > to))) return;
+    else if (from && (dt < from || (to && dt > to))) {
+      let inAny = false;
+      for (let i = 0; i < months.length; i++) {
+        const rr = monthRange(i);
+        if (!rr || !rr.from) continue;
+        const end = rr.to || todayISO();
+        if (dt >= rr.from && dt <= end) { inAny = true; break; }
+      }
+      if (inAny || !firstStart || from !== firstStart) return;
+    }
     const k = maintItemKey(m.item) || maintGrpKey(m.item);
     out.push({ key: k || 'other', name: String(m.item || '').trim(), amount: Number(m.amount) || 0, date: dt });
   });
@@ -1096,8 +1106,10 @@ function maintRowsFor(from, to){
   MAINT_GROUPS.forEach(g => {
     maintItems().filter(it => grpOfItem(it) === g.k).forEach(it => {
       const e = Number(est[it.k]) || 0;
-      /* مبلغ البند = التقديري، ولو مفيش تقدير يبقى اللي اتدفع فعلاً */
-      rows.push({ name: itemName(it.k), val: e > 0 ? e : payFor(it.k), grp: g.k });
+      const pd = payFor(it.k);
+      /* مبلغ البند = التقديري، ولو مفيش تقدير يبقى اللي اتدفع فعلاً
+         (والمدفوع ده مش تقدير — مبيزوّدش التقديري) */
+      rows.push({ name: itemName(it.k), val: e > 0 ? e : pd, grp: g.k });
     });
     const gp = payFor(g.k);
     if (gp > 0) rows.push({ name: g.name, val: gp, grp: g.k });
@@ -1505,8 +1517,7 @@ document.addEventListener('click', e => {
       return !!((nm && it === nm) || (it && maintItemKey(it) === k));
     });
     const sum = gone.reduce((a,m) => a + (Number(m.amount) || 0), 0);
-    return confirmSheet('احذف ' + nm + '؟' + (sum ? ' — هيتشال معاه دفعاته (' + money(sum) + ')' : ''), () => {
-      DB.maintenance = (DB.maintenance || []).filter(m => gone.indexOf(m) < 0);
+    return confirmSheet('احذف ' + nm + '؟' + (sum ? ' — دفعاته (' + money(sum) + ') هتفضل محسوبة كدفعات غير مصنفة' : ''), () => {
       const cu = maintCustom().filter(x => x.k === k)[0];
       if (cu) DB.settings.maintItems = (DB.settings.maintItems || []).filter(x => x.k !== k);
       else {

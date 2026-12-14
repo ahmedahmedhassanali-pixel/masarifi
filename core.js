@@ -51,21 +51,91 @@ function saveDB(opts){
     return false;
   }
 }
-/* هجرة مرة واحدة: الدفعات القديمة اللي من غير بند مش مدفوعة — بتتشال وتتحول زيادة في التقديري */
+/* الهجرة القديمة كانت بتشيل الدفعات اللي من غير بند وتزوّدها على التقديري —
+   دلوقتي مبنمسحش أي دفعة: بترجع «دفعات غير مصنفة» والزيادة بتتصفّر. */
 function migrateUncat(){
   if (!DB.settings) DB.settings = {};
-  if (DB.settings.migUncat === 1) return false;
-  DB.settings.maintExtra = { maint:0, gear:0, oil:0 };
+  if (DB.settings.migUncat === 2) return false;
   let changed = false;
-  DB.maintenance = (DB.maintenance || []).filter(m => {
-    if (m.item) return true;
-    DB.settings.maintExtra.oil = (Number(DB.settings.maintExtra.oil) || 0) + (Number(m.amount) || 0);
-    changed = true;
-    return false;
-  });
-  DB.settings.migUncat = 1;
-  try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch(e){}
+  if (DB.settings.migUncat === 1) {
+    const ex = DB.settings.maintExtra || {};
+    const tot = (Number(ex.maint) || 0) + (Number(ex.gear) || 0) + (Number(ex.oil) || 0);
+    if (tot > 0) {
+      let firstStart = '';
+      try { const ms = workMonths(); firstStart = ms.length ? ms[0].start : ''; } catch(e){}
+      DB.maintenance = DB.maintenance || [];
+      DB.maintenance.push({ id: uid('m'), date: firstStart || todayISO(), item: '', amount: tot, note: 'استرجاع' });
+      changed = true;
+    }
+    DB.settings.maintExtra = { maint:0, gear:0, oil:0 };
+  } else if (!DB.settings.maintExtra) {
+    DB.settings.maintExtra = { maint:0, gear:0, oil:0 };
+  }
+  DB.settings.migUncat = 2;
+  if (changed) { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch(e){} }
   return changed;
+}
+
+/* استرجاع بنود ودفعات الصيانة من النسخ المحفوظة (بعد أي حذف/هجرة ضيّعت حاجة).
+   مبيحذفش أي حاجة — بيضيف الناقص بس، وبياخد نسخة قبل ما يلمس. */
+function restoreMaintFromSnapshots(){
+  if (!DB.settings) DB.settings = {};
+  if (DB.settings.migRestoreMaint === 1) return false;
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem('masarifi.snapshots.v1') || '[]'); } catch(e){ list = []; }
+  let f0 = '';
+  try { const ms0 = workMonths(); f0 = ms0.length ? ms0[0].start : ''; } catch(e){}
+  const nd = d => String(d || '') || f0;   /* الدفعة بدون تاريخ = أول الشهر */
+  const key = m => [nd(m && m.date), String(m && m.item || '').trim(), Math.round((Number(m && m.amount) || 0) * 100)].join('|');
+  const have = {};
+  (DB.maintenance || []).forEach(m => { have[key(m)] = 1; });
+  let best = null, bestN = -1;
+  (Array.isArray(list) ? list : []).forEach(s => {
+    try {
+      const b = JSON.parse(s.body);
+      const n = (b.maintenance || []).length + (b.settings && b.settings.maintItems ? b.settings.maintItems.length : 0);
+      if (n > bestN) { bestN = n; best = b; }
+    } catch(e){}
+  });
+  DB.settings.migRestoreMaint = 1;
+  if (!best) return false;
+  const add = (best.maintenance || []).filter(m => m && !have[key(m)]);
+  const bs = best.settings || {};
+  const newItems = (Array.isArray(bs.maintItems) ? bs.maintItems : []).filter(x => x && x.k && x.name);
+  const curItems = DB.settings.maintItems || [];
+  const missItems = newItems.filter(x => !curItems.some(y => y.k === x.k));
+  if (!add.length && !missItems.length) return false;
+  if (typeof pushSnapshot === 'function') pushSnapshot('قبل استرجاع بنود الصيانة');
+  if (add.length) {
+    DB.maintenance = (DB.maintenance || []).concat(add.map(m => ({
+      id: m.id || uid('m'), date: String(m.date || ''), item: String(m.item || ''),
+      amount: Number(m.amount) || 0, note: String(m.note || '')
+    })));
+  }
+  if (missItems.length) {
+    DB.settings.maintItems = curItems.concat(missItems);
+    if (bs.maintEvery) { DB.settings.maintEvery = DB.settings.maintEvery || {};
+      missItems.forEach(x => { if (bs.maintEvery[x.k]) DB.settings.maintEvery[x.k] = bs.maintEvery[x.k]; }); }
+    if (bs.maintRate) { DB.settings.maintRate = DB.settings.maintRate || {};
+      missItems.forEach(x => { if (bs.maintRate[x.k] != null) DB.settings.maintRate[x.k] = bs.maintRate[x.k]; }); }
+  }
+  /* أي بند كان موجود في النسخة القديمة واتخفي → يظهر تاني */
+  if (Array.isArray(DB.settings.maintHidden) && missItems.length) {
+    DB.settings.maintHidden = DB.settings.maintHidden.filter(k => !missItems.some(x => x.k === k));
+  }
+  /* أي بند مخفي وليه دفعة موجودة → يظهر تاني */
+  if (Array.isArray(DB.settings.maintHidden) && DB.settings.maintHidden.length) {
+    const names = {};
+    (DB.maintenance || []).forEach(m => { const n = String(m.item || '').trim(); if (n) names[n] = 1; });
+    DB.settings.maintHidden = DB.settings.maintHidden.filter(k => {
+      const base = (typeof MAINT_ITEMS !== 'undefined') ? MAINT_ITEMS.filter(x => x.k === k)[0] : null;
+      const cu = ((DB.settings.maintItems) || []).filter(x => x && x.k === k)[0];
+      const nm = ((DB.settings.maintNames || {})[k]) || (base ? base.name : '') || (cu ? cu.name : '');
+      return !(nm && names[nm]);
+    });
+  }
+  try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch(e){}
+  return true;
 }
 
 /* دفعة مسجلة من غير تاريخ: تتثبت على تاريخ أول شهر شغل وتتحفظ —
@@ -229,7 +299,17 @@ function maintPaidFor(from, to){
        كده ما تضيعش لما الشهور تتغيّر أو تندمج */
     if (firstStart && (!dt || dt < firstStart)) dt = firstStart;
     if (!dt) { if (from && firstStart && from !== firstStart) return; }
-    else if (from && (dt < from || (to && dt > to))) return;
+    else if (from && (dt < from || (to && dt > to))) {
+      /* دفعة بره كل الشهور المسجلة: تتحسب على أول شهر بدل ما تختفي */
+      let inAny = false;
+      for (let i = 0; i < msAll.length; i++) {
+        const rr = (typeof monthRange === 'function') ? monthRange(i) : null;
+        if (!rr || !rr.from) continue;
+        const end = rr.to || todayISO();
+        if (dt >= rr.from && dt <= end) { inAny = true; break; }
+      }
+      if (inAny || !firstStart || from !== firstStart) return;
+    }
     const a = Number(m.amount)||0;
     const key = keyFor(m.item) || grpFor(m.item);
     if (key) out[key] = (out[key]||0) + a; else out.other += a;

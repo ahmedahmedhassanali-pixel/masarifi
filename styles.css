@@ -781,3 +781,4 @@ html.sheet-open body, body.sheet-open{height:100%}
 .eq-row.carry b{font-size:13.5px;color:#63737C}
 .eq-row.big.neg b{color:var(--red)}
 .mbar i.over{background:var(--red)}
+.brk-r.brk-pd b{color:var(--paid)}
