@@ -426,8 +426,13 @@ function viewBackup(){
 
     <div class="card">
       <div style="font-weight:800;font-size:18px;margin-bottom:4px">استعادة من ملف</div>
-      <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+      <input type="file" id="restoreFile" accept="*/*" hidden>
       <button class="btn ghost" data-act="pickRestore" style="margin-top:12px">اختار ملف واستعيد</button>
+      <button class="btn soft" data-act="pasteRestore" style="margin-top:10px">أو الصق نص النسخة</button>
+      <div id="pasteBox" style="display:none;margin-top:10px">
+        <textarea id="pasteText" rows="5" placeholder="افتح ملف النسخة، اعمل تحديد للكل، انسخ، والصقه هنا" style="width:100%;box-sizing:border-box;font-size:13px;padding:10px;border:1px solid #D7DEE4;border-radius:12px;font-family:inherit"></textarea>
+        <button class="btn" data-act="doPasteRestore" style="margin-top:8px">استعيد من النص</button>
+      </div>
     </div>
 
     <div class="card">
@@ -467,6 +472,8 @@ document.addEventListener('click', e => {
   if (act === 'backupDownload') return downloadBackup();
   if (act === 'backupShare') return shareBackup();
   if (act === 'pickRestore') return document.getElementById('restoreFile').click();
+  if (act === 'pasteRestore') { const pb = document.getElementById('pasteBox'); if (pb) pb.style.display = (pb.style.display === 'none' || !pb.style.display) ? 'block' : 'none'; return; }
+  if (act === 'doPasteRestore') { const pt = document.getElementById('pasteText'); if (pt) return restoreFromText(pt.value.trim()); }
   if (act === 'dlDaily') return downloadDaily(Number(el.dataset.i));
   if (act === 'toggleDaily') {
     const s = dailyState(); s.on = !s.on; saveDailyState(s);
