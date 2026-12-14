@@ -770,3 +770,8 @@ html.sheet-open body, body.sheet-open{height:100%}
 .brk-r b{font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;font-size:15.5px}
 .brk-r.brk-o{color:#8C9AA3;font-weight:600}
 .brk-r.brk-o b{color:#43545E}
+
+/* ---------- علامة + واحدة فوق ---------- */
+.mcardB-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.mcardB-head .k{margin:0}
+.gadd.top{width:34px;height:34px;font-size:22px;line-height:1}

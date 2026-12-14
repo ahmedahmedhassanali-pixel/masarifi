@@ -1127,7 +1127,7 @@ function viewMaint(){
   const groupBlock = g => {
     const kids = items.filter(i => i.grp === g.k);
     if (!kids.length) return '';
-    return `<div class="glab"><span>${esc(g.name)}<button class="gadd" data-act="addMaintItem" data-grp="${g.k}" type="button" aria-label="بند جديد">+</button></span></div>` + kids.map(itemCard).join('');
+    return `<div class="glab"><span>${esc(g.name)}</span></div>` + kids.map(itemCard).join('');
   };
   /* مبلغ البند = التقديري، ولو مفيش تقدير يبقى اللي اتدفع فعلاً */
   const payFor = k => pays.filter(p => p.key === k).reduce((a,p) => a + (Number(p.amount) || 0), 0);
@@ -1148,7 +1148,10 @@ function viewMaint(){
   const allPaid = Number(paid.total) || 0, allRem = allEst - allPaid;
   viewEl.innerHTML = `
     <div class="card mcardB">
-      <div class="k">إجمالي الصيانة والزيوت</div>
+      <div class="mcardB-head">
+        <div class="k">إجمالي الصيانة والزيوت</div>
+        <button class="gadd top" data-act="addMaintItem" type="button" aria-label="بند جديد">+</button>
+      </div>
       <div class="eq-row"><span>التقديري</span><b class="num">${money(allEst)}</b></div>
       <div class="eq-row"><span>المدفوع</span><b class="num pd">${money(allPaid)}</b></div>
       <div class="mbar"><i style="width:${allEst ? Math.min(100, Math.round(allPaid / allEst * 100)) : 0}%"></i></div>
