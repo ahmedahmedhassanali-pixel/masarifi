@@ -763,3 +763,10 @@ html.sheet-open body, body.sheet-open{height:100%}
 .payrow{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 0;font-size:13px;font-weight:600;color:#63737C;border-bottom:1px solid #F1F5F7}
 .payrow:last-child{border-bottom:0}
 .payrow b{font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* ---------- سطور البنود في الملخص ---------- */
+.brk-r{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:8px 0;font-size:14.5px;font-weight:700;color:#43545E;border-bottom:1px solid #F4F7F9}
+.brk-r:last-child{border-bottom:0}
+.brk-r b{font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;font-size:15.5px}
+.brk-r.brk-o{color:#8C9AA3;font-weight:600}
+.brk-r.brk-o b{color:#43545E}

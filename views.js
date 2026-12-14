@@ -1135,20 +1135,16 @@ function viewMaint(){
     const e = Number(est[it.k]) || 0;
     return e > 0 ? e : payFor(it.k);
   };
-  const grpVal = g => items.filter(i => i.grp === g.k).reduce((a,it) => a + itemVal(it), 0) + payFor(g.k);
-  /* التفصيل: كل قسم بفلوسه، وتحته كل بند بفلوسه، وتحت كل بند دفعاته باسمها */
-  const brk = MAINT_GROUPS.map(g => {
-    const kids = items.filter(i => i.grp === g.k);
-    if (!kids.length) return '';
-    const gPays = pays.filter(p => p.key === g.k);
-    return `<div class="brk-g"><span>${esc(g.name)}</span><b class="num">${money(grpVal(g))}</b></div>` +
-      kids.map(it => {
-        const iv = itemVal(it);
-        return `<div class="brk-i"><span>${esc(itemName(it.k))}</span><b class="num">${iv > 0 ? money(iv) : '\u2014'}</b></div>`;
-      }).join('');
-  }).join('');
+  /* البنود على طول: كل بند مرة واحدة باسمه ومبلغه — من غير سطور مجموع أقسام ولا سطور دفعات */
+  const rows = [];
+  MAINT_GROUPS.forEach(g => {
+    items.filter(i => i.grp === g.k).forEach(it => rows.push({ name: itemName(it.k), val: itemVal(it) }));
+    const gp = payFor(g.k);
+    if (gp > 0) rows.push({ name: g.name, val: gp });
+  });
+  const brk = rows.map(r => `<div class="brk-r"><span>${esc(r.name)}</span><b class="num">${r.val > 0 ? money(r.val) : '\u2014'}</b></div>`).join('');
   const others = pays.filter(p => p.key === 'other');
-  const allEst = MAINT_GROUPS.reduce((a,g) => a + grpVal(g), 0);
+  const allEst = rows.reduce((a,r) => a + (Number(r.val) || 0), 0);
   const allPaid = Number(paid.total) || 0, allRem = allEst - allPaid;
   viewEl.innerHTML = `
     <div class="card mcardB">
@@ -1157,7 +1153,7 @@ function viewMaint(){
       <div class="eq-row"><span>المدفوع</span><b class="num pd">${money(allPaid)}</b></div>
       <div class="mbar"><i style="width:${allEst ? Math.min(100, Math.round(allPaid / allEst * 100)) : 0}%"></i></div>
       <div class="eq-row big"><span>المتبقي</span><b class="num">${money(allRem)}</b></div>
-      <div class="brk">${brk}${others.length ? `<div class="brk-g"><span>دفعات غير مصنفة</span><b class="num">${money(paid.other)}</b></div>` : ''}</div>
+      <div class="brk">${brk}${others.length ? `<div class="brk-r brk-o"><span>دفعات غير مصنفة</span><b class="num">${money(paid.other)}</b></div>` : ''}</div>
     </div>
     <div class="mcards">${MAINT_GROUPS.map(groupBlock).join('')}</div>
 `;
