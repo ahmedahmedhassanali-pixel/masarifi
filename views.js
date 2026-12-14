@@ -1125,7 +1125,7 @@ function viewMaint(){
       </div>`;
   };
   const groupBlock = g => {
-    const kids = items.filter(i => i.grp === g.k);
+    const kids = items.filter(i => grpOf(i) === g.k);
     if (!kids.length) return '';
     return `<div class="glab"><span>${esc(g.name)}</span></div>` + kids.map(itemCard).join('');
   };
@@ -1136,11 +1136,13 @@ function viewMaint(){
     return e > 0 ? e : payFor(it.k);
   };
   /* البنود على طول: كل بند مرة واحدة باسمه ومبلغه — من غير سطور مجموع أقسام ولا سطور دفعات */
+  const grpOf = it => (it && it.grp === 'oils') ? 'oils' : 'maint';
   const rows = [];
+  /* كل بند بيدخل مرة واحدة مهما كان قسمه — عشان الإجمالي ما ينساش قسم */
   MAINT_GROUPS.forEach(g => {
-    items.filter(i => i.grp === g.k).forEach(it => rows.push({ name: itemName(it.k), val: itemVal(it) }));
+    items.filter(it => grpOf(it) === g.k).forEach(it => rows.push({ name: itemName(it.k), val: itemVal(it), grp: g.k }));
     const gp = payFor(g.k);
-    if (gp > 0) rows.push({ name: g.name, val: gp });
+    if (gp > 0) rows.push({ name: g.name, val: gp, grp: g.k });
   });
   const brk = rows.map(r => `<div class="brk-r"><span>${esc(r.name)}</span><b class="num">${r.val > 0 ? money(r.val) : '\u2014'}</b></div>`).join('');
   const others = pays.filter(p => p.key === 'other');
