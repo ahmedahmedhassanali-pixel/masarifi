@@ -764,6 +764,20 @@ function itemPaid(k){
   });
   return s;
 }
+/* آخر تاريخ دفعة على بند أو على قسم (من غير المرحّل) */
+function lastPayDate(k){
+  let best = '';
+  (DB.maintenance || []).forEach(m => {
+    if (String(m.note || '') === 'مرحّل') return;
+    const it = String(m.item || '').trim();
+    if (!it) return;
+    const ik = maintItemKey(it) || maintGrpKey(it);
+    if (ik !== k) return;
+    const d0 = String(m.date || '');
+    if (d0 && d0 > best) best = d0;
+  });
+  return best;
+}
 function dmyy(iso){
   if (!iso) return '';
   const d = new Date(iso + 'T00:00:00');
@@ -913,21 +927,37 @@ function editMaintItemSheet(k){
           const per = periodGet();
           const ms0 = workMonths();
           const firstStart = ms0.length ? ms0[0].start : '';
+          const today = todayISO();
+          const dt = (per.from && per.to && today >= per.from && today <= per.to) ? today : (per.from || today);
           const mine = m => {
             const it = String(m.item || '').trim();
             return !!((newNm && it === newNm) || (it && maintItemKey(it) === k));
           };
           const inScope = m => {
             if (String(m.note || '') === 'مرحّل') return false;
-            const dt = String(m.date || '');
-            if (!dt) return per.from === firstStart;
-            return dt >= per.from && dt <= per.to;
+            const d0 = String(m.date || '');
+            if (!d0) return per.from === firstStart;
+            return d0 >= per.from && d0 <= per.to;
           };
-          DB.maintenance = (DB.maintenance || []).filter(m => !(mine(m) && inScope(m)));
-          if (paidIn > 0) {
-            const today = todayISO();
-            const dt = (per.from && per.to && today >= per.from && today <= per.to) ? today : (per.from || today);
-            DB.maintenance.push({ date: dt, item: newNm, amount: paidIn, note: '' });
+          /* بنعدّل الفرق بس — الدفعات القديمة وتواريخها ما تتلمسش */
+          let delta = Math.round((paidIn - paidWas) * 100) / 100;
+          if (delta > 0) {
+            DB.maintenance.push({ date: dt, item: newNm, amount: delta, note: '' });
+          } else if (delta < 0) {
+            let need = -delta;
+            const rows = (DB.maintenance || []).filter(m => mine(m) && inScope(m))
+              .slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+            for (const m of rows) {
+              if (need <= 0.001) break;
+              const amt = Number(m.amount) || 0;
+              if (amt <= need + 0.001) {
+                need = Math.round((need - amt) * 100) / 100;
+                DB.maintenance = DB.maintenance.filter(x => x !== m);
+              } else {
+                m.amount = Math.round((amt - need) * 100) / 100;
+                need = 0;
+              }
+            }
           }
         }
         /* العد بيبدأ من عدّاد العربية الحالي أول مرة، أو لما يغيّر «كل كم» */
@@ -1202,6 +1232,7 @@ function viewMaint(){
     const at = (o.kmLeft == null || !o.km) ? '' : `<div class="mc-at">التغيير عند ${money(o.km)} كم</div>`;
     const pk = perKmOf(it);
     const pd = payFor(it.k);
+    const lp = lastPayDate(it.k);
     let moneyBlock;
     if (pk > 0) {
       const eff = kmNow * pk;
@@ -1220,6 +1251,7 @@ function viewMaint(){
         <div class="mm-r"><span>المدفوع</span><b class="num pd">${money(pd)}</b></div>
       </div>`;
     }
+    if (lp) moneyBlock = moneyBlock.replace(/<\/div>$/, `<div class="mm-r"><span>آخر دفعة</span><b class="num">${dmyy(lp)}</b></div></div>`);
     return `<div class="mcard ${cls}">
         <div class="mc-head">
           <div class="mc-nm">${esc(itemName(it.k))}</div>
@@ -1243,12 +1275,15 @@ function viewMaint(){
       const paidAll = kids.reduce((a,x) => a + payFor(x.k), 0);
       const left = sum - paidAll;
       const pct = sum > 0 ? Math.max(0, Math.min(100, Math.round(paidAll / sum * 100))) : (paidAll > 0 ? 100 : 0);
-      const subs = kids.map(x => `<div class="sub-r">
+      const subs = kids.map(x => {
+        const lpx = lastPayDate(x.k);
+        return `<div class="sub-r">
           <div class="sub-top">
             <span class="sub-n">${esc(itemName(x.k))}</span>
             <button class="iact sm" data-act="editMaintItem" data-k="${x.k}" aria-label="تعديل">${IC_EDIT}</button>
           </div>
-          <div class="sub-amt"><b class="num pd">${payFor(x.k) > 0 ? money(payFor(x.k)) : '\u2014'}</b></div></div>`).join('');
+          <div class="sub-amt"><b class="num pd">${payFor(x.k) > 0 ? money(payFor(x.k)) : '\u2014'}</b>${lpx ? `<span class="sub-date">${dmyy(lpx)}</span>` : ''}</div></div>`;
+      }).join('');
       return `<div class="mcard none">
           <div class="mc-head"><div class="mc-nm">${esc(g.name)}</div></div>
           <div class="mc-bar"><i style="width:${pct}%"></i></div>
@@ -1256,6 +1291,7 @@ function viewMaint(){
             <div class="mm-r"><span>الفعلي (${money(kmv2)} كم × ${money(rate)} = ${money(sum)})</span><b class="num">${money(sum)}</b></div>
             <div class="mm-r"><span>المدفوع</span><b class="num pd">${money(paidAll)}</b></div>
             <div class="mm-r"><span>المتبقي</span><b class="num${left < 0 ? ' neg' : ''}">${left < 0 ? '\u2212' + money(-left) : money(left)}</b></div>
+            ${lastPayDate(g.k) ? `<div class="mm-r"><span>آخر دفعة</span><b class="num">${dmyy(lastPayDate(g.k))}</b></div>` : ''}
           </div>
           <div class="mc-subs">${subs}</div>
         </div>`;
