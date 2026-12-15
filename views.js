@@ -795,6 +795,16 @@ function itemAddDate(k){
   });
   return first;
 }
+/* مصناعية البند: مبلغ اختياري بيتضاف على مبلغ القطعة — صفر لو مش مكتوب */
+function itemLabor(k){
+  const v = Number(((DB.settings && DB.settings.maintLabor) || {})[k]);
+  return isFinite(v) && v > 0 ? v : 0;
+}
+/* مصناعية البند في الشهر المعروض (بتتحسب في شهر تاريخها بس) */
+function itemLaborMonth(k){
+  const per = periodGet();
+  return (typeof maintLaborInFor === 'function') ? maintLaborInFor(k, per.from, per.to) : itemLabor(k);
+}
 function setItemAdded(k, d){
   if (!DB.settings.maintAdded) DB.settings.maintAdded = {};
   if (d) DB.settings.maintAdded[k] = d;
@@ -922,10 +932,13 @@ function editMaintItemSheet(k){
       <div class="field"><label>القسم</label><select class="input" data-mk="grp">
         ${MAINT_GROUPS.map(g => `<option value="${g.k}" ${g.k === (cur.grp || 'maint') ? 'selected' : ''}>${g.name}</option>`).join('')}
       </select></div>
-      <div class="field"><label>المبلغ (بيتخصم من القسم)</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="${itemPaidMonth(k) ? money(itemPaidMonth(k)) : ''}" placeholder="\u2014"></div>
+      <div class="grid2">
+        <div class="field"><label>المبلغ (بيتخصم من القسم)</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="${itemPaidMonth(k) ? money(itemPaidMonth(k)) : ''}" placeholder="\u2014"></div>
+        <div class="field"><label>مصناعية (اختياري)</label><input class="input" type="text" inputmode="decimal" data-mk="labor" value="${itemLabor(k) ? money(itemLabor(k)) : ''}" placeholder="\u2014"></div>
+      </div>
       <div class="field"><label>ملاحظات (اختياري)</label><input class="input" data-mk="memo" value="${esc(itemMemo(k))}" placeholder="مثلاً: تيل أمامي"></div>
-      ${itemPayRows(k).length ? `<div class="field"><label>الدفعات المسجلة على البند</label>
-        <div class="paylist">${itemPayRows(k).map(p => `<div class="payrow"><span>${p.date ? dmy(p.date) : (p.note === 'مرحّل' ? 'مرحّل' : 'تاريخ غير مسجل')}${p.memo ? `<i class="paynote">${esc(p.memo)}</i>` : ''}</span><b class="num">${money(p.amount)}</b></div>`).join('')}</div></div>` : ''}
+      ${(itemPayRows(k).length || itemLabor(k) > 0) ? `<div class="field"><label>سجل الصيانة على البند</label>
+        <div class="paylist">${itemLabor(k) > 0 ? `<div class="payrow"><span>مصناعية${((DB.settings.maintLaborDate||{})[k]) ? ' · ' + dmy(DB.settings.maintLaborDate[k]) : ''}</span><b class="num">${money(itemLabor(k))}</b></div>` : ''}${itemPayRows(k).map(p => `<div class="payrow"><span>${p.date ? dmy(p.date) : (p.note === 'مرحّل' ? 'مرحّل' : 'تاريخ غير مسجل')}${p.memo ? `<i class="paynote">${esc(p.memo)}</i>` : ''}</span><b class="num">${money(p.amount)}</b></div>`).join('')}</div></div>` : ''}
       <button class="btn danger" type="button" data-act="delMaintItem" data-k="${k}" style="width:100%;margin:4px 0 12px">حذف البند</button>
       <div class="field" style="margin-bottom:0"><label>آخر تغيير على عدّاد العربية</label>
         <input class="input" type="text" inputmode="numeric" data-mk="car" value="${(maintLastGet(k) || {}).car ? Math.round(maintLastGet(k).car) : ''}" placeholder="\u2014"></div>`, v => {
@@ -953,22 +966,37 @@ function editMaintItemSheet(k){
         const paidWas = itemPaidMonth(k);
         const paidIn = (v.paid === '' || v.paid == null) ? 0 : (numv(v.paid) || 0);
         const memoIn = String(v.memo || '').trim();
+        /* مصناعية البند: مبلغ اختياري بيتضاف على القطعة — بتتشال لو خلّاها فاضية */
+        if (!DB.settings.maintLabor) DB.settings.maintLabor = {};
+        if (!DB.settings.maintLaborDate) DB.settings.maintLaborDate = {};
+        const laborIn = (v.labor === '' || v.labor == null) ? 0 : (numv(v.labor) || 0);
+        const laborWas = itemLabor(k);
+        if (laborIn > 0) {
+          DB.settings.maintLabor[k] = Math.round(laborIn * 100) / 100;
+          /* تاريخ المصناعية = تاريخ كتابتها (بس لو المبلغ اتغيّر) */
+          if (Math.round(laborIn * 100) !== Math.round(laborWas * 100) || !DB.settings.maintLaborDate[k]) {
+            DB.settings.maintLaborDate[k] = todayISO();
+          }
+        } else {
+          delete DB.settings.maintLabor[k];
+          delete DB.settings.maintLaborDate[k];
+        }
+        const per = periodGet();
+        const ms0 = workMonths();
+        const firstStart = ms0.length ? ms0[0].start : '';
+        const mine = m => {
+          const it = String(m.item || '').trim();
+          return !!((newNm && it === newNm) || (it && maintItemKey(it) === k));
+        };
+        const inScope = m => {
+          if (String(m.note || '') === 'مرحّل') return false;
+          const d0 = String(m.date || '');
+          if (!d0) return per.from === firstStart;
+          return d0 >= per.from && d0 <= per.to;
+        };
         if (Math.round(paidIn * 100) !== Math.round(paidWas * 100)) {
-          const per = periodGet();
-          const ms0 = workMonths();
-          const firstStart = ms0.length ? ms0[0].start : '';
           const today = todayISO();
           const dt = (per.from && per.to && today >= per.from && today <= per.to) ? today : (per.from || today);
-          const mine = m => {
-            const it = String(m.item || '').trim();
-            return !!((newNm && it === newNm) || (it && maintItemKey(it) === k));
-          };
-          const inScope = m => {
-            if (String(m.note || '') === 'مرحّل') return false;
-            const d0 = String(m.date || '');
-            if (!d0) return per.from === firstStart;
-            return d0 >= per.from && d0 <= per.to;
-          };
           /* بنعدّل الفرق بس — الدفعات القديمة وتواريخها ما تتلمسش */
           let delta = Math.round((paidIn - paidWas) * 100) / 100;
           if (delta > 0) {
@@ -989,21 +1017,22 @@ function editMaintItemSheet(k){
               }
             }
           }
-          /* الملاحظات بتتكتب على أحدث دفعة، ولو فاضية بتتشال */
-          const memoRows = (DB.maintenance || []).filter(m => mine(m) && inScope(m))
-            .slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-          if (memoRows.length) {
-            if (memoIn) memoRows[0].memo = memoIn;
-            else delete memoRows[0].memo;
-          }
         }
-        /* ملاحظة على بند من غير أي دفعة: بتتحفظ على البند نفسه وتظهر في الكارت */
-        const hasRows = (DB.maintenance || []).some(m => {
-          const it = String(m.item || '').trim();
-          return !!((newNm && it === newNm) || (it && maintItemKey(it) === k));
-        });
+        /* الملاحظات: بتتحفظ مع أي تعديل (حتى لو المبلغ ما اتغيّرش)، ومكانها أحدث دفعة للبند في الشهر الحالي
+           وإلا أحدث دفعة على البند في أي شهر، وإلا على البند نفسه — وملاحظة واحدة بس للبند */
+        const allRows = (DB.maintenance || []).filter(m => mine(m) && String(m.note || '') !== 'مرحّل')
+          .slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+        const memoRow = allRows.filter(inScope)[0] || allRows[0] || null;
         if (!DB.settings.maintMemo) DB.settings.maintMemo = {};
-        if (!hasRows && memoIn) DB.settings.maintMemo[k] = memoIn; else delete DB.settings.maintMemo[k];
+        if (memoRow) {
+          allRows.forEach(m => { delete m.memo; });
+          if (memoIn) memoRow.memo = memoIn;
+          delete DB.settings.maintMemo[k];
+        } else if (memoIn) {
+          DB.settings.maintMemo[k] = memoIn;
+        } else {
+          delete DB.settings.maintMemo[k];
+        }
         /* العد بيبدأ من عدّاد العربية الحالي أول مرة، أو لما يغيّر «كل كم» */
         const prev = maintLastGet(k) || {};
         const carA = Number(v.car) || 0;
@@ -1245,6 +1274,37 @@ function maintMonthNow(){
   if (!ch.length) return null;
   return ch[monthIdxNow()] || ch[ch.length - 1];
 }
+/* مرحّل كل بند لوحده: متبقي البند في الشهر اللي فات بيتنقل ليه في الشهر الجديد
+   (المرحّل عمره ما بيتحسب مدفوع — بيفضل في المتبقي بس) */
+function maintItemChain(){
+  const ms = workMonths();
+  const out = [];
+  let prev = {};
+  for (let i = 0; i < ms.length; i++){
+    const r = monthRange(i);
+    const from = r.from || '', to = r.to || todayISO();
+    const est = maintEstimateFor(from, to);
+    const paid = maintPaidFor(from, to);
+    const map = {};
+    maintItems().forEach(it => {
+      const own = Math.round((Number(est[it.k]) || 0) * 100) / 100;
+      const pd = Math.round((Number(paid[it.k]) || 0) * 100) / 100;
+      const carry = Number(prev[it.k]) || 0;
+      map[it.k] = { carry, own, paid: pd, rem: Math.round((carry + own - pd) * 100) / 100 };
+    });
+    out.push({ i, map });
+    prev = {};
+    Object.keys(map).forEach(k => { prev[k] = map[k].rem; });
+  }
+  return out;
+}
+/* مرحّل البند في الشهر الحالي */
+function itemCarryNow(k){
+  const ch = maintItemChain();
+  if (!ch.length) return 0;
+  const cur = ch[monthIdxNow()] || ch[ch.length - 1];
+  return (cur.map[k] || {}).carry || 0;
+}
 const IC_EDIT = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 const IC_TRASH = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
 function viewMaint(){
@@ -1264,6 +1324,12 @@ function viewMaint(){
     return Number(r) || 0;
   };
   const kmNow = Number(mc.km) || 0;
+  const carryMap = (function(){
+    const ch = maintItemChain();
+    if (!ch.length) return {};
+    const cur = ch[monthIdxNow()] || ch[ch.length - 1];
+    return cur.map || {};
+  })();
   const maintAllow = kmNow * (Number(DB.settings.maint) || 0);
   const maintPaidAll = items.filter(x => grpOfItem(x) === 'maint').reduce((a,x) => a + payFor(x.k), 0);
   const maintLeft0 = maintAllow - maintPaidAll;
@@ -1281,22 +1347,29 @@ function viewMaint(){
     const dateVal = payDate || addDate;
     const dateLbl = payDate ? 'آخر دفعة' : 'تاريخ الإضافة';
     const memo = itemMemo(it.k);
+    const lab = itemLaborMonth(it.k);
+    const carryIn = (carryMap[it.k] || {}).carry || 0;
+    const carryRow = carryIn > 0
+      ? `<div class="mm-r carry"><span>مرحّل من الشهر السابق</span><b class="num">+${money(carryIn)}</b></div>` : '';
+    const remRow = rv => `<div class="mm-r"><span>المتبقي</span><b class="num ${rv < 0 ? 'neg' : ''}">${rv < 0 ? '\u2212' + money(-rv) : money(rv)}</b></div>`;
     let moneyBlock;
     if (pk > 0) {
-      const eff = kmNow * pk;
-      const rem = eff - pd;
+      const parts = kmNow * pk;
+      const rem = carryIn + parts + lab - pd;
       moneyBlock = `<div class="mc-money">
-        <div class="mm-r"><span>الفعلي (${money(kmNow)} كم × ${money(pk)})</span><b class="num">${money(eff)}</b></div>
+        <div class="mm-r"><span>${(lab > 0 || carryIn > 0) ? 'القطعة' : 'الفعلي'} (${money(kmNow)} كم × ${money(pk)})</span><b class="num">${money(parts)}</b></div>
+        ${lab > 0 ? `<div class="mm-r"><span>مصناعية</span><b class="num">${money(lab)}</b></div>` : ''}
+        ${carryRow}
         <div class="mm-r"><span>المدفوع</span><b class="num pd">${money(pd)}</b></div>
-        <div class="mm-r"><span>المتبقي</span><b class="num ${rem < 0 ? 'neg' : ''}">${rem < 0 ? '\u2212' + money(-rem) : money(rem)}</b></div>
+        ${remRow(rem)}
       </div>`;
     } else {
-      const mine = items.filter(x => grpOfItem(x) === 'maint');
-      let used = 0;
-      for (const x of mine) { used += payFor(x.k); if (x.k === it.k) break; }
-      const left = maintAllow - used;
+      const rem = carryIn + lab - pd;
       moneyBlock = `<div class="mc-money">
+        ${lab > 0 ? `<div class="mm-r"><span>مصناعية</span><b class="num">${money(lab)}</b></div>` : ''}
+        ${carryRow}
         <div class="mm-r"><span>المدفوع</span><b class="num pd">${money(pd)}</b></div>
+        ${(carryIn > 0 || lab > 0) ? remRow(rem) : ''}
       </div>`;
     }
     moneyBlock = moneyBlock.replace(/<\/div>$/, `<div class="mm-r"><span>${dateLbl}</span><b class="num">${dateVal ? dmyy(dateVal) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div></div>`);
@@ -1321,20 +1394,28 @@ function viewMaint(){
     if (g.k === 'maint') {
       const rate = Number(DB.settings.maint) || 0;
       const sum = kmv2 * rate;
+      const labAll = kids.reduce((a,x) => a + itemLaborMonth(x.k), 0);
       const paidAll = kids.reduce((a,x) => a + payFor(x.k), 0);
-      const left = sum - paidAll;
+      const left = sum + labAll - paidAll;
       const pct = sum > 0 ? Math.max(0, Math.min(100, Math.round(paidAll / sum * 100))) : (paidAll > 0 ? 100 : 0);
       const subs = kids.map(x => {
         const lpx = lastPayDate(x.k);
         const dv = lpx || itemAddDate(x.k);
         const dl = lpx ? 'آخر دفعة' : 'تاريخ الإضافة';
         const mmx = itemMemo(x.k);
+        const ck = carryMap[x.k] || {};
+        const ownK = Math.round(((Number(ck.own) || 0)) * 100) / 100;
+        const carryK = Number(ck.carry) || 0;
+        const remK = Math.round((carryK + ownK - (payFor(x.k) || 0)) * 100) / 100;
         return `<div class="sub-r">
           <div class="sub-top">
             <span class="sub-n">${esc(itemName(x.k))}</span>
             <button class="iact sm" data-act="editMaintItem" data-k="${x.k}" aria-label="تعديل">${IC_EDIT}</button>
           </div>
+          ${itemLaborMonth(x.k) > 0 ? `<div class="sub-amt"><span class="sub-lbl">مصناعية</span><b class="num">${money(itemLaborMonth(x.k))}</b></div>` : ''}
+          ${carryK > 0 ? `<div class="sub-amt carry"><span class="sub-lbl">مرحّل من الشهر السابق</span><b class="num">+${money(carryK)}</b></div>` : ''}
           <div class="sub-amt"><span class="sub-lbl">المدفوع</span><b class="num pd">${payFor(x.k) > 0 ? money(payFor(x.k)) : '0'}</b></div>
+          ${(ownK > 0 || carryK > 0) ? `<div class="sub-amt"><span class="sub-lbl">المتبقي</span><b class="num ${remK < 0 ? 'neg' : ''}">${remK < 0 ? '\u2212' + money(-remK) : money(remK)}</b></div>` : ''}
           <div class="sub-amt"><span class="sub-lbl">${dl}</span><b class="num sub-date">${dv ? dmyy(dv) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div>${mmx ? `<div class="sub-memo"><span class="sub-lbl">ملاحظات</span>${esc(mmx)}</div>` : ''}</div>`;
       }).join('');
       return `<div class="mcard none">
@@ -1342,6 +1423,7 @@ function viewMaint(){
           <div class="mc-bar"><i style="width:${pct}%"></i></div>
           <div class="mc-money mc-money-top">
             <div class="mm-r"><span>الفعلي (${money(kmv2)} كم × ${money(rate)} = ${money(sum)})</span><b class="num">${money(sum)}</b></div>
+            ${labAll > 0 ? `<div class="mm-r"><span>مصناعية البنود</span><b class="num">${money(labAll)}</b></div>` : ''}
             <div class="mm-r"><span>المدفوع</span><b class="num pd">${money(paidAll)}</b></div>
             <div class="mm-r"><span>المتبقي</span><b class="num${left < 0 ? ' neg' : ''}">${left < 0 ? '\u2212' + money(-left) : money(left)}</b></div>
             ${lastPayDate(g.k) ? `<div class="mm-r"><span>آخر دفعة</span><b class="num">${dmyy(lastPayDate(g.k))}</b></div>` : ''}

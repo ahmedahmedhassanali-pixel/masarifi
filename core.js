@@ -229,6 +229,20 @@ function periodKmFor(from, to){
   return dayTotals(DB.days).km;
 }
 function periodKm(){ const p = periodGet(); return periodKmFor(p.from, p.to); }
+/* مصناعية البند في شهر معين: بتتحسب في شهر تاريخها بس.
+   من غير تاريخ = الشهر الحالي. وأقدم من أول شهر = أول شهر (زي الدفعات). */
+function maintLaborInFor(k, from, to){
+  const amt = Number(((DB.settings && DB.settings.maintLabor) || {})[k]) || 0;
+  if (!(amt > 0)) return 0;
+  const d = String(((DB.settings && DB.settings.maintLaborDate) || {})[k] || '');
+  const ms = (typeof workMonths === 'function') ? workMonths() : [];
+  const first = ms.length ? ms[0].start : '';
+  const end = to || todayISO();
+  if (!d) return (from ? (from <= end) : true) ? amt : 0;
+  if (first && d < first) return (!from || from === first) ? amt : 0;
+  if (!from) return d <= end ? amt : 0;
+  return (d >= from && d <= end) ? amt : 0;
+}
 function maintEstimateFor(from, to){
   const km = periodKmFor(from, to);
   const ex = DB.settings.maintExtra || {};
@@ -243,13 +257,18 @@ function maintEstimateFor(from, to){
     else if (it.k === 'oil') v = oil;
     else if (it.k === 'gear') v = gear;
     else v = km * maintItemRate(it.k) + (Number(ex[it.k]) || 0);
-    out[it.k] = v;
+    /* المصناعية بتتضاف على مبلغ البند في الشهر اللي اتكتبت فيه بس (بعد كده بتفضل في المرحّل) */
+    out[it.k] = v + maintLaborInFor(it.k, from, to);
   });
   /* التقديري = كم الشهر × حصص الكيلو (صيانة 1.00 + موتور 0.40 + فتيس 0.10)
      — مش مجموع أسعار البنود */
   out.km = km;
   out.perKm = (Number(DB.settings.maint) || 0) + (Number(DB.settings.gear) || 0) + (Number(DB.settings.oil) || 0);
-  out.total = km * out.perKm;
+  /* المصناعية بتتضاف على إجمالي الشهر كمان عشان الإجمالي يفضل = مجموع البنود */
+  let laborAll = 0;
+  items.forEach(it => { laborAll += maintLaborInFor(it.k, from, to); });
+  out.labor = Math.round(laborAll * 100) / 100;
+  out.total = Math.round((km * out.perKm + laborAll) * 100) / 100;
   return out;
 }
 function maintEstimate(){ const p = periodGet(); return maintEstimateFor(p.from, p.to); }
