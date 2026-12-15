@@ -282,6 +282,8 @@ function maintPaidFor(from, to){
   const firstStart = msAll.length ? msAll[0].start : '';
   DB.maintenance.forEach(m => {
     let dt = String(m.date || '');
+    /* دفعة من غير تاريخ بس متسجلة على شهر معيّن: بتتحسب على الشهر ده */
+    if (!dt && m.mstart) dt = String(m.mstart);
     /* دفعة من غير تاريخ، أو أقدم من أول شهر شغل: بتتحسب على أول شهر —
        كده ما تضيعش لما الشهور تتغيّر أو تندمج */
     if (firstStart && (!dt || dt < firstStart)) dt = firstStart;

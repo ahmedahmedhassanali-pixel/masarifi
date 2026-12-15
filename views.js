@@ -800,6 +800,19 @@ function itemLabor(k){
   const v = Number(((DB.settings && DB.settings.maintLabor) || {})[k]);
   return isFinite(v) && v > 0 ? v : 0;
 }
+/* الشهر اللي فيه تاريخ معيّن (عشان الدفعة اللي بتاريخ قديم تتحسب على شهرها) */
+function monthRangeForDate(d){
+  const ms = workMonths();
+  for (let i = 0; i < ms.length; i++){
+    const r = monthRange(i); const from = r.from || ''; const to = r.to || todayISO();
+    if (from && d >= from && d <= to) return { from, to };
+  }
+  return periodGet();
+}
+/* المدفوع على بند في شهر معيّن */
+function maintPaidInFor(k, from, to){
+  return maintPaymentsInFor(from, to).filter(p => p.key === k).reduce((a,p) => a + (Number(p.amount) || 0), 0);
+}
 /* مصناعية البند في الشهر المعروض (بتتحسب في شهر تاريخها بس) */
 function itemLaborMonth(k){
   const per = periodGet();
@@ -936,6 +949,7 @@ function editMaintItemSheet(k){
         <div class="field"><label>المبلغ (بيتخصم من القسم)</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="${itemPaidMonth(k) ? money(itemPaidMonth(k)) : ''}" placeholder="\u2014"></div>
         <div class="field"><label>مصناعية (اختياري)</label><input class="input" type="text" inputmode="decimal" data-mk="labor" value="${itemLabor(k) ? money(itemLabor(k)) : ''}" placeholder="\u2014"></div>
       </div>
+      <div class="field"><label>التاريخ (مطلوب)</label><input class="input" type="date" data-mk="changeDate" value="" required></div>
       <div class="field"><label>ملاحظات (اختياري)</label><input class="input" data-mk="memo" value="${esc(itemMemo(k))}" placeholder="مثلاً: تيل أمامي"></div>
       ${(itemPayRows(k).length || itemLabor(k) > 0) ? `<div class="field"><label>سجل الصيانة على البند</label>
         <div class="paylist">${itemLabor(k) > 0 ? `<div class="payrow"><span>مصناعية${((DB.settings.maintLaborDate||{})[k]) ? ' · ' + dmy(DB.settings.maintLaborDate[k]) : ''}</span><b class="num">${money(itemLabor(k))}</b></div>` : ''}${itemPayRows(k).map(p => `<div class="payrow"><span>${p.date ? dmy(p.date) : (p.note === 'مرحّل' ? 'مرحّل' : 'تاريخ غير مسجل')}${p.memo ? `<i class="paynote">${esc(p.memo)}</i>` : ''}</span><b class="num">${money(p.amount)}</b></div>`).join('')}</div></div>` : ''}
@@ -963,7 +977,14 @@ function editMaintItemSheet(k){
           (DB.maintenance || []).forEach(m => { if (String(m.item || '').trim() === oldNm) m.item = newNm; });
         }
         /* «دفعت» بيعدّل دفعات الشهر الحالي بس — دفعات الشهور التانية ما تتلمسش */
-        const paidWas = itemPaidMonth(k);
+        /* التاريخ مطلوب: مفيش حفظ من غير تاريخ اختاره هو من التقويم */
+        const chRaw = String(v.changeDate || '').trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(chRaw)) { toast('اختار التاريخ الأول'); return false; }
+        const chDate = chRaw;
+        if (!DB.settings.maintChange) DB.settings.maintChange = {};
+        if (chDate) DB.settings.maintChange[k] = chDate; else delete DB.settings.maintChange[k];
+        const chPer = chDate ? monthRangeForDate(chDate) : periodGet();
+        const paidWas = maintPaidInFor(k, chPer.from, chPer.to);
         const paidIn = (v.paid === '' || v.paid == null) ? 0 : (numv(v.paid) || 0);
         const memoIn = String(v.memo || '').trim();
         /* مصناعية البند: مبلغ اختياري بيتضاف على القطعة — بتتشال لو خلّاها فاضية */
@@ -981,7 +1002,7 @@ function editMaintItemSheet(k){
           delete DB.settings.maintLabor[k];
           delete DB.settings.maintLaborDate[k];
         }
-        const per = periodGet();
+        const per = chPer;
         const ms0 = workMonths();
         const firstStart = ms0.length ? ms0[0].start : '';
         const mine = m => {
@@ -996,11 +1017,14 @@ function editMaintItemSheet(k){
         };
         if (Math.round(paidIn * 100) !== Math.round(paidWas * 100)) {
           const today = todayISO();
-          const dt = (per.from && per.to && today >= per.from && today <= per.to) ? today : (per.from || today);
+          const dt = chDate;
           /* بنعدّل الفرق بس — الدفعات القديمة وتواريخها ما تتلمسش */
           let delta = Math.round((paidIn - paidWas) * 100) / 100;
           if (delta > 0) {
-            DB.maintenance.push({ date: dt, item: newNm, amount: delta, note: '', memo: memoIn });
+            const row = { date: dt, item: newNm, amount: delta, note: '', memo: memoIn };
+            /* من غير تاريخ: الدفعة تتنسَب للشهر الحالي من غير ما نكتب تاريخ */
+            if (!dt) row.mstart = chPer.from || '';
+            DB.maintenance.push(row);
           } else if (delta < 0) {
             let need = -delta;
             const rows = (DB.maintenance || []).filter(m => mine(m) && inScope(m))
@@ -1345,7 +1369,7 @@ function viewMaint(){
     const payDate = lastPayDate(it.k);
     const addDate = itemAddDate(it.k);
     const dateVal = payDate || addDate;
-    const dateLbl = payDate ? 'آخر دفعة' : 'تاريخ الإضافة';
+    const dateLbl = payDate ? 'آخر تغيير' : 'تاريخ الإضافة';
     const memo = itemMemo(it.k);
     const lab = itemLaborMonth(it.k);
     const carryIn = (carryMap[it.k] || {}).carry || 0;
@@ -1401,7 +1425,7 @@ function viewMaint(){
       const subs = kids.map(x => {
         const lpx = lastPayDate(x.k);
         const dv = lpx || itemAddDate(x.k);
-        const dl = lpx ? 'آخر دفعة' : 'تاريخ الإضافة';
+        const dl = lpx ? 'آخر تغيير' : 'تاريخ الإضافة';
         const mmx = itemMemo(x.k);
         const ck = carryMap[x.k] || {};
         const ownK = Math.round(((Number(ck.own) || 0)) * 100) / 100;
