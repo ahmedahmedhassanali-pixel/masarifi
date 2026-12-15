@@ -2544,7 +2544,11 @@ document.addEventListener('click', function(e){
   e.preventDefault(); e.stopPropagation();
   if (drawer.hidden) openDrawer(); else closeDrawer();
 }, true);
-drawer.addEventListener('click', e => { if (e.target.closest('a') || e.target.closest('[data-close-drawer]')) closeDrawer(); });
+/* بند في القايمة: بنقفل القايمة من غير history.back عشان ما نلغيش الانتقال اللي البند بيعمله */
+drawer.addEventListener('click', e => {
+  if (e.target.closest('a')) { closeDrawer(true); return; }
+  if (e.target.closest('[data-close-drawer]')) closeDrawer();
+});
 
 function storageUsedKB(){
   let n = 0;
