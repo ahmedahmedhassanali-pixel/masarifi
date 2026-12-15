@@ -778,6 +778,33 @@ function lastPayDate(k){
   });
   return best;
 }
+/* تاريخ إضافة البند: آخر حركة على البند، أو تاريخ الإنشاء، أو أول دفعة مسجلة عليه */
+function itemAddDate(k){
+  const last = maintLastGet(k) || {};
+  if (last.date) return String(last.date);
+  const ad = ((DB.settings && DB.settings.maintAdded) || {})[k];
+  if (ad) return String(ad);
+  let first = '';
+  (DB.maintenance || []).forEach(m => {
+    if (String(m.note || '') === 'مرحّل') return;
+    const it = String(m.item || '').trim();
+    if (!it) return;
+    if ((maintItemKey(it) || maintGrpKey(it)) !== k) return;
+    const d0 = String(m.date || '');
+    if (d0 && (!first || d0 < first)) first = d0;
+  });
+  return first;
+}
+function setItemAdded(k, d){
+  if (!DB.settings.maintAdded) DB.settings.maintAdded = {};
+  if (d) DB.settings.maintAdded[k] = d;
+}
+/* ملاحظة البند: من أحدث دفعة، أو ملاحظة محفوظة على البند نفسه */
+function itemMemo(k){
+  const rows = itemPayRows(k);
+  for (const r of rows) if (r.memo) return r.memo;
+  return String(((DB.settings && DB.settings.maintMemo) || {})[k] || '');
+}
 function dmyy(iso){
   if (!iso) return '';
   const d = new Date(iso + 'T00:00:00');
@@ -863,6 +890,7 @@ function addMaintItemSheet(grp){
         if (!DB.settings.maintEvery) DB.settings.maintEvery = {};
         DB.settings.maintEvery[k] = { km:km };
         maintLastSet(k, 0, todayISO());
+        setItemAdded(k, todayISO());
         const paid = numv(v.paid) || 0;
         if (paid > 0) DB.maintenance.push({ date: todayISO(), item: nm, amount: paid, note: '' });
         saveDB();
@@ -895,7 +923,7 @@ function editMaintItemSheet(k){
         ${MAINT_GROUPS.map(g => `<option value="${g.k}" ${g.k === (cur.grp || 'maint') ? 'selected' : ''}>${g.name}</option>`).join('')}
       </select></div>
       <div class="field"><label>المبلغ (بيتخصم من القسم)</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="${itemPaidMonth(k) ? money(itemPaidMonth(k)) : ''}" placeholder="\u2014"></div>
-      <div class="field"><label>ملاحظات (اختياري)</label><input class="input" data-mk="memo" value="${esc((itemPayRows(k)[0] || {}).memo || '')}" placeholder="مثلاً: تيل أمامي"></div>
+      <div class="field"><label>ملاحظات (اختياري)</label><input class="input" data-mk="memo" value="${esc(itemMemo(k))}" placeholder="مثلاً: تيل أمامي"></div>
       ${itemPayRows(k).length ? `<div class="field"><label>الدفعات المسجلة على البند</label>
         <div class="paylist">${itemPayRows(k).map(p => `<div class="payrow"><span>${p.date ? dmy(p.date) : (p.note === 'مرحّل' ? 'مرحّل' : 'تاريخ غير مسجل')}${p.memo ? `<i class="paynote">${esc(p.memo)}</i>` : ''}</span><b class="num">${money(p.amount)}</b></div>`).join('')}</div></div>` : ''}
       <button class="btn danger" type="button" data-act="delMaintItem" data-k="${k}" style="width:100%;margin:4px 0 12px">حذف البند</button>
@@ -924,6 +952,7 @@ function editMaintItemSheet(k){
         /* «دفعت» بيعدّل دفعات الشهر الحالي بس — دفعات الشهور التانية ما تتلمسش */
         const paidWas = itemPaidMonth(k);
         const paidIn = (v.paid === '' || v.paid == null) ? 0 : (numv(v.paid) || 0);
+        const memoIn = String(v.memo || '').trim();
         if (Math.round(paidIn * 100) !== Math.round(paidWas * 100)) {
           const per = periodGet();
           const ms0 = workMonths();
@@ -941,7 +970,6 @@ function editMaintItemSheet(k){
             return d0 >= per.from && d0 <= per.to;
           };
           /* بنعدّل الفرق بس — الدفعات القديمة وتواريخها ما تتلمسش */
-          const memoIn = String(v.memo || '').trim();
           let delta = Math.round((paidIn - paidWas) * 100) / 100;
           if (delta > 0) {
             DB.maintenance.push({ date: dt, item: newNm, amount: delta, note: '', memo: memoIn });
@@ -969,6 +997,13 @@ function editMaintItemSheet(k){
             else delete memoRows[0].memo;
           }
         }
+        /* ملاحظة على بند من غير أي دفعة: بتتحفظ على البند نفسه وتظهر في الكارت */
+        const hasRows = (DB.maintenance || []).some(m => {
+          const it = String(m.item || '').trim();
+          return !!((newNm && it === newNm) || (it && maintItemKey(it) === k));
+        });
+        if (!DB.settings.maintMemo) DB.settings.maintMemo = {};
+        if (!hasRows && memoIn) DB.settings.maintMemo[k] = memoIn; else delete DB.settings.maintMemo[k];
         /* العد بيبدأ من عدّاد العربية الحالي أول مرة، أو لما يغيّر «كل كم» */
         const prev = maintLastGet(k) || {};
         const carA = Number(v.car) || 0;
@@ -1242,9 +1277,10 @@ function viewMaint(){
     const pk = perKmOf(it);
     const pd = payFor(it.k);
     const payDate = lastPayDate(it.k);
-    const addDate = (maintLastGet(it.k) || {}).date || '';
+    const addDate = itemAddDate(it.k);
     const dateVal = payDate || addDate;
-    const dateLbl = payDate ? 'آخر دفعة' : (addDate ? 'تاريخ الإضافة' : 'آخر دفعة');
+    const dateLbl = payDate ? 'آخر دفعة' : 'تاريخ الإضافة';
+    const memo = itemMemo(it.k);
     let moneyBlock;
     if (pk > 0) {
       const eff = kmNow * pk;
@@ -1264,6 +1300,7 @@ function viewMaint(){
       </div>`;
     }
     moneyBlock = moneyBlock.replace(/<\/div>$/, `<div class="mm-r"><span>${dateLbl}</span><b class="num">${dateVal ? dmyy(dateVal) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div></div>`);
+    if (memo) moneyBlock += `<div class="mc-memo"><span>ملاحظات</span>${esc(memo)}</div>`;
     return `<div class="mcard ${cls}">
         <div class="mc-head">
           <div class="mc-nm">${esc(itemName(it.k))}</div>
@@ -1289,12 +1326,16 @@ function viewMaint(){
       const pct = sum > 0 ? Math.max(0, Math.min(100, Math.round(paidAll / sum * 100))) : (paidAll > 0 ? 100 : 0);
       const subs = kids.map(x => {
         const lpx = lastPayDate(x.k);
+        const dv = lpx || itemAddDate(x.k);
+        const dl = lpx ? 'آخر دفعة' : 'تاريخ الإضافة';
+        const mmx = itemMemo(x.k);
         return `<div class="sub-r">
           <div class="sub-top">
             <span class="sub-n">${esc(itemName(x.k))}</span>
             <button class="iact sm" data-act="editMaintItem" data-k="${x.k}" aria-label="تعديل">${IC_EDIT}</button>
           </div>
-          <div class="sub-amt"><b class="num pd">${payFor(x.k) > 0 ? money(payFor(x.k)) : '\u2014'}</b>${lpx ? `<span class="sub-date">${dmyy(lpx)}</span>` : ''}</div></div>`;
+          <div class="sub-amt"><span class="sub-lbl">المدفوع</span><b class="num pd">${payFor(x.k) > 0 ? money(payFor(x.k)) : '0'}</b></div>
+          <div class="sub-amt"><span class="sub-lbl">${dl}</span><b class="num sub-date">${dv ? dmyy(dv) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div>${mmx ? `<div class="sub-memo"><span class="sub-lbl">ملاحظات</span>${esc(mmx)}</div>` : ''}</div>`;
       }).join('');
       return `<div class="mcard none">
           <div class="mc-head"><div class="mc-nm">${esc(g.name)}</div></div>
