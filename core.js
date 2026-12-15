@@ -11,7 +11,7 @@ function seedDB(){
       fuel: 2,            // بنزين وغاز — جنيه/كم (قيمة افتراضية، تظبطها من شاشة المعدلات)
       maint: 1,           // صيانة
       gear: 0.1,          // زيت فتيس
-      oil: 0.3,           // زيت موتور
+      oil: 0.3,           // زيت ماتور
       oldFuel: 1.8,       // سعر البنزين القديم
       oldFuelUntil: '2026-12-10'
     },
@@ -61,11 +61,26 @@ function migrateUncat(){
   return false;
 }
 
+/* مرة واحدة: «زيت موتور» بقى «زيت ماتور» — الدفعات القديمة بتتحدث مع الاسم الجديد */
+function renameOilOnce(){
+  if (!DB.settings) DB.settings = {};
+  if (DB.settings.migOilName === 1) return false;
+  let n = 0;
+  (DB.maintenance || []).forEach(m => {
+    if (String(m.item || '').trim() === 'زيت موتور') { m.item = 'زيت ماتور'; n++; }
+  });
+  const mn = DB.settings.maintNames || {};
+  Object.keys(mn).forEach(k => { if (String(mn[k] || '').trim() === 'زيت موتور') mn[k] = 'زيت ماتور'; });
+  DB.settings.migOilName = 1;
+  if (n) { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch(e){} }
+  return n > 0;
+}
+
 /* مرة واحدة: أي دفعة مش على بند = فلوس زيت مترحّلة → تتكتب على «زيت موتور» بعلامة «مرحّل» */
 function attachUncatToOilOnce(){
   if (!DB.settings) DB.settings = {};
   if (DB.settings.migUncatOil === 1) return false;
-  const oilName = (typeof itemName === 'function' ? itemName('oil') : '') || 'زيت موتور';
+  const oilName = (typeof itemName === 'function' ? itemName('oil') : '') || 'زيت ماتور';
   let n = 0;
   (DB.maintenance || []).forEach(m => {
     const it = String(m.item || '').trim();
@@ -243,6 +258,19 @@ function maintLaborInFor(k, from, to){
   if (!from) return d <= end ? amt : 0;
   return (d >= from && d <= end) ? amt : 0;
 }
+/* سعر فلتر الزيت (اختياري): بيتحسب جوه بند زيت الماتور — نفس منطق المصناعية */
+function maintFilterInFor(k, from, to){
+  const amt = Number(((DB.settings && DB.settings.oilFilter) || {})[k]) || 0;
+  if (!(amt > 0)) return 0;
+  const d = String(((DB.settings && DB.settings.oilFilterDate) || {})[k] || '');
+  const ms = (typeof workMonths === 'function') ? workMonths() : [];
+  const first = ms.length ? ms[0].start : '';
+  const end = to || todayISO();
+  if (!d) return (from ? (from <= end) : true) ? amt : 0;
+  if (first && d < first) return (!from || from === first) ? amt : 0;
+  if (!from) return d <= end ? amt : 0;
+  return (d >= from && d <= end) ? amt : 0;
+}
 function maintEstimateFor(from, to){
   const km = periodKmFor(from, to);
   const ex = DB.settings.maintExtra || {};
@@ -251,24 +279,43 @@ function maintEstimateFor(from, to){
   const oil = km * DB.settings.oil + (Number(ex.oil) || 0);
   const out = { maint, gear, oil };
   const items = (typeof maintItems === 'function') ? maintItems() : [];
-  items.forEach(it => {
-    let v;
-    if (it.k === 'brake') v = maint;
-    else if (it.k === 'oil') v = oil;
-    else if (it.k === 'gear') v = gear;
-    else v = km * maintItemRate(it.k) + (Number(ex[it.k]) || 0);
-    /* المصناعية بتتضاف على مبلغ البند في الشهر اللي اتكتبت فيه بس (بعد كده بتفضل في المرحّل) */
-    out[it.k] = v + maintLaborInFor(it.k, from, to);
+  /* حصة كل بند من إعانة قسمه: البند اللي ليه معدل خاص بياخد كم × معدله،
+     والباقي من إعانة القسم بيتوزّع على البنود اللي ملهاش معدل (عشان متطلعش صفر ولا سالبة) */
+  const rMaint = Number(DB.settings.maint) || 0, rOil = Number(DB.settings.oil) || 0, rGear = Number(DB.settings.gear) || 0;
+  const rateOf = it => it.k === 'brake' ? rMaint : it.k === 'oil' ? rOil : it.k === 'gear' ? rGear : (maintItemRate(it.k) || 0);
+  const grpAllow = { maint: maint, oils: gear + oil };
+  const byGrp = { maint: [], oils: [] };
+  items.forEach(it => { (it.grp === 'oils' ? byGrp.oils : byGrp.maint).push(it); });
+  ['maint', 'oils'].forEach(g => {
+    const list = byGrp[g];
+    if (!list.length) return;
+    let fixed = 0; const free = [];
+    list.forEach(it => { const r = rateOf(it); if (r > 0) fixed += km * r; else free.push(it); });
+    const rest = Math.max(0, grpAllow[g] - fixed);
+    list.forEach(it => {
+      const r = rateOf(it);
+      let own;
+      if (r > 0) own = km * r + (Number(ex[it.k]) || 0);
+      else if (rest > 0) own = rest / free.length;
+      else {
+        /* مفيش باقي: نقسّم الإعانة بالتناسب (المعدل، أو 1 للبند اللي ملهوش معدل) */
+        const wSum = list.reduce((a, x) => a + (rateOf(x) > 0 ? rateOf(x) : 1), 0);
+        own = wSum > 0 ? grpAllow[g] * ((r > 0 ? r : 1) / wSum) : 0;
+      }
+      /* المصناعية بتتضاف على مبلغ البند في الشهر اللي اتكتبت فيه بس (بعد كده بتفضل في المرحّل) */
+      out[it.k] = Math.round((own + maintLaborInFor(it.k, from, to) + maintFilterInFor(it.k, from, to)) * 100) / 100;
+    });
   });
   /* التقديري = كم الشهر × حصص الكيلو (صيانة 1.00 + موتور 0.40 + فتيس 0.10)
      — مش مجموع أسعار البنود */
   out.km = km;
   out.perKm = (Number(DB.settings.maint) || 0) + (Number(DB.settings.gear) || 0) + (Number(DB.settings.oil) || 0);
   /* المصناعية بتتضاف على إجمالي الشهر كمان عشان الإجمالي يفضل = مجموع البنود */
-  let laborAll = 0;
-  items.forEach(it => { laborAll += maintLaborInFor(it.k, from, to); });
+  let laborAll = 0, filtAll = 0;
+  items.forEach(it => { laborAll += maintLaborInFor(it.k, from, to); filtAll += maintFilterInFor(it.k, from, to); });
   out.labor = Math.round(laborAll * 100) / 100;
-  out.total = Math.round((km * out.perKm + laborAll) * 100) / 100;
+  out.filter = Math.round(filtAll * 100) / 100;
+  out.total = Math.round((km * out.perKm + laborAll + filtAll) * 100) / 100;
   return out;
 }
 function maintEstimate(){ const p = periodGet(); return maintEstimateFor(p.from, p.to); }

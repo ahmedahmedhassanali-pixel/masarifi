@@ -117,7 +117,7 @@ function buildWorkbook(){
     ['بنزين وغاز', DB.settings.fuel],
     ['صيانة', DB.settings.maint],
     ['زيت فتيس', DB.settings.gear],
-    ['زيت موتور', DB.settings.oil],
+    ['زيت ماتور', DB.settings.oil],
     ['سعر البنزين القديم', DB.settings.oldFuel],
     ['القديم ينطبق قبل', DB.settings.oldFuelUntil]
   ];
@@ -173,7 +173,7 @@ function buildWorkbook(){
   mtRows.push(['ملخص الصيانة والزيوت','الفعلي','المدفوع','المتبقي']);
   mtRows.push(['صيانة', Math.round(est.maint*100)/100, Math.round((paid.maint||0)*100)/100, Math.round((est.maint-(paid.maint||0))*100)/100]);
   mtRows.push(['زيت فتيس', Math.round(est.gear*100)/100, Math.round((paid.gear||0)*100)/100, Math.round((est.gear-(paid.gear||0))*100)/100]);
-  mtRows.push(['زيت موتور', Math.round(est.oil*100)/100, Math.round((paid.oil||0)*100)/100, Math.round((est.oil-(paid.oil||0))*100)/100]);
+  mtRows.push(['زيت ماتور', Math.round(est.oil*100)/100, Math.round((paid.oil||0)*100)/100, Math.round((est.oil-(paid.oil||0))*100)/100]);
   mtRows.push(['الإجمالي', Math.round(est.total*100)/100, Math.round(paid.total*100)/100, Math.round((est.total-paid.total)*100)/100]);
   const ws5 = XLSX.utils.aoa_to_sheet(mtRows);
   ws5['!cols'] = [{wch:24},{wch:16},{wch:12},{wch:26}];
@@ -412,7 +412,7 @@ function viewBackup(){
 
     <div class="card" style="background:#FFFDF3;border-color:#F3E7C2">
       <div style="font-weight:800;font-size:16px;margin-bottom:4px">مفيش نسخ تلقائية</div>
-      <div class="muted small" style="line-height:1.6">التطبيق مش بيحفظ نسخ لوحده. بنفكّرك أول ما تقفل شهر، وكمان لو عدّى شهر من غير نسخة — وتنزّل النسخة بإيدك من هنا.</div>
+      <div class="muted small" style="line-height:1.6">النسخة بتنزل بإيدك من هنا.</div>
     </div>
 
     <div class="card">
@@ -430,7 +430,7 @@ function viewBackup(){
       <button class="btn ghost" data-act="pickRestore" style="margin-top:12px">اختار ملف واستعيد</button>
       <button class="btn soft" data-act="pasteRestore" style="margin-top:10px">أو الصق نص النسخة</button>
       <div id="pasteBox" style="display:none;margin-top:10px">
-        <textarea id="pasteText" rows="5" placeholder="افتح ملف النسخة، اعمل تحديد للكل، انسخ، والصقه هنا" style="width:100%;box-sizing:border-box;font-size:13px;padding:10px;border:1px solid #D7DEE4;border-radius:12px;font-family:inherit"></textarea>
+        <textarea id="pasteText" rows="5" placeholder="الصق محتوى ملف النسخة هنا" style="width:100%;box-sizing:border-box;font-size:13px;padding:10px;border:1px solid #D7DEE4;border-radius:12px;font-family:inherit"></textarea>
         <button class="btn" data-act="doPasteRestore" style="margin-top:8px">استعيد من النص</button>
       </div>
     </div>
@@ -440,7 +440,7 @@ function viewBackup(){
         <div style="font-weight:800;font-size:18px">نقط استرجاع جوه التطبيق</div>
         <span class="pill green">${snaps.length} نسخة</span>
       </div>
-      <div class="muted tiny" style="margin-bottom:8px">دي مش نسخ ملفات — دي لقطات سريعة للسجلات عشان تقدر ترجّع خطوة بالغلط.</div>
+      <div class="muted tiny" style="margin-bottom:8px">لقطات سريعة للسجلات</div>
       ${snaps.length ? snaps.slice(0,5).map((s,i) => `
         <div class="item">
           <div class="avatar" style="background:#EEF2F5;color:#5A6B75">↺</div>
@@ -483,7 +483,7 @@ document.addEventListener('click', e => {
   if (act === 'restoreSnap') {
     const s = readSnaps()[Number(el.dataset.i)];
     if (!s) return;
-    if (!confirm('ترجع للنسخة دي؟ الوضع الحالي هيتحفظ نسخة قبل الرجوع.')) return;
+    if (!confirm('ترجع للنسخة دي؟')) return;
     pushSnapshot('قبل الرجوع لنسخة');
     try { DB = JSON.parse(s.body); } catch(err) { return toast('النسخة تالفة'); }
     saveDB({ noSnap: true }); toast('تم الرجوع للنسخة ✓'); go('#/log'); return;

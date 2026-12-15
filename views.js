@@ -3,7 +3,8 @@ const viewEl = document.getElementById('view');
 const S = { draft:null, seg:null, editingDay:null, openVar:[], perSide:null, calY:null, calM:null, logY:null, logM:null, logFrom:'', logTo:'' };
 
 const TITLES = { today:'اليوم', log:'اليوم', expenses:'المصاريف', maint:'الصيانة والزيوت',
-                 result:'النتيجة', rates:'معدلات التكلفة', debts:'الديون', backup:'نسخ احتياطي' };
+                 result:'النتيجة', rates:'معدلات التكلفة', debts:'الديون', backup:'نسخ احتياطي',
+                 contacts:'الصنايعية وقطع الغيار' };
 
 function go(h){ if (location.hash === h) render(); else location.hash = h; }
 function toast(msg){
@@ -31,7 +32,38 @@ function syncSheetLock(){
   }
 }
 
-function closeModal(){ const m = document.getElementById('modalWrap'); if (m) m.remove(); }
+/* زرار الرجوع في الأندرويد: بيقفل الشاشة المنبثقة بس (زي «إلغاء») ومش بيرجع لورا ولا يخرج من التطبيق.
+   كل شيت بيفتح بيحط حالة في الهيستوري، والرجوع بياخدها ويقفل الشيت من غير ما يحفظ أي حاجة. */
+let SHEET_DEPTH = 0;
+function sheetHistoryPush(){
+  try { history.pushState({ sheet: 1 }, ''); SHEET_DEPTH++; } catch(e){}
+}
+function closeModal(fromBack){
+  const m = document.getElementById('modalWrap');
+  if (m) m.remove();
+  if (!fromBack && SHEET_DEPTH > 0) {
+    SHEET_DEPTH--;
+    try { history.back(); } catch(e){}
+  }
+}
+function closeTopSheet(){
+  const all = document.querySelectorAll('#app .drawer-wrap');
+  if (!all.length) return false;
+  const last = all[all.length - 1];
+  const id = last.id || '';
+  if (id === 'modalWrap') { closeModal(true); return true; }
+  last.remove();
+  if (id === 'logSheet' && typeof render === 'function') render();
+  if (id === 'expSheet' && typeof refreshExp === 'function') refreshExp();
+  if (typeof syncSheetLock === 'function') syncSheetLock();
+  return true;
+}
+window.addEventListener('popstate', function(){
+  if (document.querySelector('#app .drawer-wrap')) {
+    SHEET_DEPTH = Math.max(0, SHEET_DEPTH - 1);
+    closeTopSheet();
+  }
+});
 function modal(title, html, onSave, saveLabel){
   closeModal();
   const wrap = document.createElement('div');
@@ -48,6 +80,7 @@ function modal(title, html, onSave, saveLabel){
     </div>`;
   document.getElementById('app').appendChild(wrap);
   wrap._onSave = onSave;
+  sheetHistoryPush();
 }
 function confirmSheet(title, yes){
   closeModal();
@@ -64,6 +97,7 @@ function confirmSheet(title, yes){
     </div>`;
   document.getElementById('app').appendChild(wrap);
   wrap._onSave = () => { closeModal(); yes(); };
+  sheetHistoryPush();
 }
 function modalValues(w){ const o = {};
   w.querySelectorAll('[data-mk]').forEach(el => {
@@ -95,6 +129,7 @@ let lastRoute = null;
 function render(){
   ensureIds();
   migrateUncat();
+  renameOilOnce();
   attachUncatToOilOnce();
   fuel25Once();
   removeBrakeOnce();
@@ -108,7 +143,8 @@ function render(){
   const tabRoute = route;
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.route === '#/' + tabRoute));
   const map = { today:viewDay, expenses:viewExpenses, maint:viewMaint,
-                result:viewResult, rates:viewRates, debts:viewDebts, backup:viewBackup };
+                result:viewResult, rates:viewRates, debts:viewDebts, backup:viewBackup,
+                contacts:viewContacts };
   const entering = route !== lastRoute;
   lastRoute = route;
   if (route === 'expenses') {
@@ -198,6 +234,7 @@ function openMonthsSheet(){
     </div>`;
   document.getElementById('app').appendChild(wrap);
   syncSheetLock();
+  sheetHistoryPush();
 }
 /* تغيير تاريخ بداية الشهر بيتطبق فورًا — من غير أي زرار */
 function applyMonthStart(start){
@@ -303,6 +340,7 @@ function openLog(){
       <div class="log-body" id="logBody">${logRowsHTML()}</div>
     </div>`;
   document.getElementById('app').appendChild(wrap);
+  sheetHistoryPush();
 }
 function closeLog(){ const w = document.getElementById('logSheet'); if (w) w.remove(); }
 
@@ -334,6 +372,7 @@ function openExp(){
       <div class="log-body" id="expBody">${expensesHTML()}</div>
     </div>`;
   document.getElementById('app').appendChild(wrap);
+  sheetHistoryPush();
 }
 function closeExp(){ const w = document.getElementById('expSheet'); if (w) w.remove(); }
 function refreshExp(){
@@ -400,6 +439,7 @@ function openPeriodSheet(){
       <div class="per-foot"><button class="btn ghost" data-act="periodAll">كل الأيام</button></div>
     </div>`;
   document.getElementById('app').appendChild(wrap);
+  sheetHistoryPush();
 }
 function closePeriodSheet(){ const w = document.getElementById('periodSheet'); if (w) w.remove(); }
 
@@ -507,7 +547,7 @@ function monthClosedSheet(rng){
     <div class="sheet">
       <div class="sheet-h">قفلت شهر ${dmy(rng.from)} \u2190 ${dmy(rng.to)}</div>
       <div class="sheet-b">
-        <div class="muted small" style="line-height:1.75">قبل ما تبدأ الشهر الجديد، نزّل نسخة إكسل للشهر اللي قفلته — التطبيق مش بيحفظ نسخ لوحده.</div>
+        <div class="muted small" style="line-height:1.75">نزّل نسخة إكسل للشهر اللي قفلته</div>
       </div>
       <div class="btn-row" style="margin-top:6px">
         <button class="btn" data-act="exportClosed" data-from="${rng.from}" data-to="${rng.to}">تنزيل نسخة الشهر</button>
@@ -515,6 +555,7 @@ function monthClosedSheet(rng){
       </div>
     </div>`;
   document.getElementById('app').appendChild(wrap);
+  sheetHistoryPush();
 }
 function viewToday(){
   if (!S.draft) S.draft = blankDay();
@@ -700,7 +741,7 @@ const MAINT_GROUPS = [
 ];
 const MAINT_ITEMS = [
   { k:'brake', name:'تيل فرامل', grp:'maint' },
-  { k:'oil',   name:'زيت موتور', grp:'oils' },
+  { k:'oil',   name:'زيت ماتور', grp:'oils' },
   { k:'gear',  name:'زيت فتيس', grp:'oils' }
 ];
 const MAINT_EVERY_DEF = { gear:{km:40000}, oil:{km:5000}, brake:{km:20000} };
@@ -818,9 +859,125 @@ function itemLaborMonth(k){
   const per = periodGet();
   return (typeof maintLaborInFor === 'function') ? maintLaborInFor(k, per.from, per.to) : itemLabor(k);
 }
+/* سعر القطعة اللي بيكتبه في البند (إجباري في الشاشة) */
+function itemPrice(k){
+  const v = Number(((DB.settings && DB.settings.maintPrice) || {})[k]);
+  return isFinite(v) && v > 0 ? v : 0;
+}
 function setItemAdded(k, d){
   if (!DB.settings.maintAdded) DB.settings.maintAdded = {};
   if (d) DB.settings.maintAdded[k] = d;
+}
+/* ================= الصنايعية وقطع الغيار ================= */
+function contactsOf(kind){
+  if (!DB.contacts) DB.contacts = { mech: [], parts: [] };
+  if (!Array.isArray(DB.contacts[kind])) DB.contacts[kind] = [];
+  return DB.contacts[kind];
+}
+/* رقم واتساب دولي: 01xxxxxxxxx → 201xxxxxxxxx */
+function waLink(p){
+  let d = String(p || '').replace(/[^0-9+]/g, '').replace(/^\+/, '');
+  if (d.indexOf('00') === 0) d = d.slice(2);
+  if (d.length === 11 && d.indexOf('0') === 0) d = '20' + d.slice(1);
+  else if (d.length === 10 && d.indexOf('1') === 0) d = '20' + d;
+  return 'https://wa.me/' + d;
+}
+const IC_WA = '<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 1.8a8.2 8.2 0 1 1-4.2 15.2l-.4-.2-3 .8.8-2.9-.2-.4A8.2 8.2 0 0 1 12 3.8Z"/><path d="M9.3 7.4c-.2 0-.5.1-.7.4-.3.3-.8.9-.8 1.9s.8 2 1 2.2c.1.1 1.5 2.4 3.7 3.3 1.9.7 2.2.6 2.6.6.5 0 1.4-.6 1.6-1.2.2-.6.2-1 .1-1.1-.1-.1-.2-.2-.5-.3l-1.6-.8c-.2-.1-.4-.1-.6.1l-.6.8c-.1.1-.3.2-.5.1-.3-.1-1-.4-1.9-1.2-.7-.6-1.1-1.3-1.2-1.5-.1-.2 0-.3.1-.4l.4-.5c.1-.2.1-.3 0-.5l-.7-1.6c-.1-.3-.3-.3-.4-.3Z"/></svg>';
+/* القايمة المجمّعة: صنايعية + تجار قطع غيار، وكل واحد معروف نوعه */
+function allContacts(){
+  return contactsOf('mech').map(x => ({ id:x.id, name:x.name, phone:x.phone, kind:'mech' }))
+    .concat(contactsOf('parts').map(x => ({ id:x.id, name:x.name, phone:x.phone, kind:'parts' })));
+}
+function contactById(id){ return allContacts().filter(x => x.id === id)[0] || null; }
+/* خانة اختيار من الكونتاكتس: بتفتح ليستة جواها صنايعية وقطع غيار */
+function contactPickerHTML(mk, selId, label, only){
+  const cur = selId ? contactById(selId) : null;
+  const one = (id, name, kind) => `<button type="button" class="pick-row" data-act="pickContact" data-target="${mk}" data-id="${esc(id)}" data-name="${esc(name)}"><span class="pr-nm">${esc(name)}</span>${kind ? `<span class="pr-type ${kind === 'parts' ? 'tr' : 'mn'}">${kind === 'parts' ? 'تاجر' : 'صانيعي'}</span>` : ''}</button>`;
+  const block = (list, lab, kind) => list.length ? `<div class="pick-lab">${lab}</div>` + list.map(c => one(c.id, c.name, kind)).join('') : '';
+  return `<div class="field"><label>${label} <span class="fopt">اختياري</span></label>
+    <input type="hidden" data-mk="${mk}" value="${cur ? esc(cur.id) : ''}">
+    <button type="button" class="pick-field" data-act="togglePick" data-target="${mk}"><span class="pf-val">${cur ? esc(cur.name) : 'بدون'}</span><span class="pf-ar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#8A9AA3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button>
+    <div class="pick-list" id="pick-${mk}" style="display:none">
+      ${one('', 'بدون', '')}
+      ${only === 'parts' ? '' : block(contactsOf('mech'), 'صنايعية', 'mech')}
+      ${block(contactsOf('parts'), only === 'parts' ? 'تجار' : 'قطع غيار', 'parts')}
+    </div>
+  </div>`;
+}
+function contactOptions(sel){
+  const opt = (list, lab) => list.length
+    ? `<optgroup label="${lab}">` + list.map(m => `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(m.name)}${m.phone ? ' — ' + esc(m.phone) : ''}</option>`).join('') + '</optgroup>'
+    : '';
+  return '<option value="">بدون</option>' + opt(contactsOf('mech'), 'صنايعية') + opt(contactsOf('parts'), 'قطع غيار');
+}
+function mechOf(k){
+  const id = ((DB.settings && DB.settings.maintMech) || {})[k];
+  return id ? contactById(id) : null;
+}
+function srcOf(k){
+  const id = ((DB.settings && DB.settings.maintSrc) || {})[k];
+  return id ? contactById(id) : null;
+}
+function viewContacts(){
+  const sec = (kind, title) => {
+    const list = contactsOf(kind);
+    const rows = list.map(c => `
+      <div class="c-row">
+        <div class="c-av">${esc((c.name || '?').slice(0, 1))}</div>
+        <div class="c-mid">
+          <div class="c-nm">${esc(c.name)}</div>
+          <a class="c-ph num" href="tel:${esc(c.phone)}">${esc(c.phone)}</a>
+          <div class="c-type">${kind === 'parts' ? 'تاجر' : 'صانيعي'}</div>
+        </div>
+        <a class="c-wa" href="${waLink(c.phone)}" aria-label="واتساب" title="واتساب">${IC_WA}</a>
+        <button class="iact" data-act="editContact" data-kind="${kind}" data-id="${c.id}" aria-label="تعديل">${IC_EDIT}</button>
+        <button class="del" data-act="delContact" data-kind="${kind}" data-id="${c.id}">✕</button>
+      </div>`).join('');
+    return `<div class="card">
+      <div class="between" style="margin-bottom:8px">
+        <div style="font-weight:800">${title} <span class="muted tiny">${list.length}</span></div>
+        <button class="mini-chip" data-act="addContact" data-kind="${kind}">+ جديد</button>
+      </div>
+      ${rows || '<div class="empty">مفيش أسماء</div>'}
+    </div>`;
+  };
+  viewEl.innerHTML = sec('mech', 'الصنايعية') + sec('parts', 'قطع الغيار');
+}
+function contactSheet(kind, id){
+  const list = contactsOf(kind);
+  const cur = id ? list.filter(x => x.id === id)[0] : null;
+  const what = (kind === 'parts') ? 'محل قطع غيار' : 'صانيعي';
+  return modal((cur ? 'تعديل ' : '') + what, `
+      <div class="field"><label>الاسم</label><input class="input" data-mk="name" value="${esc(cur ? cur.name : '')}"></div>
+      <div class="field"><label>رقم التليفون</label><input class="input num-in" type="tel" data-mk="phone" value="${esc(cur ? cur.phone : '')}"></div>`, v => {
+        const nm = String(v.name || '').trim();
+        const ph = String(v.phone || '').trim();
+        if (!nm) { toast('اكتب الاسم'); return false; }
+        if (!ph) { toast('اكتب الرقم'); return false; }
+        if (cur) { cur.name = nm; cur.phone = ph; delete cur.note; }
+        else list.push({ id: uid('p'), name: nm, phone: ph });
+        saveDB(); render(); toast('اتحفظ ✓');
+      }, 'حفظ');
+}
+/* قطع البند المجمّع (بند واحد فيه أكتر من قطعة) */
+function itemParts(k){
+  const cu = maintCustom().filter(x => x.k === k)[0];
+  const arr = (cu && Array.isArray(cu.parts)) ? cu.parts.filter(Boolean) : [];
+  return arr.length > 1 ? arr : [];
+}
+function partsLine(k){
+  const ps = itemParts(k);
+  if (!ps.length) return '';
+  return `<div class="mc-parts">${ps.map(p => `<span>${partIcon(p,12)}${esc(p)}</span>`).join('')}</div>`;
+}
+/* سعر فلتر الزيت: خانة اختيارية جوه بند زيت الماتور — صفر لو مش مكتوبة */
+function oilFilterAmt(k){
+  const v = Number(((DB.settings && DB.settings.oilFilter) || {})[k || 'oil']);
+  return isFinite(v) && v > 0 ? v : 0;
+}
+function oilFilterMonth(k){
+  const per = periodGet();
+  return (typeof maintFilterInFor === 'function') ? maintFilterInFor(k || 'oil', per.from, per.to) : oilFilterAmt(k);
 }
 /* ملاحظة البند: من أحدث دفعة، أو ملاحظة محفوظة على البند نفسه */
 function itemMemo(k){
@@ -851,6 +1008,14 @@ function maintDue(){
       o.kmLeft = o.nextOdo - (mode === 'car' ? car : trip);
       o.ratio = o.kmLeft / km;
       o.overdue = o.kmLeft < 0;
+    } else if (km > 0) {
+      /* مفيش نقطة بداية مسجلة: نعدّ من العداد الحالي */
+      const cur = mode === 'car' ? car : trip;
+      o.anchor = cur;
+      o.nextOdo = cur + km;
+      o.kmLeft = km;
+      o.ratio = 1;
+      o.overdue = false;
     }
     out[it.k] = o;
   });
@@ -885,39 +1050,89 @@ function maintEverySheet(){
 }
 function addMaintItemSheet(grp){
   const g0 = (grp === 'oils' ? 'oils' : 'maint');
-  return modal('بند جديد', `
-      <div class="field"><label>القسم</label><select class="input" data-mk="grp">
-        ${MAINT_GROUPS.map(g => `<option value="${g.k}" ${g.k === g0 ? 'selected' : ''}>${g.name}</option>`).join('')}
-      </select></div>
-      <div class="field"><label>اسم الحاجة</label><input class="input" data-mk="name" placeholder="اكتب اسم الحاجة"></div>
-      <div class="field"><label>المبلغ (بيتخصم من القسم)</label><input class="input" type="text" inputmode="decimal" data-mk="paid" placeholder="\u2014"></div>
-      <div class="grid2">
-        <div class="field"><label>آخر كم (اختياري)</label><input class="input" type="text" inputmode="numeric" data-mk="last" placeholder="\u2014"></div>
-        <div class="field"><label>كل كم (اختياري)</label><input class="input" type="text" inputmode="numeric" data-mk="km" placeholder="\u2014"></div>
+  return modal('بند صيانة جديد', `
+      <div class="fsec">
+        <div class="fsec-h">البيانات الأساسية</div>
+        <div class="field"><label>المجموعة</label>
+          <div class="parts grp">
+            ${PART_GROUPS.map(g => `<button type="button" class="part" data-act="pickGrp" data-g="${g.g}">${partIcon(g.parts[0],16)}<span>${g.g}</span></button>`).join('')}
+            <button type="button" class="part" data-act="pickGrp" data-g="__other">${msIcon('add',16)}<span>قطعة تانية</span></button>
+          </div>
+        </div>
+        <div class="field" id="grpPartsWrap" style="display:none"><label>قطع المجموعة <span class="fopt">اختار واحدة أو أكتر</span></label>
+          <div class="parts" id="grpParts"></div>
+          <div class="addp-wrap" id="addPartWrap" style="display:none">
+            <input class="input" id="newPartName" type="text" value="" placeholder="اسم القطعة">
+            <button type="button" class="mini-chip" data-act="addPartConfirm">أضف</button>
+          </div>
+        </div>
+        <div class="field" id="bundleNameWrap" style="display:none"><label>اسم البند</label><input class="input" data-mk="bname" value="" data-auto="1"></div>
+        <div class="field" id="otherNameWrap" style="display:none"><label>اسم القطعة</label><input class="input" data-mk="name" value=""></div>
+        <input type="hidden" data-mk="part" value="">
+        ${contactPickerHTML('src', '', 'التاجر', 'parts')}
+        <div class="field"><label>سعر القطعة</label><input class="input num-in" type="text" inputmode="decimal" data-mk="price" placeholder="0"></div>
+        <div class="field"><label>مصناعية</label><input class="input num-in" type="text" inputmode="decimal" data-mk="labor" placeholder="0"></div>
+        <div class="fhint" style="margin:0 4px 2px">سعر القطعة + المصناعية = المدفوع</div>
+      </div>
+      <div class="fsec">
+        <div class="fsec-h">عداد الكيلومتر <span class="fopt">اختياري</span></div>
+        <div class="grid2">
+          <div class="field"><label>آخر كم</label><input class="input num-in" type="text" inputmode="numeric" data-mk="last" placeholder="\u2014"></div>
+          <div class="field"><label>كل كم</label><input class="input num-in" type="text" inputmode="numeric" data-mk="km" placeholder="\u2014"></div>
+        </div>
+        <div class="fhint" style="margin:0 4px">كل كم = مدة التغيير</div>
+      </div>
+      <div class="fsec">
+        <div class="fsec-h">التاريخ والملاحظات</div>
+        <div class="field"><label>التاريخ</label><input class="input" type="date" data-mk="changeDate" required></div>
+        <div class="field" style="margin-bottom:0"><label>ملاحظات <span class="fopt">اختياري</span></label><input class="input" data-mk="memo" placeholder=""></div>
       </div>`, v => {
-        const nm = String(v.name || '').trim();
-        if (!nm) { toast('اكتب اسم الحاجة'); return false; }
+        const sel = String(v.part || '').split('|').map(x => x.trim()).filter(Boolean);
+        let nm = '', partsSel = [];
+        if (sel.length > 1) { partsSel = sel.slice(); nm = String(v.bname || '').trim() || sel.join(' + '); }
+        else if (sel.length === 1) { nm = String(v.bname || '').trim() || sel[0]; }
+        else { nm = String(v.name || '').trim(); }
+        if (!nm) { toast('اختار القطعة'); return false; }
+        const priceNew = (v.price === '' || v.price == null) ? 0 : (numv(v.price) || 0);
+        if (!(priceNew > 0)) { toast('اكتب سعر القطعة'); return false; }
+        const laborRawNew = String(v.labor == null ? '' : v.labor).trim();
+        if (!laborRawNew) { toast('اكتب المصناعية'); return false; }
+        const laborNew = numv(laborRawNew) || 0;
+        const chRawNew = String(v.changeDate || '').trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(chRawNew)) { toast('اختار التاريخ الأول'); return false; }
         const km = Number(v.km) || 0;
         /* لو الاسم لبند أساسي كان اتمسح: نرجّعه بدل ما نعمل بند مكرر */
         const base = MAINT_ITEMS.filter(x => x.name === nm)[0];
         if (base && Array.isArray(DB.settings.maintHidden) && DB.settings.maintHidden.indexOf(base.k) >= 0) {
           DB.settings.maintHidden = DB.settings.maintHidden.filter(x => x !== base.k);
           if (km > 0) { if (!DB.settings.maintEvery) DB.settings.maintEvery = {}; DB.settings.maintEvery[base.k] = { km: km }; }
-          const pd0 = numv(v.paid) || 0;
-          if (pd0 > 0) DB.maintenance.push({ date: todayISO(), item: nm, amount: pd0, note: '' });
+          if (v.src) { if (!DB.settings.maintSrc) DB.settings.maintSrc = {}; DB.settings.maintSrc[base.k] = v.src; }
+          const pd0 = Math.round((priceNew + laborNew) * 100) / 100;
+          if (pd0 > 0) DB.maintenance.push({ date: chRawNew, item: nm, amount: pd0, note: '', memo: String(v.memo || '').trim() });
           saveDB(); toast('رجّعنا ' + nm + ' ✓'); render(); return;
         }
         const k = 'c' + uid('i').slice(1);
         if (!DB.settings.maintItems) DB.settings.maintItems = [];
-        DB.settings.maintItems.push({ k:k, name:nm, grp:(v.grp === 'oils' ? 'oils' : 'maint') });
+        /* البنود الجديدة في قسم الصيانة بس — الزيوت بنودها ثابتة */
+        DB.settings.maintItems.push({ k:k, name:nm, grp:'maint', parts:partsSel });
+        if (v.src) { if (!DB.settings.maintSrc) DB.settings.maintSrc = {}; DB.settings.maintSrc[k] = v.src; }
         if (!DB.settings.maintEvery) DB.settings.maintEvery = {};
         DB.settings.maintEvery[k] = { km:km };
-        maintLastSet(k, 0, todayISO());
-        setItemAdded(k, todayISO());
-        const paid = numv(v.paid) || 0;
-        if (paid > 0) DB.maintenance.push({ date: todayISO(), item: nm, amount: paid, note: '' });
+        maintLastSet(k, odoNow(), chRawNew);
+        setItemAdded(k, chRawNew);
+        if (!DB.settings.maintPrice) DB.settings.maintPrice = {};
+        DB.settings.maintPrice[k] = Math.round(priceNew * 100) / 100;
+        if (!DB.settings.maintLabor) DB.settings.maintLabor = {};
+        DB.settings.maintLabor[k] = Math.round(laborNew * 100) / 100;
+        if (!DB.settings.maintLaborDate) DB.settings.maintLaborDate = {};
+        DB.settings.maintLaborDate[k] = chRawNew;
+        if (!DB.settings.maintChange) DB.settings.maintChange = {};
+        DB.settings.maintChange[k] = chRawNew;
+        const paid = Math.round((priceNew + laborNew) * 100) / 100;
+        const memoNew = String(v.memo || '').trim();
+        if (paid > 0) DB.maintenance.push({ date: chRawNew, item: nm, amount: paid, note: '', memo: memoNew });
         saveDB();
-        toast(paid > 0 ? ('تمت الإضافة \u2713 \u00b7 دفعت ' + money(paid)) : 'تمت الإضافة \u2713');
+        toast('تمت الإضافة \u2713 \u00b7 ' + money(paid));
         render();
       }, 'حفظ');
 }
@@ -935,27 +1150,48 @@ function editMaintItemSheet(k){
   const it = { k:k, name:itemName(k) };
   const ev = maintEvery()[k] || { km:0 };
   const cur = maintItems().filter(x => x.k === k)[0] || {};
+  /* العدادات اللي تتقرا في الشاشة */
+  const _o = (maintDue().out[k] || {});
+  const _due = maintDue();
+  const sheetOdo = {
+    cur: Math.round(_o.mode === 'car' ? _due.carOdo : _due.kmNow),
+    next: _o.nextOdo == null ? null : Math.round(_o.nextOdo)
+  };
   return modal('بند الصيانة', `
       <div class="ev-list" data-act="addMaintItem" style="border-bottom:0;margin-bottom:6px">
         <div class="ev-n" style="color:var(--green-dk)">+ بند جديد</div>
         <div class="ev-c">\u2039</div>
       </div>
-      <div class="field"><label>اسم الحاجة</label><input class="input" data-mk="name" value="${esc(it.name || '')}" placeholder="اكتب اسم الحاجة"></div>
+      <div class="field"><label>اسم القطعة</label><input class="input" data-mk="name" value="${esc(it.name || '')}" placeholder=""></div>
+      ${(() => {
+        const ps = itemParts(k);
+        if (!ps.length) return '';
+        const gp = PART_GROUPS.filter(g => g.parts.indexOf(ps[0]) >= 0)[0];
+        if (!gp) return '';
+        return `<div class="field"><label>قطع البند <span class="fopt">${esc(gp.g)}</span></label>
+          <div class="parts" id="grpParts" data-g="${esc(gp.g)}">${partsGridHTML(gp.g, ps)}</div>
+          <div class="addp-wrap" id="addPartWrap" style="display:none">
+            <input class="input" id="newPartName" type="text" value="" placeholder="اسم القطعة">
+            <button type="button" class="mini-chip" data-act="addPartConfirm">أضف</button>
+          </div>
+          <input type="hidden" data-mk="part" value="${esc(ps.join('|'))}">
+        </div>`;
+      })()}
       <div class="field"><label>كل كم</label><input class="input" type="text" inputmode="numeric" data-mk="km" value="${ev.km || ''}" placeholder="\u2014"></div>
-      <div class="field"><label>القسم</label><select class="input" data-mk="grp">
-        ${MAINT_GROUPS.map(g => `<option value="${g.k}" ${g.k === (cur.grp || 'maint') ? 'selected' : ''}>${g.name}</option>`).join('')}
-      </select></div>
-      <div class="grid2">
-        <div class="field"><label>المبلغ (بيتخصم من القسم)</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="${itemPaidMonth(k) ? money(itemPaidMonth(k)) : ''}" placeholder="\u2014"></div>
-        <div class="field"><label>مصناعية (اختياري)</label><input class="input" type="text" inputmode="decimal" data-mk="labor" value="${itemLabor(k) ? money(itemLabor(k)) : ''}" placeholder="\u2014"></div>
-      </div>
+
+      ${contactPickerHTML('src', ((DB.settings.maintSrc || {})[k]) || '', 'التاجر', 'parts')}
+      <div class="field"><label>سعر القطعة (إجباري)</label><input class="input" type="text" inputmode="decimal" data-mk="price" value="${itemPrice(k) ? money(itemPrice(k)) : ''}" placeholder="\u2014"></div>
+      ${k === 'oil' ? `<div class="field"><label>سعر فلتر الزيت (اختياري)</label><input class="input" type="text" inputmode="decimal" data-mk="filter" value="${oilFilterAmt(k) ? money(oilFilterAmt(k)) : ''}" placeholder="\u2014"></div>
+      <div class="fhint" style="margin:0 4px 6px">الفلتر جوه تكلفة الزيت</div>` : ''}
+      <div class="field"><label>مصناعية (إجباري)</label><input class="input" type="text" inputmode="decimal" data-mk="labor" value="${itemLabor(k) ? money(itemLabor(k)) : ''}" placeholder="\u2014"></div>
+      <div class="field"><label>عداد الكيلومتر (اختياري)</label>
+        <div class="odobox">العداد الحالي ${money(sheetOdo.cur)} كم · القادم للتغيير ${sheetOdo.next == null ? '\u2014' : money(sheetOdo.next) + ' كم'}</div>
+        <input class="input" style="margin-top:8px" type="text" inputmode="numeric" data-mk="car" value="${(maintLastGet(k) || {}).car ? Math.round(maintLastGet(k).car) : ''}" placeholder="قراءة العداد عند التغيير (اختياري)"></div>
       <div class="field"><label>التاريخ (مطلوب)</label><input class="input" type="date" data-mk="changeDate" value="" required></div>
-      <div class="field"><label>ملاحظات (اختياري)</label><input class="input" data-mk="memo" value="${esc(itemMemo(k))}" placeholder="مثلاً: تيل أمامي"></div>
-      ${(itemPayRows(k).length || itemLabor(k) > 0) ? `<div class="field"><label>سجل الصيانة على البند</label>
-        <div class="paylist">${itemLabor(k) > 0 ? `<div class="payrow"><span>مصناعية${((DB.settings.maintLaborDate||{})[k]) ? ' · ' + dmy(DB.settings.maintLaborDate[k]) : ''}</span><b class="num">${money(itemLabor(k))}</b></div>` : ''}${itemPayRows(k).map(p => `<div class="payrow"><span>${p.date ? dmy(p.date) : (p.note === 'مرحّل' ? 'مرحّل' : 'تاريخ غير مسجل')}${p.memo ? `<i class="paynote">${esc(p.memo)}</i>` : ''}</span><b class="num">${money(p.amount)}</b></div>`).join('')}</div></div>` : ''}
-      <button class="btn danger" type="button" data-act="delMaintItem" data-k="${k}" style="width:100%;margin:4px 0 12px">حذف البند</button>
-      <div class="field" style="margin-bottom:0"><label>آخر تغيير على عدّاد العربية</label>
-        <input class="input" type="text" inputmode="numeric" data-mk="car" value="${(maintLastGet(k) || {}).car ? Math.round(maintLastGet(k).car) : ''}" placeholder="\u2014"></div>`, v => {
+      <div class="field"><label>ملاحظات (اختياري)</label><input class="input" data-mk="memo" value="${esc(itemMemo(k))}" placeholder=""></div>
+      ${(itemPayRows(k).length || itemLabor(k) > 0 || oilFilterAmt(k) > 0) ? `<div class="field"><label>سجل الصيانة على البند</label>
+        <div class="paylist">${itemLabor(k) > 0 ? `<div class="payrow"><span>مصناعية${((DB.settings.maintLaborDate||{})[k]) ? ' · ' + dmy(DB.settings.maintLaborDate[k]) : ''}</span><b class="num">${money(itemLabor(k))}</b></div>` : ''}${oilFilterAmt(k) > 0 ? `<div class="payrow"><span>فلتر زيت${((DB.settings.oilFilterDate||{})[k]) ? ' · ' + dmy(DB.settings.oilFilterDate[k]) : ''}</span><b class="num">${money(oilFilterAmt(k))}</b></div>` : ''}${itemPayRows(k).map(p => `<div class="payrow"><span>${p.date ? dmy(p.date) : (p.note === 'مرحّل' ? 'مرحّل' : 'تاريخ غير مسجل')}${p.memo ? `<i class="paynote">${esc(p.memo)}</i>` : ''}</span><b class="num">${money(p.amount)}</b></div>`).join('')}</div></div>` : ''}
+      <button class="btn danger" type="button" data-act="delMaintItem" data-k="${k}" style="width:100%;margin:4px 0 12px">حذف البند</button>`, v => {
         const km = Number(v.km) || 0;
         const oldNm = itemName(k);
         const prevKm = Number((maintEvery()[k] || {}).km) || 0;
@@ -964,13 +1200,24 @@ function editMaintItemSheet(k){
         o[k] = { km:km };
         DB.settings.maintEvery = o;
         if (!DB.settings.maintGrp) DB.settings.maintGrp = {};
-        DB.settings.maintGrp[k] = (v.grp === 'oils' ? 'oils' : 'maint');
+        /* مفيش تغيير قسم من الشاشة: البند بيفضل في قسمه زي ما هو */
+        const curGrp0 = (maintItems().filter(x => x.k === k)[0] || {}).grp;
+        DB.settings.maintGrp[k] = (v.grp === 'oils') ? 'oils' : (v.grp === 'maint' ? 'maint' : (curGrp0 === 'oils' ? 'oils' : 'maint'));
         if (!DB.settings.maintNames) DB.settings.maintNames = {};
         const base = MAINT_ITEMS.filter(x => x.k === k)[0];
         const nm = String(v.name || '').trim();
         if (nm && (!base || nm !== base.name)) DB.settings.maintNames[k] = nm; else delete DB.settings.maintNames[k];
         const cu = maintCustom().filter(x => x.k === k)[0];
-        if (cu) { if (nm) cu.name = nm; cu.grp = DB.settings.maintGrp[k]; }
+        if (cu) {
+          if (nm) cu.name = nm;
+          cu.grp = DB.settings.maintGrp[k];
+          /* قطع البند المجمّع: لو نزّل لقطعة واحدة بس يبقى بند عادي */
+          if (v.part !== undefined) {
+            const selE = String(v.part || '').split('|').map(x => x.trim()).filter(Boolean);
+            if (selE.length > 1) cu.parts = selE.slice();
+            else delete cu.parts;
+          }
+        }
         /* الدفعات بتتحرك مع الاسم الجديد، والمبلغ اللي كتبه في «دفعت» يبقى هو المدفوع على البند */
         const newNm = itemName(k);
         if (oldNm && newNm && oldNm !== newNm) {
@@ -984,13 +1231,38 @@ function editMaintItemSheet(k){
         if (!DB.settings.maintChange) DB.settings.maintChange = {};
         if (chDate) DB.settings.maintChange[k] = chDate; else delete DB.settings.maintChange[k];
         const chPer = chDate ? monthRangeForDate(chDate) : periodGet();
+        /* سعر القطعة والمصناعية إجباريين */
+        const priceIn = (v.price === '' || v.price == null) ? 0 : (numv(v.price) || 0);
+        if (!(priceIn > 0)) { toast('اكتب سعر القطعة'); return false; }
+        const laborRaw = String(v.labor == null ? '' : v.labor).trim();
+        if (!laborRaw) { toast('اكتب المصناعية'); return false; }
+        const laborIn0 = numv(laborRaw) || 0;
+        /* فلتر الزيت: خانة اختيارية جوه بند زيت الماتور — بتتجمع على تكلفة تغيير الزيت */
+        const filtIn0 = (k === 'oil') ? (numv(v.filter) || 0) : 0;
+        if (k === 'oil') {
+          if (!DB.settings.oilFilter) DB.settings.oilFilter = {};
+          if (!DB.settings.oilFilterDate) DB.settings.oilFilterDate = {};
+          const filtWas0 = oilFilterAmt(k);
+          if (filtIn0 > 0) {
+            DB.settings.oilFilter[k] = Math.round(filtIn0 * 100) / 100;
+            if (Math.round(filtIn0 * 100) !== Math.round(filtWas0 * 100) || !DB.settings.oilFilterDate[k]) {
+              DB.settings.oilFilterDate[k] = todayISO();
+            }
+          } else {
+            delete DB.settings.oilFilter[k];
+            delete DB.settings.oilFilterDate[k];
+          }
+        }
+        /* المدفوع على البند = سعر القطعة + المصناعية + فلتر الزيت */
+        const paidIn = Math.round((priceIn + laborIn0 + filtIn0) * 100) / 100;
         const paidWas = maintPaidInFor(k, chPer.from, chPer.to);
-        const paidIn = (v.paid === '' || v.paid == null) ? 0 : (numv(v.paid) || 0);
         const memoIn = String(v.memo || '').trim();
         /* مصناعية البند: مبلغ اختياري بيتضاف على القطعة — بتتشال لو خلّاها فاضية */
+        if (!DB.settings.maintPrice) DB.settings.maintPrice = {};
+        DB.settings.maintPrice[k] = Math.round(priceIn * 100) / 100;
         if (!DB.settings.maintLabor) DB.settings.maintLabor = {};
         if (!DB.settings.maintLaborDate) DB.settings.maintLaborDate = {};
-        const laborIn = (v.labor === '' || v.labor == null) ? 0 : (numv(v.labor) || 0);
+        const laborIn = laborIn0;
         const laborWas = itemLabor(k);
         if (laborIn > 0) {
           DB.settings.maintLabor[k] = Math.round(laborIn * 100) / 100;
@@ -1057,10 +1329,14 @@ function editMaintItemSheet(k){
         } else {
           delete DB.settings.maintMemo[k];
         }
+        /* التاجر اللي جبت منه القطع (اختياري) */
+        if (!DB.settings.maintSrc) DB.settings.maintSrc = {};
+        if (v.src) DB.settings.maintSrc[k] = v.src; else delete DB.settings.maintSrc[k];
         /* العد بيبدأ من عدّاد العربية الحالي أول مرة، أو لما يغيّر «كل كم» */
         const prev = maintLastGet(k) || {};
         const carA = Number(v.car) || 0;
-        const next = { odo: (km !== prevKm) ? 0 : (Number(prev.odo) || 0), date: prev.date || todayISO() };
+        const curTrip = odoNow();
+        const next = { odo: (km !== prevKm) ? curTrip : (prev.odo != null && prev.odo !== '' ? Number(prev.odo) : curTrip), date: prev.date || todayISO() };
         if (carA > 0) next.car = carA;
         DB.settings.maintLast = DB.settings.maintLast || {};
         DB.settings.maintLast[k] = next;
@@ -1329,6 +1605,93 @@ function itemCarryNow(k){
   const cur = ch[monthIdxNow()] || ch[ch.length - 1];
   return (cur.map[k] || {}).carry || 0;
 }
+
+
+
+/* أيقونات القطع: SVG مرسوم بشكل القطعة + أيقونات Material للزيوت والصيانة */
+const MS_PATH = {"power": "M460-200h40v-74l140-140v-186H320v186l140 140v74Zm-80 40v-80L263-357q-11-11-17-25.5t-6-30.5v-187q0-33 23.5-56.5T320-680h40l-40 40v-160q0-17 11.5-28.5T360-840q17 0 28.5 11.5T400-800v120h160v-120q0-17 11.5-28.5T600-840q17 0 28.5 11.5T640-800v160l-40-40h40q33 0 56.5 23.5T720-600v187q0 16-6 30.5T697-357L580-240v80q0 17-11.5 28.5T540-120H420q-17 0-28.5-11.5T380-160Zm100-240Z", "battery_full": "M320-80q-17 0-28.5-11.5T280-120v-640q0-17 11.5-28.5T320-800h80v-40q0-17 11.5-28.5T440-880h80q17 0 28.5 11.5T560-840v40h80q17 0 28.5 11.5T680-760v640q0 17-11.5 28.5T640-80H320Z", "autorenew": "M240-478q0 16 2 31.5t7 30.5q5 17-1 32.5T227-361q-16 8-31.5 1.5T175-383q-8-23-11.5-47t-3.5-48q0-134 93-228t227-94h7l-36-36q-11-11-11-28t11-28q11-11 28-11t28 11l104 104q12 12 12 28t-12 28L507-628q-11 11-28 11t-28-11q-11-11-11-28t11-28l36-36h-7q-100 0-170 70.5T240-478Zm480-4q0-16-2-31.5t-7-30.5q-5-17 1-32.5t21-22.5q16-8 31.5-1.5T785-577q8 23 11.5 47t3.5 48q0 134-93 228t-227 94h-7l36 36q11 11 11 28t-11 28q-11 11-28 11t-28-11L349-172q-12-12-12-28t12-28l104-104q11-11 28-11t28 11q11 11 11 28t-11 28l-36 36h7q100 0 170-70.5T720-482Z", "album": "M480-300q75 0 127.5-52.5T660-480q0-75-52.5-127.5T480-660q-75 0-127.5 52.5T300-480q0 75 52.5 127.5T480-300Zm0-140q-17 0-28.5-11.5T440-480q0-17 11.5-28.5T480-520q17 0 28.5 11.5T520-480q0 17-11.5 28.5T480-440Zm0 360q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z", "filter_alt": "M440-160q-17 0-28.5-11.5T400-200v-240L168-736q-15-20-4.5-42t36.5-22h560q26 0 36.5 22t-4.5 42L560-440v240q0 17-11.5 28.5T520-160h-80Zm40-308 198-252H282l198 252Zm0 0Z", "air": "M460-160q-32 0-59.5-16T356-220q-11-20-.5-40t32.5-20q13 0 23 8t18 18q5 7 13.5 10.5T460-240q17 0 28.5-11.5T500-280q0-17-11.5-28.5T460-320H120q-17 0-28.5-11.5T80-360q0-17 11.5-28.5T120-400h340q50 0 85 35t35 85q0 50-35 85t-85 35ZM120-560q-17 0-28.5-11.5T80-600q0-17 11.5-28.5T120-640h500q25 0 42.5-17.5T680-700q0-25-17.5-42.5T620-760q-16 0-30 7.5T568-731q-7 12-17 21.5t-24 9.5q-20 0-32.5-15t-6.5-32q14-42 50.5-67.5T620-840q58 0 99 41t41 99q0 58-41 99t-99 41H120Zm678 308q-20 9-39-2.5T740-288q0-14 9.5-23.5T771-328q14-8 21.5-22t7.5-30q0-25-17.5-42.5T740-440H120q-17 0-28.5-11.5T80-480q0-17 11.5-28.5T120-520h620q58 0 99 41t41 99q0 42-22 76.5T798-252Z", "bolt": "m422-232 207-248H469l29-227-185 267h139l-30 208Zm-62-128H236q-24 0-35.5-21.5T203-423l299-430q10-14 26-19.5t33 .5q17 6 25 21t6 32l-32 259h155q26 0 36.5 23t-6.5 43L416-100q-11 13-27 17t-31-3q-15-7-23.5-21.5T328-139l32-221Zm111-110Z", "compress": "M200-400q-17 0-28.5-11.5T160-440q0-17 11.5-28.5T200-480h560q17 0 28.5 11.5T800-440q0 17-11.5 28.5T760-400H200Zm0-120q-17 0-28.5-11.5T160-560q0-17 11.5-28.5T200-600h560q17 0 28.5 11.5T800-560q0 17-11.5 28.5T760-520H200ZM480-80q-17 0-28.5-11.5T440-120v-88l-36 36q-11 11-28 11t-28-11q-11-11-11-28t11-28l104-104q6-6 13-8.5t15-2.5q8 0 15 2.5t13 8.5l104 104q11 11 11.5 27.5T612-172q-11 11-27.5 11.5T556-171l-36-35v86q0 17-11.5 28.5T480-80Zm0-577q-8 0-15-2.5t-13-8.5L348-772q-11-11-11-28t11-28q11-11 28-11t28 11l36 36v-88q0-17 11.5-28.5T480-920q17 0 28.5 11.5T520-880v88l36-36q11-11 28-11t28 11q11 11 11 28t-11 28L508-668q-6 6-13 8.5t-15 2.5Z", "device_thermostat": "M480-80q-83 0-141.5-58.5T280-280q0-48 21-89.5t59-70.5v-320q0-50 35-85t85-35q50 0 85 35t35 85v320q38 29 59 70.5t21 89.5q0 83-58.5 141.5T480-80Zm-40-440h80v-40h-40v-40h40v-80h-40v-40h40v-40q0-17-11.5-28.5T480-800q-17 0-28.5 11.5T440-760v240Z", "local_gas_station": "M160-160v-600q0-33 23.5-56.5T240-840h240q33 0 56.5 23.5T560-760v280h40q33 0 56.5 23.5T680-400v180q0 17 11.5 28.5T720-180q17 0 28.5-11.5T760-220v-288q-9 5-19 6.5t-21 1.5q-42 0-71-29t-29-71q0-32 17.5-57.5T684-694l-63-63q-9-9-9-21t9-21q8-8 20.5-8.5T663-800l127 124q15 15 22.5 35t7.5 41v380q0 42-29 71t-71 29q-42 0-71-29t-29-71v-200h-60v260q0 17-11.5 28.5T520-120H200q-17 0-28.5-11.5T160-160Zm80-400h240v-200H240v200Zm480 0q17 0 28.5-11.5T760-600q0-17-11.5-28.5T720-640q-17 0-28.5 11.5T680-600q0 17 11.5 28.5T720-560ZM240-200h240v-280H240v280Zm240 0H240h240Z", "ac_unit": "M440-246 337-145q-11 11-27.5 11T282-146q-12-11-12-27.5t12-28.5l158-158v-80h-80L201-281q-11 11-27.5 11T145-282q-11-11-11-27.5t11-27.5l101-103H119q-17 0-28-11.5T80-480q0-17 11.5-28.5T120-520h126L145-622q-11-11-11-27.5t12-28.5q11-11 27.5-11t28.5 11l158 158h80v-80L281-758q-11-11-11-27.5t12-28.5q11-11 27.5-11t27.5 11l103 100v-126q0-17 11.5-28.5T480-880q17 0 28.5 11.5T520-840v126l102-100q11-11 27.5-11t28.5 11q11 12 11 28.5T678-758L520-600v80h80l158-158q11-11 27.5-11t28.5 12q11 11 11 27.5T814-622L714-520h126q17 0 28.5 11.5T880-480q0 17-11.5 28.5T840-440H714l100 103q11 11 11 27.5T814-282q-12 12-28.5 12T758-282L600-440h-80v80l158 159q11 11 11 27.5T677-145q-11 11-27.5 11T622-145L520-246v127q0 17-11.5 28T480-80q-17 0-28.5-11.5T440-120v-126Z", "build": "M360-360q-100 0-170-70t-70-170q0-20 3-40t11-38q5-10 12.5-15t16.5-7q9-2 18.5.5T199-689l105 105 72-72-105-105q-8-8-10.5-17.5T260-797q2-9 7-16.5t15-12.5q18-8 38-11t40-3q100 0 170 70t70 170q0 23-4 43.5T584-516l202 200q29 29 29 71t-29 71q-29 29-71 29t-71-30L444-376q-20 8-40.5 12t-43.5 4Zm0-80q26 0 52-8t47-25l243 243q5 5 13.5 4.5T729-231q5-5 5-13.5t-5-13.5L486-500q18-20 26-46.5t8-53.5q0-60-38.5-104.5T386-758l74 74q12 12 12 28t-12 28L332-500q-12 12-28 12t-28-12l-74-74q9 57 53.5 95.5T360-440Zm109-51Z", "oil_barrel": "M160-120q-17 0-28.5-11.5T120-160q0-17 11.5-28.5T160-200h40v-240h-40q-17 0-28.5-11.5T120-480q0-17 11.5-28.5T160-520h40v-240h-40q-17 0-28.5-11.5T120-800q0-17 11.5-28.5T160-840h640q17 0 28.5 11.5T840-800q0 17-11.5 28.5T800-760h-40v240h40q17 0 28.5 11.5T840-480q0 17-11.5 28.5T800-440h-40v240h40q17 0 28.5 11.5T840-160q0 17-11.5 28.5T800-120H160Zm120-80h400v-240q-17 0-28.5-11.5T640-480q0-17 11.5-28.5T680-520v-240H280v240q17 0 28.5 11.5T320-480q0 17-11.5 28.5T280-440v240Zm200-120q50 0 85-34.5t35-83.5q0-20-4.5-34T577-505l-67-79q-12-14-30.5-14T449-584l-66 78q-14 19-18.5 33.5T360-438q0 49 35 83.5t85 34.5ZM280-200v-560 560Z", "settings": "M433-80q-27 0-46.5-18T363-142l-9-66q-13-5-24.5-12T307-235l-62 26q-25 11-50 2t-39-32l-47-82q-14-23-8-49t27-43l53-40q-1-7-1-13.5v-27q0-6.5 1-13.5l-53-40q-21-17-27-43t8-49l47-82q14-23 39-32t50 2l62 26q11-8 23-15t24-12l9-66q4-26 23.5-44t46.5-18h94q27 0 46.5 18t23.5 44l9 66q13 5 24.5 12t22.5 15l62-26q25-11 50-2t39 32l47 82q14 23 8 49t-27 43l-53 40q1 7 1 13.5v27q0 6.5-2 13.5l53 40q21 17 27 43t-8 49l-48 82q-14 23-39 32t-50-2l-60-26q-11 8-23 15t-24 12l-9 66q-4 26-23.5 44T527-80h-94Zm7-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z", "handyman": "M754-81q-8 0-15-2.5T726-92L522-296q-6-6-8.5-13t-2.5-15q0-8 2.5-15t8.5-13l85-85q6-6 13-8.5t15-2.5q8 0 15 2.5t13 8.5l204 204q6 6 8.5 13t2.5 15q0 8-2.5 15t-8.5 13l-85 85q-6 6-13 8.5T754-81Zm0-95 29-29-147-147-29 29 147 147ZM205-80q-8 0-15.5-3T176-92l-84-84q-6-6-9-13.5T80-205q0-8 3-15t9-13l212-212h85l34-34-165-165h-57L80-765l113-113 121 121v57l165 165 116-116-43-43 56-56H495l-28-28 142-142 28 28v113l56-56 142 142q17 17 26 38.5t9 45.5q0 24-9 46t-26 39l-85-85-56 56-42-42-207 207v84L233-92q-6 6-13 9t-15 3Zm0-96 170-170v-29h-29L176-205l29 29Zm0 0-29-29 15 14 14 15Zm549 0 29-29-29 29Z", "add": "M440-440H240q-17 0-28.5-11.5T200-480q0-17 11.5-28.5T240-520h200v-200q0-17 11.5-28.5T480-760q17 0 28.5 11.5T520-720v200h200q17 0 28.5 11.5T760-480q0 17-11.5 28.5T720-440H520v200q0 17-11.5 28.5T480-200q-17 0-28.5-11.5T440-240v-200Z"};
+function msIcon(n, sz){ return '<svg viewBox="0 -960 960 960" width="' + (sz||15) + '" height="' + (sz||15) + '" fill="currentColor"><path d="' + (MS_PATH[n] || MS_PATH.build) + '"/></svg>'; }
+const PART_DRAW = {
+  'موبينة': '<path d="M10.2 2.2h3.6v1.8h-3.6z"/><path d="M8.6 4h6.8v2.8H8.6z"/><rect x="9.6" y="6.8" width="4.8" height="5.6" rx="1.2"/><path d="M9.6 8.6h4.8M9.6 10.4h4.8"/><path d="M11 12.4v2.4h2v-2.4"/><path d="M10.2 14.8h3.6v2.6h-3.6z"/><path d="M12 6.8V5.2"/>',
+  'بطارية': '<rect x="2.6" y="7.4" width="18.8" height="12.2" rx="2.2"/><path d="M6.4 7.4V5h3.2v2.4M14.4 7.4V5h3.2v2.4"/><path d="M6.2 12.4h3.2M7.8 10.8v3.2"/><path d="M14.6 12.4h3.2"/>',
+  'بوجيهات': '<path d="M10.2 2.2h3.6v1.8h-3.6z"/><path d="M9 4h6v2.6H9z"/><path d="M10.6 6.6h2.8v5.4h-2.8z"/><path d="M9.4 8.4h5.2M9.4 10.2h5.2"/><path d="M11.2 12v3.2h1.6"/><path d="M12 15.2v2.2"/>',
+  'تيل فرامل': '<path d="M4.6 9.4a9.4 9.4 0 0 1 14.8 0"/><path d="M4.6 9.4v3.2a2 2 0 0 0 2 2h10.8a2 2 0 0 0 2-2V9.4"/><path d="M6.6 9.4h10.8"/>',
+  'فلتر زيت': '<rect x="6.6" y="7" width="10.8" height="12.4" rx="1.8"/><path d="M8.6 9.6v7.2M11 9.6v7.2M13.4 9.6v7.2"/><path d="M9.6 7V4.6h4.8V7"/><circle cx="12" cy="5.8" r="1.1"/>',
+  'فلتر هوا': '<rect x="2.8" y="7.6" width="18.4" height="9" rx="1.8"/><path d="M6.2 7.6v9M9.2 7.6v9M12.2 7.6v9M15.2 7.6v9M18.2 7.6v9"/>',
+  'رادياتير': '<rect x="3.8" y="4.4" width="16.4" height="15.2" rx="2"/><path d="M3.8 8h16.4M3.8 16h16.4"/><path d="M8 8v8M12 8v8M16 8v8"/>',
+  'سيور': '<path d="M6.6 8.2h10.8a3.6 3.6 0 0 1 3.6 3.6v.4a3.6 3.6 0 0 1-3.6 3.6H6.6A3.6 3.6 0 0 1 3 12.2v-.4a3.6 3.6 0 0 1 3.6-3.6z"/><path d="M7.4 10.6v3M11 10.6v3M14.6 10.6v3"/>',
+  'مساعدين': '<path d="M12 2.6v3.2"/><rect x="9.6" y="5.8" width="4.8" height="4.2" rx="1"/><path d="M7.8 11.4l8.4 1.6M7.8 14l8.4-1.6M7.8 16.6l8.4 1.4"/><rect x="9.6" y="18" width="4.8" height="3.4" rx="1"/>',
+  'طرمبة بنزين': '<rect x="4.6" y="8.4" width="9.4" height="11.8" rx="2"/><path d="M14 12.6h2.8a2 2 0 0 0 2-2V7.4"/><path d="M7.2 8.4V6h4.2v2.4"/><path d="M7.4 12.4h3.8M7.4 15.4h3.8"/>',
+  'كمبروسر تكييف': '<circle cx="12" cy="12.4" r="7.2"/><circle cx="12" cy="12.4" r="2.4"/><path d="M12 5.2v2.4M12 17.2v2.4M4.8 12.4h2.4M16.8 12.4h2.4"/><path d="M9.6 9.8l1.6 1.6M14.4 15l-1.6-1.6M14.4 9.8l-1.6 1.6M9.6 15l1.6-1.6"/>',
+  'مقصات': '<path d="M5.4 16.6h7.4a3.2 3.2 0 0 0 3.2-3.2V9.2"/><circle cx="5.4" cy="16.6" r="1.9"/><circle cx="16" cy="7.2" r="1.9"/><path d="M9 14.4h3.4"/>',
+  'بوش': '<circle cx="12" cy="12" r="6.6"/><circle cx="12" cy="12" r="2.7"/>',
+  'بيض طرف': '<path d="M3 12h8.4"/><circle cx="15.4" cy="12" r="3.6"/><path d="M11.8 8.6v6.8"/>',
+  'كبالن': '<rect x="3.4" y="9.4" width="5.4" height="5.2" rx="1.2"/><path d="M8.8 10.6c1.7 0 1.7 2.8 3.4 2.8M8.8 13.4c1.7 0 1.7-2.8 3.4-2.8"/><circle cx="17.6" cy="12" r="2.8"/><path d="M12.2 12h2.6"/>',
+  'سكاترا': '<rect x="3.2" y="10.2" width="17.6" height="3.6" rx="1.4"/><path d="M8 10.2v3.6M12 10.2v3.6M16 10.2v3.6"/>',
+  'جلب': '<circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="2.4"/><path d="M12 5.6v2M12 16.4v2"/>',
+  'ديسك فرامل': '<circle cx="11" cy="12" r="7.2"/><circle cx="11" cy="12" r="2.6"/><path d="M11 4.8v2M11 17.2v2M3.8 12h2M16.2 12h2"/><path d="M17.6 7.4h3.2a1 1 0 0 1 1 1v3.2a1 1 0 0 1-1 1h-3.2z"/>'
+};
+function drawIcon(inner, sz){
+  return '<svg viewBox="0 0 24 24" width="' + (sz||15) + '" height="' + (sz||15) + '" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
+}
+/* مجموعات القطع: تختار المجموعة الأول، وبعدين قطعة أو أكتر من جواها */
+const PART_GROUPS = [
+  { g:'عفشة',      parts:['مساعدين','مقصات','بوش','بيض طرف','كبالن','سكاترا','جلب'] },
+  { g:'موتور',     parts:['موبينة','بوجيهات','سيور','فلتر هوا','رادياتير','طرمبة بنزين'] },
+  { g:'فرامل',     parts:['تيل فرامل','ديسك فرامل'] },
+  { g:'كهربا وتكييف', parts:['بطارية','كمبروسر تكييف'] }
+];
+/* القطع الجاهزة وأيقوناتها */
+const PART_LIST = PART_GROUPS.reduce((a,g) => a.concat(g.parts.map(n => [n,n])), []);
+/* قطع زوّدها هو بنفسه في أي مجموعة — بتتحفظ وتفضل في القايمة */
+function partExtras(){ return (DB.settings && DB.settings.partExtra) || {}; }
+function groupParts(g){
+  const base = (PART_GROUPS.filter(x => x.g === g)[0] || { parts: [] }).parts.slice();
+  const ex = partExtras()[g] || [];
+  ex.forEach(n => { const t = String(n || '').trim(); if (t && base.indexOf(t) < 0) base.push(t); });
+  return base;
+}
+function partsGridHTML(g, sel){
+  const on = sel || [];
+  return groupParts(g).map(n => `<button type="button" class="part${on.indexOf(n) >= 0 ? ' on' : ''}" data-act="pickPart" data-name="${esc(n)}">${partIcon(n,16)}<span>${esc(n)}</span></button>`).join('')
+    + `<button type="button" class="part addp" data-act="addPartCustom">${msIcon('add',16)}<span>إضافة قطعة</span></button>`;
+}
+/* أيقونة أي قطعة: المرسومة الأول، وبعدين أيقونة اختارها هو لقطعة من عنده، وإلا أيقونة عامة */
+function iconSpec(spec, sz){
+  const sp = String(spec || '');
+  if (sp.indexOf('d:') === 0) { const n = sp.slice(2); return PART_DRAW[n] ? drawIcon(PART_DRAW[n], sz) : msIcon('build', sz); }
+  if (sp.indexOf('m:') === 0) return msIcon(sp.slice(2), sz);
+  return msIcon('build', sz);
+}
+function partIcon(name, sz){
+  const n = String(name || '').trim();
+  if (PART_DRAW[n]) return drawIcon(PART_DRAW[n], sz);
+  const spec = ((DB.settings && DB.settings.partIconSpec) || {})[n];
+  if (spec) return iconSpec(spec, sz);
+  return msIcon('build', sz);
+}
+/* أيقونات يقدر يختارها لأي قطعة بيضيفها بنفسه */
+const PICK_ICONS = [
+  ['d:مساعدين','مساعدين'], ['d:مقصات','مقصات'], ['d:بوش','بوش'], ['d:بيض طرف','بيض طرف'],
+  ['d:كبالن','كبالن'], ['d:سكاترا','سكاترا'], ['d:جلب','جلب'], ['d:موبينة','موبينة'],
+  ['d:بطارية','بطارية'], ['d:بوجيهات','بوجيهات'], ['d:تيل فرامل','تيل فرامل'], ['d:ديسك فرامل','ديسك فرامل'],
+  ['d:فلتر هوا','فلتر هوا'], ['d:رادياتير','رادياتير'], ['d:سيور','سيور'], ['d:طرمبة بنزين','طرمبة بنزين'],
+  ['d:كمبروسر تكييف','كمبروسر'], ['m:oil_barrel','زيت'], ['m:settings','ترس'], ['m:power','كهربا'],
+  ['m:bolt','شرارة'], ['m:filter_alt','فلتر'], ['m:air','هوا'], ['m:device_thermostat','حرارة'],
+  ['m:ac_unit','تكييف'], ['m:local_gas_station','بنزين'], ['m:handyman','عدة'], ['m:build','عامة']
+];
+const IC_OIL = msIcon('oil_barrel');
+const IC_GEAR = msIcon('settings');
+const IC_WRENCH = msIcon('handyman');
+const IC_PART = msIcon('build');
+function itemIcon(k){
+  if (k === 'oil') return msIcon('oil_barrel');
+  if (k === 'gear') return msIcon('settings');
+  if (k === 'brake') return partIcon('تيل فرامل');
+  const ps = itemParts(k);
+  if (ps.length) return partIcon(ps[0]);
+  return partIcon(itemName(k));
+}
 const IC_EDIT = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 const IC_TRASH = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
 function viewMaint(){
@@ -1365,42 +1728,43 @@ function viewMaint(){
       : `<span class="mc-w">${o.kmLeft >= 0 ? 'متبقي' : 'متأخر'}</span> <span class="num mc-n">${money(Math.abs(o.kmLeft))}</span> <small>كم</small>`;
     const at = (o.kmLeft == null || !o.km) ? '' : `<div class="mc-at">التغيير عند ${money(o.km)} كم</div>`;
     const pk = perKmOf(it);
-    const pd = payFor(it.k);
     const payDate = lastPayDate(it.k);
     const addDate = itemAddDate(it.k);
     const dateVal = payDate || addDate;
-    const dateLbl = payDate ? 'آخر تغيير' : 'تاريخ الإضافة';
+    /* الليبل ثابت «آخر تغيير» — ولو مفيش تاريخ مكتوب «تاريخ غير مسجل» */
+    const dateLbl = 'آخر تغيير';
     const memo = itemMemo(it.k);
     const lab = itemLaborMonth(it.k);
-    const carryIn = (carryMap[it.k] || {}).carry || 0;
+    const filt = (it.k === 'oil') ? oilFilterMonth(it.k) : 0;
+    /* كل الأرقام من سلسلة الشهر: حصة البند (قطعة + مصناعية) − المدفوع + المرحّل،
+       فمجموع متبقي البنود بيساوي متبقي القسم بالظبط */
+    const ck = carryMap[it.k] || {};
+    const own = Math.round((Number(ck.own) || 0) * 100) / 100;
+    const pd = Math.round((Number(ck.paid) || 0) * 100) / 100;
+    const carryIn = Math.round((Number(ck.carry) || 0) * 100) / 100;
+    const rem = Math.round((Number(ck.rem) || 0) * 100) / 100;
+    const parts = Math.round((own - lab - filt) * 100) / 100;
     const carryRow = carryIn > 0
       ? `<div class="mm-r carry"><span>مرحّل من الشهر السابق</span><b class="num">+${money(carryIn)}</b></div>` : '';
     const remRow = rv => `<div class="mm-r"><span>المتبقي</span><b class="num ${rv < 0 ? 'neg' : ''}">${rv < 0 ? '\u2212' + money(-rv) : money(rv)}</b></div>`;
-    let moneyBlock;
-    if (pk > 0) {
-      const parts = kmNow * pk;
-      const rem = carryIn + parts + lab - pd;
-      moneyBlock = `<div class="mc-money">
-        <div class="mm-r"><span>${(lab > 0 || carryIn > 0) ? 'القطعة' : 'الفعلي'} (${money(kmNow)} كم × ${money(pk)})</span><b class="num">${money(parts)}</b></div>
+    const partsLbl = (pk > 0)
+      ? `${(lab > 0 || filt > 0 || carryIn > 0) ? 'القطعة' : 'الفعلي'} (${money(kmNow)} كم × ${money(pk)})`
+      : 'القطعة';
+    let moneyBlock = `<div class="mc-money">
+        ${parts > 0 ? `<div class="mm-r"><span>${partsLbl}</span><b class="num">${money(parts)}</b></div>` : ''}
         ${lab > 0 ? `<div class="mm-r"><span>مصناعية</span><b class="num">${money(lab)}</b></div>` : ''}
+        ${filt > 0 ? `<div class="mm-r"><span>فلتر زيت</span><b class="num">${money(filt)}</b></div>` : ''}
         ${carryRow}
         <div class="mm-r"><span>المدفوع</span><b class="num pd">${money(pd)}</b></div>
-        ${remRow(rem)}
+        ${(parts > 0 || lab > 0 || filt > 0 || carryIn > 0 || pd > 0) ? remRow(rem) : ''}
       </div>`;
-    } else {
-      const rem = carryIn + lab - pd;
-      moneyBlock = `<div class="mc-money">
-        ${lab > 0 ? `<div class="mm-r"><span>مصناعية</span><b class="num">${money(lab)}</b></div>` : ''}
-        ${carryRow}
-        <div class="mm-r"><span>المدفوع</span><b class="num pd">${money(pd)}</b></div>
-        ${(carryIn > 0 || lab > 0) ? remRow(rem) : ''}
-      </div>`;
-    }
     moneyBlock = moneyBlock.replace(/<\/div>$/, `<div class="mm-r"><span>${dateLbl}</span><b class="num">${dateVal ? dmyy(dateVal) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div></div>`);
     if (memo) moneyBlock += `<div class="mc-memo"><span>ملاحظات</span>${esc(memo)}</div>`;
+    const srcC = srcOf(it.k);
+    if (srcC) moneyBlock += `<div class="mc-memo"><span>التاجر</span>${esc(srcC.name)}</div>`;
     return `<div class="mcard ${cls}">
         <div class="mc-head">
-          <div class="mc-nm">${esc(itemName(it.k))}</div>
+          <div class="mc-nmwrap"><div class="mc-nm"><span class="mc-ic">${itemIcon(it.k)}</span>${esc(itemName(it.k))}</div>${partsLine(it.k)}</div>
           <div class="mc-acts">
             <button class="iact" data-act="editMaintItem" data-k="${it.k}" aria-label="تعديل">${IC_EDIT}</button>
           </div>
@@ -1420,35 +1784,50 @@ function viewMaint(){
       const sum = kmv2 * rate;
       const labAll = kids.reduce((a,x) => a + itemLaborMonth(x.k), 0);
       const paidAll = kids.reduce((a,x) => a + payFor(x.k), 0);
-      const left = sum + labAll - paidAll;
-      const pct = sum > 0 ? Math.max(0, Math.min(100, Math.round(paidAll / sum * 100))) : (paidAll > 0 ? 100 : 0);
+      /* متبقي القسم = مجموع متبقي بنوده بالظبط (نفس أرقام السلسلة) */
+      const kidsRem = Math.round(kids.reduce((a,x) => a + (Number((carryMap[x.k]||{}).rem) || 0), 0) * 100) / 100;
+      /* الفعلي المعروض = مجموع حصص البنود (عشان السطور تطلع صح مهما كانت معدلات البنود) */
+      const kidsParts = Math.round((kids.reduce((a,x) => a + (Number((carryMap[x.k]||{}).own) || 0), 0) - labAll) * 100) / 100;
+      const effShown = kidsParts;
+      const effLbl = Math.abs(kidsParts - sum) < 0.01
+        ? `الفعلي (${money(kmv2)} كم × ${money(rate)} = ${money(sum)})`
+        : 'الفعلي (مجموع البنود)';
+      const kidsCarry = Math.round(kids.reduce((a,x) => a + (Number((carryMap[x.k]||{}).carry) || 0), 0) * 100) / 100;
+      const kidsPaid = Math.round(kids.reduce((a,x) => a + (Number((carryMap[x.k]||{}).paid) || 0), 0) * 100) / 100;
+      const grpPaid = Math.round((paidAll - kidsPaid) * 100) / 100;
+      const left = kidsRem;
+      const pct = (kidsParts + labAll) > 0 ? Math.max(0, Math.min(100, Math.round(paidAll / (kidsParts + labAll) * 100))) : (paidAll > 0 ? 100 : 0);
       const subs = kids.map(x => {
         const lpx = lastPayDate(x.k);
         const dv = lpx || itemAddDate(x.k);
-        const dl = lpx ? 'آخر تغيير' : 'تاريخ الإضافة';
+        const dl = 'آخر تغيير';
         const mmx = itemMemo(x.k);
         const ck = carryMap[x.k] || {};
         const ownK = Math.round(((Number(ck.own) || 0)) * 100) / 100;
-        const carryK = Number(ck.carry) || 0;
-        const remK = Math.round((carryK + ownK - (payFor(x.k) || 0)) * 100) / 100;
+        const carryK = Math.round((Number(ck.carry) || 0) * 100) / 100;
+        const paidK = Math.round((Number(ck.paid) || 0) * 100) / 100;
+        const remK = Math.round((Number(ck.rem) || 0) * 100) / 100;
         return `<div class="sub-r">
           <div class="sub-top">
-            <span class="sub-n">${esc(itemName(x.k))}</span>
+            <span class="sub-n"><span class="mc-ic">${itemIcon(x.k)}</span>${esc(itemName(x.k))}</span>
             <button class="iact sm" data-act="editMaintItem" data-k="${x.k}" aria-label="تعديل">${IC_EDIT}</button>
-          </div>
-          ${itemLaborMonth(x.k) > 0 ? `<div class="sub-amt"><span class="sub-lbl">مصناعية</span><b class="num">${money(itemLaborMonth(x.k))}</b></div>` : ''}
-          ${carryK > 0 ? `<div class="sub-amt carry"><span class="sub-lbl">مرحّل من الشهر السابق</span><b class="num">+${money(carryK)}</b></div>` : ''}
-          <div class="sub-amt"><span class="sub-lbl">المدفوع</span><b class="num pd">${payFor(x.k) > 0 ? money(payFor(x.k)) : '0'}</b></div>
-          ${(ownK > 0 || carryK > 0) ? `<div class="sub-amt"><span class="sub-lbl">المتبقي</span><b class="num ${remK < 0 ? 'neg' : ''}">${remK < 0 ? '\u2212' + money(-remK) : money(remK)}</b></div>` : ''}
-          <div class="sub-amt"><span class="sub-lbl">${dl}</span><b class="num sub-date">${dv ? dmyy(dv) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div>${mmx ? `<div class="sub-memo"><span class="sub-lbl">ملاحظات</span>${esc(mmx)}</div>` : ''}</div>`;
+          </div>${partsLine(x.k)}
+          <div class="sub-amt"><span class="sub-lbl">سعر القطعة</span><b class="num">${itemPrice(x.k) > 0 ? money(itemPrice(x.k)) : '\u2014'}</b></div>
+          <div class="sub-amt"><span class="sub-lbl">مصناعية</span><b class="num">${itemLaborMonth(x.k) > 0 ? money(itemLaborMonth(x.k)) : '\u2014'}</b></div>
+          ${(x.k === 'oil' && oilFilterMonth(x.k) > 0) ? `<div class="sub-amt"><span class="sub-lbl">فلتر زيت</span><b class="num">${money(oilFilterMonth(x.k))}</b></div>` : ''}
+          <div class="sub-amt"><span class="sub-lbl">العداد الحالي</span><b class="num">${money(Math.round((due.out[x.k] || {}).mode === 'car' ? due.carOdo : due.kmNow))} كم</b></div>
+          <div class="sub-amt"><span class="sub-lbl">العداد القادم للتغيير</span><b class="num">${(due.out[x.k] || {}).nextOdo == null ? '\u2014' : money(Math.round(due.out[x.k].nextOdo)) + ' كم'}</b></div>
+          <div class="sub-amt"><span class="sub-lbl">${dl}</span><b class="num sub-date">${dv ? dmyy(dv) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div>${mmx ? `<div class="sub-memo"><span class="sub-lbl">ملاحظات</span>${esc(mmx)}</div>` : ''}${srcOf(x.k) ? `<div class="sub-memo"><span class="sub-lbl">التاجر</span>${esc(srcOf(x.k).name)}</div>` : ''}</div>`;
       }).join('');
       return `<div class="mcard none">
-          <div class="mc-head"><div class="mc-nm">${esc(g.name)}</div></div>
+          <div class="mc-head"><div class="mc-nm"><span class="mc-ic">${IC_WRENCH}</span>${esc(g.name)}</div></div>
           <div class="mc-bar"><i style="width:${pct}%"></i></div>
           <div class="mc-money mc-money-top">
-            <div class="mm-r"><span>الفعلي (${money(kmv2)} كم × ${money(rate)} = ${money(sum)})</span><b class="num">${money(sum)}</b></div>
+            <div class="mm-r"><span>${effLbl}</span><b class="num">${money(effShown)}</b></div>
             ${labAll > 0 ? `<div class="mm-r"><span>مصناعية البنود</span><b class="num">${money(labAll)}</b></div>` : ''}
+            ${kidsCarry > 0 ? `<div class="mm-r carry"><span>مرحّل من الشهر السابق</span><b class="num">+${money(kidsCarry)}</b></div>` : ''}
             <div class="mm-r"><span>المدفوع</span><b class="num pd">${money(paidAll)}</b></div>
+            ${grpPaid > 0 ? `<div class="mm-r"><span>منه مدفوع على القسم مباشرة</span><b class="num">${money(grpPaid)}</b></div>` : ''}
             <div class="mm-r"><span>المتبقي</span><b class="num${left < 0 ? ' neg' : ''}">${left < 0 ? '\u2212' + money(-left) : money(left)}</b></div>
             ${lastPayDate(g.k) ? `<div class="mm-r"><span>آخر دفعة</span><b class="num">${dmyy(lastPayDate(g.k))}</b></div>` : ''}
           </div>
@@ -1525,7 +1904,7 @@ function viewResult(){
         <div class="row"><span class="k">بنزين وغاز</span><span class="v num">${DB.settings.fuel}</span></div>
         <div class="row"><span class="k">صيانة</span><span class="v num">${DB.settings.maint}</span></div>
         <div class="row"><span class="k">زيت فتيس</span><span class="v num">${DB.settings.gear}</span></div>
-        <div class="row"><span class="k">زيت موتور</span><span class="v num">${DB.settings.oil}</span></div>
+        <div class="row"><span class="k">زيت ماتور</span><span class="v num">${DB.settings.oil}</span></div>
       </div>
     </div>
     <div class="card">
@@ -1546,7 +1925,7 @@ function viewRates(){
       <div class="rate-row"><span>بنزين وغاز</span><input type="text" inputmode="decimal" value="${DB.settings.fuel}" data-r="fuel"></div>
       <div class="rate-row"><span>صيانة</span><input type="text" inputmode="decimal" value="${DB.settings.maint}" data-r="maint"></div>
       <div class="rate-row"><span>زيت فتيس</span><input type="text" inputmode="decimal" value="${DB.settings.gear}" data-r="gear"></div>
-      <div class="rate-row"><span>زيت موتور</span><input type="text" inputmode="decimal" value="${DB.settings.oil}" data-r="oil"></div>
+      <div class="rate-row"><span>زيت ماتور</span><input type="text" inputmode="decimal" value="${DB.settings.oil}" data-r="oil"></div>
     </div>
     <div class="card">
       <div style="font-weight:700;margin-bottom:6px">سعر البنزين القديم</div>
@@ -1557,7 +1936,7 @@ function viewRates(){
       <div class="between">
         <div>
           <div style="font-weight:700">صوت الحفظ</div>
-          <div class="muted tiny" style="margin-top:2px">نغمة قصيرة أول ما تحفظ اليوم — وبتسكت لو التليفون على صامت</div>
+          <div class="muted tiny" style="margin-top:2px">نغمة قصيرة عند الحفظ</div>
         </div>
         <button class="switch ${soundOn() ? 'on' : ''}" data-act="toggleSound" aria-pressed="${soundOn()}"><i></i></button>
       </div>
@@ -1598,6 +1977,8 @@ document.addEventListener('change', e => {
   applyMonthStart(val);
 });
 document.addEventListener('input', e => {
+  /* اسم البند المجمّع: لو كتبه بنفسه منسيبش النظام يغيّره عليه */
+  if (e.target && e.target.dataset && e.target.dataset.mk === 'bname') e.target.dataset.auto = '0';
   const k = e.target.dataset.k;
   if (!k || !S.draft) return;
   S.draft[k] = e.target.value;
@@ -1822,6 +2203,122 @@ document.addEventListener('click', e => {
     });
   }
   if (act === 'addMaintItem') return addMaintItemSheet(el.dataset.grp);
+  if (act === 'pickGrp') {
+    /* المرحلة الأولى: المجموعة — بتفضّي أي اختيار قديم وتوري قطع المجموعة الجديدة */
+    const g = el.dataset.g || '';
+    const box = document.querySelector('#modalWrap .parts.grp');
+    if (box) [...box.querySelectorAll('.part')].forEach(b => b.classList.toggle('on', b === el));
+    const wrap = document.getElementById('grpPartsWrap');
+    const host = document.getElementById('grpParts');
+    const hid = document.querySelector('#modalWrap [data-mk="part"]');
+    const wrapOther = document.getElementById('otherNameWrap');
+    const wrapName = document.getElementById('bundleNameWrap');
+    const nameIn = document.querySelector('#modalWrap [data-mk="bname"]');
+    if (hid) hid.value = '';
+    if (g === '__other') {
+      if (wrap) wrap.style.display = 'none';
+      if (host) host.innerHTML = '';
+      if (wrapName) wrapName.style.display = 'none';
+      if (wrapOther) wrapOther.style.display = '';
+      return;
+    }
+    const grp = PART_GROUPS.filter(x => x.g === g)[0];
+    if (!grp) return;
+    if (host) { host.innerHTML = partsGridHTML(g); host.dataset.g = g; }
+    const addW = document.getElementById('addPartWrap');
+    if (addW) addW.style.display = 'none';
+    if (wrap) wrap.style.display = '';
+    if (wrapOther) wrapOther.style.display = 'none';
+    if (nameIn) { nameIn.value = ''; nameIn.dataset.auto = '1'; nameIn.dataset.g = g; }
+    if (wrapName) wrapName.style.display = 'none';
+    return;
+  }
+  if (act === 'togglePick') {
+    const t = el.dataset.target;
+    document.querySelectorAll('#modalWrap .pick-list').forEach(l => { if (l.id !== 'pick-' + t) l.style.display = 'none'; });
+    const l = document.getElementById('pick-' + t);
+    if (l) l.style.display = (l.style.display === 'none' || !l.style.display) ? '' : 'none';
+    return;
+  }
+  if (act === 'pickContact') {
+    const t = el.dataset.target;
+    const hid = document.querySelector('#modalWrap [data-mk="' + t + '"]');
+    if (hid) hid.value = el.dataset.id || '';
+    const v = document.querySelector('#modalWrap .pick-field[data-target="' + t + '"] .pf-val');
+    if (v) v.textContent = el.dataset.name || 'بدون';
+    const l = document.getElementById('pick-' + t);
+    if (l) l.style.display = 'none';
+    return;
+  }
+  if (act === 'addContact') return contactSheet(el.dataset.kind || 'mech');
+  if (act === 'editContact') return contactSheet(el.dataset.kind || 'mech', el.dataset.id);
+  if (act === 'delContact') {
+    const kind = el.dataset.kind || 'mech';
+    const id = el.dataset.id;
+    const cur = contactsOf(kind).filter(x => x.id === id)[0];
+    return confirmSheet('تحذف ' + (cur ? cur.name : 'الاسم') + '؟', () => {
+      DB.contacts[kind] = contactsOf(kind).filter(x => x.id !== id);
+      saveDB(); render(); toast('اتحذف');
+    });
+  }
+  if (act === 'addPartCustom') {
+    const w = document.getElementById('addPartWrap');
+    if (!w) return;
+    w.style.display = (w.style.display === 'none' || !w.style.display) ? 'flex' : 'none';
+    const inp = document.getElementById('newPartName');
+    if (inp && w.style.display === 'flex') { inp.value = ''; setTimeout(() => { try { inp.focus(); } catch (e) {} }, 60); }
+    return;
+  }
+  if (act === 'addPartConfirm') {
+    const host = document.getElementById('grpParts');
+    const inp = document.getElementById('newPartName');
+    const nm = String((inp && inp.value) || '').trim();
+    if (!nm) { toast('اكتب اسم القطعة'); return; }
+    const g = (host && host.dataset.g) || '';
+    if (!g) return;
+    const already = groupParts(g).indexOf(nm) >= 0;
+    if (!already) {
+      if (!DB.settings.partExtra) DB.settings.partExtra = {};
+      if (!Array.isArray(DB.settings.partExtra[g])) DB.settings.partExtra[g] = [];
+      DB.settings.partExtra[g].push(nm);
+      /* أيقونة القطعة: لو الاسم مطابق لقطعة موجودة بتاخد أيقونتها، وإلا أيقونة عامة */
+      saveDB();
+    }
+    /* نعيد رسم القطع والمختار القديم بيفضل مختار + القطعة الجديدة */
+    const sel = host ? [...host.querySelectorAll('.part.on')].map(b => b.dataset.name) : [];
+    if (sel.indexOf(nm) < 0) sel.push(nm);
+    if (host) host.innerHTML = partsGridHTML(g, sel);
+    const hid = document.querySelector('#modalWrap [data-mk="part"]');
+    if (hid) hid.value = sel.join('|');
+    const nameIn = document.querySelector('#modalWrap [data-mk="bname"]');
+    const wrapName = document.getElementById('bundleNameWrap');
+    if (nameIn) {
+      const gname = nameIn.dataset.g || g;
+      if (nameIn.dataset.auto !== '0') nameIn.value = (sel.length > 1) ? gname : (sel[0] || '');
+    }
+    if (wrapName) wrapName.style.display = sel.length ? '' : 'none';
+    const w = document.getElementById('addPartWrap');
+    if (w) w.style.display = 'none';
+    toast('اتضافت ' + nm + ' ✓');
+    return;
+  }
+  if (act === 'pickPart') {
+    /* المرحلة التانية: قطعة أو أكتر من نفس المجموعة — كل دوسة بتزوّد أو تشيل */
+    const host = document.getElementById('grpParts');
+    const wrapName = document.getElementById('bundleNameWrap');
+    const nameIn = document.querySelector('#modalWrap [data-mk="bname"]');
+    const hid = document.querySelector('#modalWrap [data-mk="part"]');
+    el.classList.toggle('on');
+    const sel = host ? [...host.querySelectorAll('.part.on')].map(b => b.dataset.name) : [];
+    if (hid) hid.value = sel.join('|');
+    if (nameIn) {
+      const gname = nameIn.dataset.g || '';
+      if (!sel.length) { nameIn.value = ''; nameIn.dataset.auto = '1'; }
+      else if (nameIn.dataset.auto !== '0') nameIn.value = (sel.length > 1) ? gname : sel[0];
+    }
+    if (wrapName) wrapName.style.display = sel.length ? '' : 'none';
+    return;
+  }
   if (act === 'openMonths') return openMonthsSheet();
   if (act === 'goBackup') return go('#/backup');
   if (act === 'snoozeRemind') {

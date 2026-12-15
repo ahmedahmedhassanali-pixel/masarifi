@@ -297,10 +297,10 @@
     const paidM = k => (db.maintenance || []).slice(0, CAP_MAINT).filter(m => (m.item || '') === k).reduce((a, m) => a + (Number(m.amount) || 0), 0);
     putCalc(0, 'C76', totMaint); putCalc(0, 'D76', paidM('صيانة')); putCalc(0, 'E76', totMaint - paidM('صيانة'));
     putCalc(0, 'C77', totGear); putCalc(0, 'D77', paidM('زيت فتيس')); putCalc(0, 'E77', totGear - paidM('زيت فتيس'));
-    putCalc(0, 'C78', totOil); putCalc(0, 'D78', paidM('زيت موتور')); putCalc(0, 'E78', totOil - paidM('زيت موتور'));
+    putCalc(0, 'C78', totOil); putCalc(0, 'D78', paidM('زيت ماتور')); putCalc(0, 'E78', totOil - paidM('زيت ماتور'));
     putCalc(0, 'C79', totMaint + totGear + totOil);
-    putCalc(0, 'D79', paidM('صيانة') + paidM('زيت فتيس') + paidM('زيت موتور'));
-    putCalc(0, 'E79', (totMaint + totGear + totOil) - (paidM('صيانة') + paidM('زيت فتيس') + paidM('زيت موتور')));
+    putCalc(0, 'D79', paidM('صيانة') + paidM('زيت فتيس') + paidM('زيت ماتور'));
+    putCalc(0, 'E79', (totMaint + totGear + totOil) - (paidM('صيانة') + paidM('زيت فتيس') + paidM('زيت ماتور')));
 
     const fixedSum = fixed.reduce((a, f) => a + (Number(f.amount) || 0), 0);
     const varSum = vars.slice(0, CAP_VAR).reduce((a, v) => a + varItemsTotalOf(v), 0);
