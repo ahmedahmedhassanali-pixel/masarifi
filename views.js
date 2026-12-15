@@ -47,7 +47,7 @@ function closeModal(fromBack){
   }
 }
 function closeTopSheet(){
-  const all = document.querySelectorAll('#app .drawer-wrap');
+  const all = document.querySelectorAll('#app .drawer-wrap:not(#drawer)');
   if (!all.length) return false;
   const last = all[all.length - 1];
   const id = last.id || '';
@@ -59,7 +59,8 @@ function closeTopSheet(){
   return true;
 }
 window.addEventListener('popstate', function(){
-  if (document.querySelector('#app .drawer-wrap')) {
+  if (!drawer.hidden) { closeDrawer(true); return; }
+  if (document.querySelector('#app .drawer-wrap:not(#drawer)')) {
     SHEET_DEPTH = Math.max(0, SHEET_DEPTH - 1);
     closeTopSheet();
   }
@@ -943,16 +944,45 @@ function viewContacts(){
   };
   viewEl.innerHTML = sec('mech', 'الصنايعية') + sec('parts', 'قطع الغيار');
 }
-/* دفتر تليفونات الموبايل: متاح في كروم أندرويد بس (مش في الـAPK) */
+/* دفتر تليفونات الموبايل: كروم أندرويد عنده Contact Picker، والأبلكيشن عنده الجسر الأصلي */
 function contactsPickerSupported(){
   return !!(window.ContactsManager && navigator.contacts && typeof navigator.contacts.select === 'function');
+}
+function nativeContactPick(){
+  return !!(window.AndroidSave && typeof window.AndroidSave.pickContact === 'function');
+}
+function fillContactFields(nm, ph){
+  const nEl = document.querySelector('#modalWrap [data-mk="name"]');
+  const pEl = document.querySelector('#modalWrap [data-mk="phone"]');
+  if (nEl && nm) nEl.value = nm;
+  if (pEl && ph) pEl.value = ph;
+}
+/* نص ملزوق زي «عم صابر\n+20 100 123 4567» أو «01012345678 - عم صابر» */
+function parseContactText(t){
+  let s = String(t || '').replace(/\u00a0/g, ' ').trim();
+  if (!s) return { name:'', phone:'' };
+  const m = s.match(/(\+?\d[\d\s\-()]{5,}\d)/);
+  let phone = '', name = s;
+  if (m) {
+    phone = m[1].replace(/[^\d+]/g, '');
+    name = (s.slice(0, m.index) + ' ' + s.slice(m.index + m[1].length));
+  }
+  name = name.replace(/[\r\n\t]+/g, ' ').replace(/[,;:|•·\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/^\+?\d[\d\s]*$/.test(name)) name = '';
+  return { name:name, phone:phone };
 }
 function contactSheet(kind, id){
   const list = contactsOf(kind);
   const cur = id ? list.filter(x => x.id === id)[0] : null;
   const what = (kind === 'parts') ? 'محل قطع غيار' : 'صانيعي';
   return modal((cur ? 'تعديل ' : '') + what, `
-      ${contactsPickerSupported() ? `<button type="button" class="btn ghost" data-act="pickFromPhone" style="width:100%;margin-bottom:10px">من الأرقام</button>` : ''}
+      ${(nativeContactPick() || contactsPickerSupported()) ? `<button type="button" class="btn ghost" data-act="pickFromPhone" style="width:100%;margin-bottom:8px">من الأرقام</button>` : ''}
+      <button type="button" class="drawer-ver" data-act="pasteContact" style="width:100%;margin:0 0 10px;text-align:center;font-size:13.5px;color:var(--green)">أو الصق الرقم من دفتر التليفونات</button>
+      <div class="field" id="pasteWrap" style="display:none">
+        <label>الصق الاسم والرقم</label>
+        <textarea class="input" data-mk="paste" rows="2"></textarea>
+        <button type="button" class="mini-chip" data-act="pasteApply" style="margin-top:8px">تم</button>
+      </div>
       <div class="field"><label>الاسم</label><input class="input" data-mk="name" value="${esc(cur ? cur.name : '')}"></div>
       <div class="field"><label>رقم التليفون</label><input class="input num-in" type="tel" data-mk="phone" value="${esc(cur ? cur.phone : '')}"></div>`, v => {
         const nm = String(v.name || '').trim();
@@ -2275,22 +2305,48 @@ document.addEventListener('click', e => {
     if (l) l.style.display = 'none';
     return;
   }
+  if (act === 'pasteContact') {
+    const w = document.getElementById('pasteWrap');
+    if (w) w.style.display = (w.style.display === 'none' || !w.style.display) ? '' : 'none';
+    return;
+  }
+  if (act === 'pasteApply') {
+    const t = document.querySelector('#modalWrap [data-mk="paste"]');
+    const pc = parseContactText(t ? t.value : '');
+    if (!pc.name && !pc.phone) { toast('مفيش رقم في اللي لزقته'); return; }
+    fillContactFields(pc.name, pc.phone);
+    const w = document.getElementById('pasteWrap');
+    if (w) w.style.display = 'none';
+    toast('اتملأ ✓');
+    return;
+  }
   if (act === 'pickFromPhone') {
-    if (!contactsPickerSupported()) { toast('مش متاح هنا'); return; }
-    (async () => {
-      try {
-        const sel = await navigator.contacts.select(['name', 'tel'], { multiple: false });
-        if (!sel || !sel.length) return;
-        const c = sel[0] || {};
-        const nm = (c.name && c.name[0]) ? String(c.name[0]) : '';
-        const ph = (c.tel && c.tel[0]) ? String(c.tel[0]) : '';
-        const nEl = document.querySelector('#modalWrap [data-mk="name"]');
-        const pEl = document.querySelector('#modalWrap [data-mk="phone"]');
-        if (nEl && nm) nEl.value = nm;
-        if (pEl && ph) pEl.value = ph;
+    /* 1) جوه الأبلكيشن: دفتر تليفونات أندرويد عن طريق الجسر */
+    if (nativeContactPick()) {
+      window.__andContact = function(nm, ph) {
+        fillContactFields(nm, ph);
         if (nm || ph) toast('اتملأ من الأرقام ✓');
-      } catch (e) { toast('مش متاح هنا'); }
-    })();
+      };
+      try { window.AndroidSave.pickContact(); } catch (e) { toast('استخدم «الصق الرقم»'); }
+      return;
+    }
+    /* 2) كروم أندرويد: Contact Picker — النداء جوه نفس لحظة الضغط */
+    if (contactsPickerSupported()) {
+      let pr = null;
+      try { pr = navigator.contacts.select(['name', 'tel'], { multiple: false }); } catch (e) { pr = null; }
+      if (pr && typeof pr.then === 'function') {
+        pr.then(function(sel) {
+          if (!sel || !sel.length) return;
+          const c = sel[0] || {};
+          const nm = (c.name && c.name[0]) ? String(c.name[0]) : '';
+          const ph = (c.tel && c.tel[0]) ? String(c.tel[0]) : '';
+          fillContactFields(nm, ph);
+          if (nm || ph) toast('اتملأ من الأرقام ✓');
+        }, function() { toast('استخدم «الصق الرقم»'); });
+        return;
+      }
+    }
+    toast('استخدم «الصق الرقم»');
     return;
   }
   if (act === 'addContact') return contactSheet(el.dataset.kind || 'mech');
@@ -2463,11 +2519,32 @@ document.addEventListener('click', e => {
 });
 
 const drawer = document.getElementById('drawer');
-document.getElementById('menuBtn').addEventListener('click', () => {
-  drawer.hidden = !drawer.hidden;
-  if (!drawer.hidden && typeof paintStoreMeter === 'function') paintStoreMeter();
-});
-drawer.addEventListener('click', e => { if (e.target.closest('a') || e.target.closest('[data-close-drawer]')) drawer.hidden = true; });
+/* القايمة الجانبية: بنفتحها بالمية% من غير أي اعتماد على [hidden] لوحده */
+function openDrawer(){
+  if (!drawer.hidden && drawer.style.display !== 'none') return;
+  drawer.hidden = false;
+  drawer.style.display = 'block';
+  drawer.classList.add('dopen');
+  if (typeof paintStoreMeter === 'function') paintStoreMeter();
+  try { history.pushState({ drawer: 1 }, ''); } catch(e){}
+  if (typeof syncSheetLock === 'function') syncSheetLock();
+}
+function closeDrawer(fromBack){
+  if (drawer.hidden) return;
+  drawer.hidden = true;
+  drawer.style.display = 'none';
+  drawer.classList.remove('dopen');
+  if (typeof syncSheetLock === 'function') syncSheetLock();
+  if (!fromBack) { try { history.back(); } catch(e){} }
+}
+/* زرار الهامبرجر: بنمسكه في مرحلة الالتقاط قبل أي حاجة تانية */
+document.addEventListener('click', function(e){
+  const b = e.target && e.target.closest ? e.target.closest('#menuBtn') : null;
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  if (drawer.hidden) openDrawer(); else closeDrawer();
+}, true);
+drawer.addEventListener('click', e => { if (e.target.closest('a') || e.target.closest('[data-close-drawer]')) closeDrawer(); });
 
 function storageUsedKB(){
   let n = 0;
