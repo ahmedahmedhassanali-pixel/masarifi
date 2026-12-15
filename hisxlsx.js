@@ -175,7 +175,7 @@
       put(0, 'A' + r, serial(m.date));
       put(0, 'B' + r, m.item || 'غيره');
       put(0, 'D' + r, Number(m.amount) || 0);
-      put(0, 'E' + r, m.note || '');
+      put(0, 'E' + r, m.memo || m.note || '');
     });
 
     /* ---- لوحة التقرير ---- */

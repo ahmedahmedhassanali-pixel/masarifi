@@ -878,7 +878,7 @@ function itemPayRows(k){
     const it = String(m.item || '').trim();
     return !!((nm && it === nm) || (it && maintItemKey(it) === k));
   }).slice().sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')))
-    .map(m => ({ date: String(m.date || ''), amount: Number(m.amount) || 0, note: String(m.note || '') }));
+    .map(m => ({ date: String(m.date || ''), amount: Number(m.amount) || 0, note: String(m.note || ''), memo: String(m.memo || '') }));
 }
 function editMaintItemSheet(k){
   const it = { k:k, name:itemName(k) };
@@ -895,8 +895,9 @@ function editMaintItemSheet(k){
         ${MAINT_GROUPS.map(g => `<option value="${g.k}" ${g.k === (cur.grp || 'maint') ? 'selected' : ''}>${g.name}</option>`).join('')}
       </select></div>
       <div class="field"><label>المبلغ (بيتخصم من القسم)</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="${itemPaidMonth(k) ? money(itemPaidMonth(k)) : ''}" placeholder="\u2014"></div>
+      <div class="field"><label>ملاحظات (اختياري)</label><input class="input" data-mk="memo" value="${esc((itemPayRows(k)[0] || {}).memo || '')}" placeholder="مثلاً: تيل أمامي"></div>
       ${itemPayRows(k).length ? `<div class="field"><label>الدفعات المسجلة على البند</label>
-        <div class="paylist">${itemPayRows(k).map(p => `<div class="payrow"><span>${p.date ? dmy(p.date) : (p.note === 'مرحّل' ? 'مرحّل' : 'بدون تاريخ')}</span><b class="num">${money(p.amount)}</b></div>`).join('')}</div></div>` : ''}
+        <div class="paylist">${itemPayRows(k).map(p => `<div class="payrow"><span>${p.date ? dmy(p.date) : (p.note === 'مرحّل' ? 'مرحّل' : 'تاريخ غير مسجل')}${p.memo ? `<i class="paynote">${esc(p.memo)}</i>` : ''}</span><b class="num">${money(p.amount)}</b></div>`).join('')}</div></div>` : ''}
       <button class="btn danger" type="button" data-act="delMaintItem" data-k="${k}" style="width:100%;margin:4px 0 12px">حذف البند</button>
       <div class="field" style="margin-bottom:0"><label>آخر تغيير على عدّاد العربية</label>
         <input class="input" type="text" inputmode="numeric" data-mk="car" value="${(maintLastGet(k) || {}).car ? Math.round(maintLastGet(k).car) : ''}" placeholder="\u2014"></div>`, v => {
@@ -940,9 +941,10 @@ function editMaintItemSheet(k){
             return d0 >= per.from && d0 <= per.to;
           };
           /* بنعدّل الفرق بس — الدفعات القديمة وتواريخها ما تتلمسش */
+          const memoIn = String(v.memo || '').trim();
           let delta = Math.round((paidIn - paidWas) * 100) / 100;
           if (delta > 0) {
-            DB.maintenance.push({ date: dt, item: newNm, amount: delta, note: '' });
+            DB.maintenance.push({ date: dt, item: newNm, amount: delta, note: '', memo: memoIn });
           } else if (delta < 0) {
             let need = -delta;
             const rows = (DB.maintenance || []).filter(m => mine(m) && inScope(m))
@@ -958,6 +960,13 @@ function editMaintItemSheet(k){
                 need = 0;
               }
             }
+          }
+          /* الملاحظات بتتكتب على أحدث دفعة، ولو فاضية بتتشال */
+          const memoRows = (DB.maintenance || []).filter(m => mine(m) && inScope(m))
+            .slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+          if (memoRows.length) {
+            if (memoIn) memoRows[0].memo = memoIn;
+            else delete memoRows[0].memo;
           }
         }
         /* العد بيبدأ من عدّاد العربية الحالي أول مرة، أو لما يغيّر «كل كم» */
@@ -1232,7 +1241,10 @@ function viewMaint(){
     const at = (o.kmLeft == null || !o.km) ? '' : `<div class="mc-at">التغيير عند ${money(o.km)} كم</div>`;
     const pk = perKmOf(it);
     const pd = payFor(it.k);
-    const lp = lastPayDate(it.k);
+    const payDate = lastPayDate(it.k);
+    const addDate = (maintLastGet(it.k) || {}).date || '';
+    const dateVal = payDate || addDate;
+    const dateLbl = payDate ? 'آخر دفعة' : (addDate ? 'تاريخ الإضافة' : 'آخر دفعة');
     let moneyBlock;
     if (pk > 0) {
       const eff = kmNow * pk;
@@ -1251,7 +1263,7 @@ function viewMaint(){
         <div class="mm-r"><span>المدفوع</span><b class="num pd">${money(pd)}</b></div>
       </div>`;
     }
-    if (lp) moneyBlock = moneyBlock.replace(/<\/div>$/, `<div class="mm-r"><span>آخر دفعة</span><b class="num">${dmyy(lp)}</b></div></div>`);
+    moneyBlock = moneyBlock.replace(/<\/div>$/, `<div class="mm-r"><span>${dateLbl}</span><b class="num">${dateVal ? dmyy(dateVal) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div></div>`);
     return `<div class="mcard ${cls}">
         <div class="mc-head">
           <div class="mc-nm">${esc(itemName(it.k))}</div>
