@@ -868,6 +868,10 @@ html.sheet-open body, body.sheet-open{height:100%}
 .pr-type.mn{background:var(--green-lt);color:var(--green-dk)}
 .pr-type.tr{background:#FFF1E3;color:#A9631B}
 .c-wa{width:34px;height:34px;border-radius:50%;background:#E7F8EF;color:#1FA855;display:flex;align-items:center;justify-content:center;flex:0 0 auto;text-decoration:none}
+.c-call{width:34px;height:34px;border-radius:50%;background:#E8F0FB;color:#2F6BD8;display:flex;align-items:center;justify-content:center;flex:0 0 auto;text-decoration:none}
+.c-line{display:flex;align-items:center;gap:6px;margin-top:5px}
+.c-line .c-ph{margin-top:0}
+.c-nm .c-type{vertical-align:middle;margin-right:4px;margin-top:0}
 select.input{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,#7B8A92 50%),linear-gradient(135deg,#7B8A92 50%,transparent 50%);background-position:calc(0% + 14px) calc(50% + 2px),calc(0% + 19px) calc(50% + 2px);background-size:5px 5px,5px 5px;background-repeat:no-repeat}
 .mc-nmwrap{flex:1;min-width:0}
 .mc-parts{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 2px}

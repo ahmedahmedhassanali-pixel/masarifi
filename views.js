@@ -875,6 +875,20 @@ function contactsOf(kind){
   if (!Array.isArray(DB.contacts[kind])) DB.contacts[kind] = [];
   return DB.contacts[kind];
 }
+/* كل أرقام جهة الاتصال (بيدعم القديم اللي كان رقم واحد) */
+function contactPhones(c){
+  if (!c) return [];
+  const out = [];
+  if (Array.isArray(c.phones)) c.phones.forEach(p => { const t = String(p || '').trim(); if (t) out.push(t); });
+  const one = String(c.phone || '').trim();
+  if (one && out.indexOf(one) < 0) out.unshift(one);
+  return out.filter((p, i, a) => a.indexOf(p) === i);
+}
+function setContactPhones(c, arr){
+  const list = (arr || []).map(p => String(p || '').trim()).filter(Boolean).filter((p, i, a) => a.indexOf(p) === i);
+  c.phones = list;
+  c.phone = list[0] || '';
+}
 /* رقم واتساب دولي: 01xxxxxxxxx → 201xxxxxxxxx */
 function waLink(p){
   let d = String(p || '').replace(/[^0-9+]/g, '').replace(/^\+/, '');
@@ -884,10 +898,11 @@ function waLink(p){
   return 'https://wa.me/' + d;
 }
 const IC_WA = '<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 1.8a8.2 8.2 0 1 1-4.2 15.2l-.4-.2-3 .8.8-2.9-.2-.4A8.2 8.2 0 0 1 12 3.8Z"/><path d="M9.3 7.4c-.2 0-.5.1-.7.4-.3.3-.8.9-.8 1.9s.8 2 1 2.2c.1.1 1.5 2.4 3.7 3.3 1.9.7 2.2.6 2.6.6.5 0 1.4-.6 1.6-1.2.2-.6.2-1 .1-1.1-.1-.1-.2-.2-.5-.3l-1.6-.8c-.2-.1-.4-.1-.6.1l-.6.8c-.1.1-.3.2-.5.1-.3-.1-1-.4-1.9-1.2-.7-.6-1.1-1.3-1.2-1.5-.1-.2 0-.3.1-.4l.4-.5c.1-.2.1-.3 0-.5l-.7-1.6c-.1-.3-.3-.3-.4-.3Z"/></svg>';
-/* القايمة المجمّعة: صنايعية + تجار قطع غيار، وكل واحد معروف نوعه */
+
+const IC_CALL = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.2a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/></svg>';/* القايمة المجمّعة: صنايعية + تجار قطع غيار، وكل واحد معروف نوعه */
 function allContacts(){
-  return contactsOf('mech').map(x => ({ id:x.id, name:x.name, phone:x.phone, kind:'mech' }))
-    .concat(contactsOf('parts').map(x => ({ id:x.id, name:x.name, phone:x.phone, kind:'parts' })));
+  return contactsOf('mech').map(x => ({ id:x.id, name:x.name, phone:(contactPhones(x)[0] || ''), kind:'mech' }))
+    .concat(contactsOf('parts').map(x => ({ id:x.id, name:x.name, phone:(contactPhones(x)[0] || ''), kind:'parts' })));
 }
 function contactById(id){ return allContacts().filter(x => x.id === id)[0] || null; }
 /* خانة اختيار من الكونتاكتس: بتفتح ليستة جواها صنايعية وقطع غيار */
@@ -926,11 +941,13 @@ function viewContacts(){
       <div class="c-row">
         <div class="c-av">${esc((c.name || '?').slice(0, 1))}</div>
         <div class="c-mid">
-          <div class="c-nm">${esc(c.name)}</div>
-          <a class="c-ph num" href="tel:${esc(c.phone)}">${esc(c.phone)}</a>
-          <div class="c-type">${kind === 'parts' ? 'تاجر' : 'صانيعي'}</div>
+          <div class="c-nm">${esc(c.name)} <span class="c-type">${kind === 'parts' ? 'تاجر' : 'صانيعي'}</span></div>
+          ${(contactPhones(c).length ? contactPhones(c) : ['']).map(p => p ? `<div class="c-line">
+            <a class="c-ph num" href="tel:${esc(p)}">${esc(p)}</a>
+            <a class="c-call" href="tel:${esc(p)}" aria-label="اتصال" title="اتصال">${IC_CALL}</a>
+            <a class="c-wa" href="${waLink(p)}" aria-label="واتساب" title="واتساب">${IC_WA}</a>
+          </div>` : `<div class="c-line"><span class="c-ph muted">بدون رقم</span></div>`).join('')}
         </div>
-        <a class="c-wa" href="${waLink(c.phone)}" aria-label="واتساب" title="واتساب">${IC_WA}</a>
         <button class="iact" data-act="editContact" data-kind="${kind}" data-id="${c.id}" aria-label="تعديل">${IC_EDIT}</button>
         <button class="del" data-act="delContact" data-kind="${kind}" data-id="${c.id}">✕</button>
       </div>`).join('');
@@ -953,9 +970,14 @@ function nativeContactPick(){
 }
 function fillContactFields(nm, ph){
   const nEl = document.querySelector('#modalWrap [data-mk="name"]');
-  const pEl = document.querySelector('#modalWrap [data-mk="phone"]');
   if (nEl && nm) nEl.value = nm;
-  if (pEl && ph) pEl.value = ph;
+  const list = (Array.isArray(ph) ? ph : (ph ? [ph] : [])).map(x => String(x || '').trim()).filter(Boolean);
+  list.forEach((p, i) => {
+    const mk = (i === 0) ? 'phone' : ('phone' + (i + 1));
+    let el = document.querySelector('#modalWrap [data-mk="' + mk + '"]');
+    if (!el && typeof addPhoneRow === 'function') { addPhoneRow(); el = document.querySelector('#modalWrap [data-mk="' + mk + '"]'); }
+    if (el) el.value = p;
+  });
 }
 /* نص ملزوق زي «عم صابر\n+20 100 123 4567» أو «01012345678 - عم صابر» */
 function parseContactText(t){
@@ -971,6 +993,20 @@ function parseContactText(t){
   if (/^\+?\d[\d\s]*$/.test(name)) name = '';
   return { name:name, phone:phone };
 }
+function phoneFieldHTML(i, val){
+  const mk = (i === 0) ? 'phone' : ('phone' + (i + 1));
+  const lab = (i === 0) ? 'رقم التليفون' : ('رقم ' + (i + 1));
+  return `<div class="field"><label>${lab}</label><input class="input num-in" type="tel" data-mk="${mk}" value="${esc(val || '')}"></div>`;
+}
+function addPhoneRow(){
+  const box = document.getElementById('phoneBox');
+  if (!box) return;
+  const n = box.querySelectorAll('input[data-mk]').length;
+  if (n >= 5) { toast('الحد 5 أرقام'); return; }
+  box.insertAdjacentHTML('beforeend', phoneFieldHTML(n, ''));
+  const last = box.querySelectorAll('input[data-mk]')[n];
+  if (last) last.focus();
+}
 function contactSheet(kind, id){
   const list = contactsOf(kind);
   const cur = id ? list.filter(x => x.id === id)[0] : null;
@@ -984,13 +1020,20 @@ function contactSheet(kind, id){
         <button type="button" class="mini-chip" data-act="pasteApply" style="margin-top:8px">تم</button>
       </div>
       <div class="field"><label>الاسم</label><input class="input" data-mk="name" value="${esc(cur ? cur.name : '')}"></div>
-      <div class="field"><label>رقم التليفون</label><input class="input num-in" type="tel" data-mk="phone" value="${esc(cur ? cur.phone : '')}"></div>`, v => {
+      <div id="phoneBox">${(() => {
+        const phs = cur ? contactPhones(cur) : [];
+        const n = Math.max(1, phs.length);
+        let out = '';
+        for (let i = 0; i < n; i++) out += phoneFieldHTML(i, phs[i] || '');
+        return out;
+      })()}</div>
+      <button type="button" class="mini-chip" data-act="addPhoneRow" style="margin:-2px 4px 10px">+ رقم تاني</button>`, v => {
         const nm = String(v.name || '').trim();
-        const ph = String(v.phone || '').trim();
+        const phonesIn = [...document.querySelectorAll('#phoneBox input[data-mk]')].map(i => String(i.value || '').trim()).filter(Boolean);
         if (!nm) { toast('اكتب الاسم'); return false; }
-        if (!ph) { toast('اكتب الرقم'); return false; }
-        if (cur) { cur.name = nm; cur.phone = ph; delete cur.note; }
-        else list.push({ id: uid('p'), name: nm, phone: ph });
+        if (!phonesIn.length) { toast('اكتب الرقم'); return false; }
+        if (cur) { cur.name = nm; setContactPhones(cur, phonesIn); delete cur.note; }
+        else { const nc = { id: uid('p'), name: nm }; setContactPhones(nc, phonesIn); list.push(nc); }
         saveDB(); render(); toast('اتحفظ ✓');
       }, 'حفظ');
 }
@@ -2305,6 +2348,7 @@ document.addEventListener('click', e => {
     if (l) l.style.display = 'none';
     return;
   }
+  if (act === 'addPhoneRow') { addPhoneRow(); return; }
   if (act === 'pasteContact') {
     const w = document.getElementById('pasteWrap');
     if (w) w.style.display = (w.style.display === 'none' || !w.style.display) ? '' : 'none';
