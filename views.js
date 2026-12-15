@@ -900,7 +900,7 @@ function contactPickerHTML(mk, selId, label, only){
     <div class="pick-list" id="pick-${mk}" style="display:none">
       ${one('', 'بدون', '')}
       ${only === 'parts' ? '' : block(contactsOf('mech'), 'صنايعية', 'mech')}
-      ${block(contactsOf('parts'), only === 'parts' ? 'تجار' : 'قطع غيار', 'parts')}
+      ${only === 'mech' ? '' : block(contactsOf('parts'), only === 'parts' ? 'تجار' : 'قطع غيار', 'parts')}
     </div>
   </div>`;
 }
@@ -943,11 +943,16 @@ function viewContacts(){
   };
   viewEl.innerHTML = sec('mech', 'الصنايعية') + sec('parts', 'قطع الغيار');
 }
+/* دفتر تليفونات الموبايل: متاح في كروم أندرويد بس (مش في الـAPK) */
+function contactsPickerSupported(){
+  return !!(window.ContactsManager && navigator.contacts && typeof navigator.contacts.select === 'function');
+}
 function contactSheet(kind, id){
   const list = contactsOf(kind);
   const cur = id ? list.filter(x => x.id === id)[0] : null;
   const what = (kind === 'parts') ? 'محل قطع غيار' : 'صانيعي';
   return modal((cur ? 'تعديل ' : '') + what, `
+      ${contactsPickerSupported() ? `<button type="button" class="btn ghost" data-act="pickFromPhone" style="width:100%;margin-bottom:10px">من الأرقام</button>` : ''}
       <div class="field"><label>الاسم</label><input class="input" data-mk="name" value="${esc(cur ? cur.name : '')}"></div>
       <div class="field"><label>رقم التليفون</label><input class="input num-in" type="tel" data-mk="phone" value="${esc(cur ? cur.phone : '')}"></div>`, v => {
         const nm = String(v.name || '').trim();
@@ -1069,9 +1074,14 @@ function addMaintItemSheet(grp){
         <div class="field" id="bundleNameWrap" style="display:none"><label>اسم البند</label><input class="input" data-mk="bname" value="" data-auto="1"></div>
         <div class="field" id="otherNameWrap" style="display:none"><label>اسم القطعة</label><input class="input" data-mk="name" value=""></div>
         <input type="hidden" data-mk="part" value="">
-        ${contactPickerHTML('src', '', 'التاجر', 'parts')}
-        <div class="field"><label>سعر القطعة</label><input class="input num-in" type="text" inputmode="decimal" data-mk="price" placeholder="0"></div>
-        <div class="field"><label>مصناعية</label><input class="input num-in" type="text" inputmode="decimal" data-mk="labor" placeholder="0"></div>
+        <div class="frow2">
+          ${contactPickerHTML('src', '', 'التاجر', 'parts')}
+          <div class="field"><label>سعر القطعة</label><input class="input num-in" type="text" inputmode="decimal" data-mk="price" placeholder="0"></div>
+        </div>
+        <div class="frow2">
+          ${contactPickerHTML('mech', '', 'الصانيعي', 'mech')}
+          <div class="field"><label>مصناعية</label><input class="input num-in" type="text" inputmode="decimal" data-mk="labor" placeholder="0"></div>
+        </div>
         <div class="fhint" style="margin:0 4px 2px">سعر القطعة + المصناعية = المدفوع</div>
       </div>
       <div class="fsec">
@@ -1084,7 +1094,9 @@ function addMaintItemSheet(grp){
       </div>
       <div class="fsec">
         <div class="fsec-h">التاريخ والملاحظات</div>
-        <div class="field"><label>التاريخ</label><input class="input" type="date" data-mk="changeDate" required></div>
+        ${g0 === 'oils'
+          ? `<div class="field"><label>التاريخ</label><input class="input" type="date" data-mk="changeDate" required></div>`
+          : `<div class="field"><label>التاريخ</label><input class="input locked" readonly value="${dmy(todayISO())}"><div class="fhint" style="margin:4px 4px 0">بيتسجل أوتوماتيك بتاريخ النهاردة</div></div>`}
         <div class="field" style="margin-bottom:0"><label>ملاحظات <span class="fopt">اختياري</span></label><input class="input" data-mk="memo" placeholder=""></div>
       </div>`, v => {
         const sel = String(v.part || '').split('|').map(x => x.trim()).filter(Boolean);
@@ -1098,7 +1110,7 @@ function addMaintItemSheet(grp){
         const laborRawNew = String(v.labor == null ? '' : v.labor).trim();
         if (!laborRawNew) { toast('اكتب المصناعية'); return false; }
         const laborNew = numv(laborRawNew) || 0;
-        const chRawNew = String(v.changeDate || '').trim();
+        const chRawNew = (g0 === 'oils') ? String(v.changeDate || '').trim() : todayISO();
         if (!/^\d{4}-\d{2}-\d{2}$/.test(chRawNew)) { toast('اختار التاريخ الأول'); return false; }
         const km = Number(v.km) || 0;
         /* لو الاسم لبند أساسي كان اتمسح: نرجّعه بدل ما نعمل بند مكرر */
@@ -1106,6 +1118,7 @@ function addMaintItemSheet(grp){
         if (base && Array.isArray(DB.settings.maintHidden) && DB.settings.maintHidden.indexOf(base.k) >= 0) {
           DB.settings.maintHidden = DB.settings.maintHidden.filter(x => x !== base.k);
           if (km > 0) { if (!DB.settings.maintEvery) DB.settings.maintEvery = {}; DB.settings.maintEvery[base.k] = { km: km }; }
+          if (v.mech) { if (!DB.settings.maintMech) DB.settings.maintMech = {}; DB.settings.maintMech[base.k] = v.mech; }
           if (v.src) { if (!DB.settings.maintSrc) DB.settings.maintSrc = {}; DB.settings.maintSrc[base.k] = v.src; }
           const pd0 = Math.round((priceNew + laborNew) * 100) / 100;
           if (pd0 > 0) DB.maintenance.push({ date: chRawNew, item: nm, amount: pd0, note: '', memo: String(v.memo || '').trim() });
@@ -1115,6 +1128,7 @@ function addMaintItemSheet(grp){
         if (!DB.settings.maintItems) DB.settings.maintItems = [];
         /* البنود الجديدة في قسم الصيانة بس — الزيوت بنودها ثابتة */
         DB.settings.maintItems.push({ k:k, name:nm, grp:'maint', parts:partsSel });
+        if (v.mech) { if (!DB.settings.maintMech) DB.settings.maintMech = {}; DB.settings.maintMech[k] = v.mech; }
         if (v.src) { if (!DB.settings.maintSrc) DB.settings.maintSrc = {}; DB.settings.maintSrc[k] = v.src; }
         if (!DB.settings.maintEvery) DB.settings.maintEvery = {};
         DB.settings.maintEvery[k] = { km:km };
@@ -1179,15 +1193,22 @@ function editMaintItemSheet(k){
       })()}
       <div class="field"><label>كل كم</label><input class="input" type="text" inputmode="numeric" data-mk="km" value="${ev.km || ''}" placeholder="\u2014"></div>
 
-      ${contactPickerHTML('src', ((DB.settings.maintSrc || {})[k]) || '', 'التاجر', 'parts')}
-      <div class="field"><label>سعر القطعة (إجباري)</label><input class="input" type="text" inputmode="decimal" data-mk="price" value="${itemPrice(k) ? money(itemPrice(k)) : ''}" placeholder="\u2014"></div>
+      <div class="frow2">
+        ${contactPickerHTML('src', ((DB.settings.maintSrc || {})[k]) || '', 'التاجر', 'parts')}
+        <div class="field"><label>سعر القطعة (إجباري)</label><input class="input" type="text" inputmode="decimal" data-mk="price" value="${itemPrice(k) ? money(itemPrice(k)) : ''}" placeholder="\u2014"></div>
+      </div>
       ${k === 'oil' ? `<div class="field"><label>سعر فلتر الزيت (اختياري)</label><input class="input" type="text" inputmode="decimal" data-mk="filter" value="${oilFilterAmt(k) ? money(oilFilterAmt(k)) : ''}" placeholder="\u2014"></div>
       <div class="fhint" style="margin:0 4px 6px">الفلتر جوه تكلفة الزيت</div>` : ''}
-      <div class="field"><label>مصناعية (إجباري)</label><input class="input" type="text" inputmode="decimal" data-mk="labor" value="${itemLabor(k) ? money(itemLabor(k)) : ''}" placeholder="\u2014"></div>
+      <div class="frow2">
+        ${contactPickerHTML('mech', ((DB.settings.maintMech || {})[k]) || '', 'الصانيعي', 'mech')}
+        <div class="field"><label>مصناعية (إجباري)</label><input class="input" type="text" inputmode="decimal" data-mk="labor" value="${itemLabor(k) ? money(itemLabor(k)) : ''}" placeholder="\u2014"></div>
+      </div>
       <div class="field"><label>عداد الكيلومتر (اختياري)</label>
         <div class="odobox">العداد الحالي ${money(sheetOdo.cur)} كم · القادم للتغيير ${sheetOdo.next == null ? '\u2014' : money(sheetOdo.next) + ' كم'}</div>
         <input class="input" style="margin-top:8px" type="text" inputmode="numeric" data-mk="car" value="${(maintLastGet(k) || {}).car ? Math.round(maintLastGet(k).car) : ''}" placeholder="قراءة العداد عند التغيير (اختياري)"></div>
-      <div class="field"><label>التاريخ (مطلوب)</label><input class="input" type="date" data-mk="changeDate" value="" required></div>
+      ${isOilsItem(k)
+        ? `<div class="field"><label>التاريخ (مطلوب)</label><input class="input" type="date" data-mk="changeDate" value="" required></div>`
+        : `<div class="field"><label>التاريخ</label><input class="input locked" readonly value="${dmy(todayISO())}"><div class="fhint" style="margin:4px 4px 0">بيتسجل أوتوماتيك بتاريخ النهاردة</div></div>`}
       <div class="field"><label>ملاحظات (اختياري)</label><input class="input" data-mk="memo" value="${esc(itemMemo(k))}" placeholder=""></div>
       ${(itemPayRows(k).length || itemLabor(k) > 0 || oilFilterAmt(k) > 0) ? `<div class="field"><label>سجل الصيانة على البند</label>
         <div class="paylist">${itemLabor(k) > 0 ? `<div class="payrow"><span>مصناعية${((DB.settings.maintLaborDate||{})[k]) ? ' · ' + dmy(DB.settings.maintLaborDate[k]) : ''}</span><b class="num">${money(itemLabor(k))}</b></div>` : ''}${oilFilterAmt(k) > 0 ? `<div class="payrow"><span>فلتر زيت${((DB.settings.oilFilterDate||{})[k]) ? ' · ' + dmy(DB.settings.oilFilterDate[k]) : ''}</span><b class="num">${money(oilFilterAmt(k))}</b></div>` : ''}${itemPayRows(k).map(p => `<div class="payrow"><span>${p.date ? dmy(p.date) : (p.note === 'مرحّل' ? 'مرحّل' : 'تاريخ غير مسجل')}${p.memo ? `<i class="paynote">${esc(p.memo)}</i>` : ''}</span><b class="num">${money(p.amount)}</b></div>`).join('')}</div></div>` : ''}
@@ -1225,7 +1246,7 @@ function editMaintItemSheet(k){
         }
         /* «دفعت» بيعدّل دفعات الشهر الحالي بس — دفعات الشهور التانية ما تتلمسش */
         /* التاريخ مطلوب: مفيش حفظ من غير تاريخ اختاره هو من التقويم */
-        const chRaw = String(v.changeDate || '').trim();
+        const chRaw = isOilsItem(k) ? String(v.changeDate || '').trim() : todayISO();
         if (!/^\d{4}-\d{2}-\d{2}$/.test(chRaw)) { toast('اختار التاريخ الأول'); return false; }
         const chDate = chRaw;
         if (!DB.settings.maintChange) DB.settings.maintChange = {};
@@ -1329,7 +1350,9 @@ function editMaintItemSheet(k){
         } else {
           delete DB.settings.maintMemo[k];
         }
-        /* التاجر اللي جبت منه القطع (اختياري) */
+        /* التاجر اللي جبت منه القطع + الصانيعي اللي عمل الشغل (اختياري) */
+        if (!DB.settings.maintMech) DB.settings.maintMech = {};
+        if (v.mech) DB.settings.maintMech[k] = v.mech; else delete DB.settings.maintMech[k];
         if (!DB.settings.maintSrc) DB.settings.maintSrc = {};
         if (v.src) DB.settings.maintSrc[k] = v.src; else delete DB.settings.maintSrc[k];
         /* العد بيبدأ من عدّاد العربية الحالي أول مرة، أو لما يغيّر «كل كم» */
@@ -1762,6 +1785,8 @@ function viewMaint(){
     if (memo) moneyBlock += `<div class="mc-memo"><span>ملاحظات</span>${esc(memo)}</div>`;
     const srcC = srcOf(it.k);
     if (srcC) moneyBlock += `<div class="mc-memo"><span>التاجر</span>${esc(srcC.name)}</div>`;
+    const mchC = mechOf(it.k);
+    if (mchC) moneyBlock += `<div class="mc-memo"><span>الصانيعي</span>${esc(mchC.name)}</div>`;
     return `<div class="mcard ${cls}">
         <div class="mc-head">
           <div class="mc-nmwrap"><div class="mc-nm"><span class="mc-ic">${itemIcon(it.k)}</span>${esc(itemName(it.k))}</div>${partsLine(it.k)}</div>
@@ -1817,7 +1842,7 @@ function viewMaint(){
           ${(x.k === 'oil' && oilFilterMonth(x.k) > 0) ? `<div class="sub-amt"><span class="sub-lbl">فلتر زيت</span><b class="num">${money(oilFilterMonth(x.k))}</b></div>` : ''}
           <div class="sub-amt"><span class="sub-lbl">العداد الحالي</span><b class="num">${money(Math.round((due.out[x.k] || {}).mode === 'car' ? due.carOdo : due.kmNow))} كم</b></div>
           <div class="sub-amt"><span class="sub-lbl">العداد القادم للتغيير</span><b class="num">${(due.out[x.k] || {}).nextOdo == null ? '\u2014' : money(Math.round(due.out[x.k].nextOdo)) + ' كم'}</b></div>
-          <div class="sub-amt"><span class="sub-lbl">${dl}</span><b class="num sub-date">${dv ? dmyy(dv) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div>${mmx ? `<div class="sub-memo"><span class="sub-lbl">ملاحظات</span>${esc(mmx)}</div>` : ''}${srcOf(x.k) ? `<div class="sub-memo"><span class="sub-lbl">التاجر</span>${esc(srcOf(x.k).name)}</div>` : ''}</div>`;
+          <div class="sub-amt"><span class="sub-lbl">${dl}</span><b class="num sub-date">${dv ? dmyy(dv) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div>${mmx ? `<div class="sub-memo"><span class="sub-lbl">ملاحظات</span>${esc(mmx)}</div>` : ''}${srcOf(x.k) ? `<div class="sub-memo"><span class="sub-lbl">التاجر</span>${esc(srcOf(x.k).name)}</div>` : ''}${mechOf(x.k) ? `<div class="sub-memo"><span class="sub-lbl">الصانيعي</span>${esc(mechOf(x.k).name)}</div>` : ''}</div>`;
       }).join('');
       return `<div class="mcard none">
           <div class="mc-head"><div class="mc-nm"><span class="mc-ic">${IC_WRENCH}</span>${esc(g.name)}</div></div>
@@ -2248,6 +2273,24 @@ document.addEventListener('click', e => {
     if (v) v.textContent = el.dataset.name || 'بدون';
     const l = document.getElementById('pick-' + t);
     if (l) l.style.display = 'none';
+    return;
+  }
+  if (act === 'pickFromPhone') {
+    if (!contactsPickerSupported()) { toast('مش متاح هنا'); return; }
+    (async () => {
+      try {
+        const sel = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+        if (!sel || !sel.length) return;
+        const c = sel[0] || {};
+        const nm = (c.name && c.name[0]) ? String(c.name[0]) : '';
+        const ph = (c.tel && c.tel[0]) ? String(c.tel[0]) : '';
+        const nEl = document.querySelector('#modalWrap [data-mk="name"]');
+        const pEl = document.querySelector('#modalWrap [data-mk="phone"]');
+        if (nEl && nm) nEl.value = nm;
+        if (pEl && ph) pEl.value = ph;
+        if (nm || ph) toast('اتملأ من الأرقام ✓');
+      } catch (e) { toast('مش متاح هنا'); }
+    })();
     return;
   }
   if (act === 'addContact') return contactSheet(el.dataset.kind || 'mech');
