@@ -1558,3 +1558,17 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .log-inline-card .day-row .p{flex:0 0 46px;font-size:14px}
 .log-inline-card .day-row .p{flex:0 0 62px;width:62px;min-width:62px;display:flex;align-items:center;justify-content:center;text-align:center;padding:5px 0;border-radius:10px;font-size:14px;line-height:1;letter-spacing:0}
 .log-inline-card .day-row .p span{width:100%;text-align:center}
+/* خانة التاريخ في السجل: مربع واحد مظبوط على النص */
+.log-inline-card .day-row .d,
+.theme-k .log-inline-card .day-row .d{
+  flex:0 0 76px;width:76px;min-width:76px;box-sizing:border-box;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  padding:6px 4px;border-radius:12px;background:#161A1D;border:1px solid #262B2F;
+  color:#8FA0A8;font-size:10.5px;line-height:1.25;text-align:center}
+.log-inline-card .day-row .d b,
+.theme-k .log-inline-card .day-row .d b{
+  display:block;width:100%;font-size:11.5px;font-weight:800;color:#E9EEF0;
+  letter-spacing:0;white-space:nowrap;text-align:center}
+.log-inline-card .day-row .d span,
+.theme-k .log-inline-card .day-row .d span{
+  display:block;width:100%;font-size:10.5px;font-weight:700;color:#93A5AD;white-space:nowrap;text-align:center}
