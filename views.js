@@ -47,8 +47,9 @@ function sheetHistoryPop(){
 }
 function closeModal(fromBack){
   const m = document.getElementById('modalWrap');
+  const owned = !!(m && m._pushed);   /* المودال ده هو اللي طقّ حالة الهيستوري؟ */
   if (m) m.remove();
-  if (!fromBack && SHEET_DEPTH > 0) {
+  if (!fromBack && owned && SHEET_DEPTH > 0) {
     SHEET_DEPTH--; SELF_POP++;
     try { history.back(); } catch(e){}
   }
@@ -82,6 +83,8 @@ window.addEventListener('popstate', function(){
   }
 });
 function modal(title, html, onSave, saveLabel, onDelete){
+  const prev = document.getElementById('modalWrap');
+  const prevPushed = !!(prev && prev._pushed);
   const hadSheet = dropModalDom();
   const wrap = document.createElement('div');
   wrap.className = 'drawer-wrap'; wrap.id = 'modalWrap';
@@ -98,6 +101,7 @@ function modal(title, html, onSave, saveLabel, onDelete){
   document.getElementById('app').appendChild(wrap);
   wrap._onSave = onSave;
   wrap._onDelete = onDelete || null;
+  wrap._pushed = hadSheet ? prevPushed : true;
   if (!hadSheet) sheetHistoryPush();
 }
 function confirmSheet(title, yes){
@@ -233,7 +237,7 @@ function render(){
   lastRoute = route;
   if (route === 'expenses') {
     if (parts[1] === 'fixed' || parts[1] === 'var') S.seg = parts[1];
-    else if (entering) S.seg = 'var';
+    else if (entering) S.seg = null;   /* المصاريف مقفولة — هو اللي يفتح الثابتة أو المتغيرة */
   }
   (map[route] || viewToday)();
   refreshExp();
@@ -243,7 +247,6 @@ function render(){
 /* ================= اليوم + السجل (السجل نافذة منبثقة) ================= */
 function viewDay(){
   viewToday();
-  S.seg = S.seg || 'fixed';
   viewEl.insertAdjacentHTML('beforeend', `
     <div class="card log-inline-card">
       <div class="log-body" id="logBody">${logRowsHTML(true)}</div>
