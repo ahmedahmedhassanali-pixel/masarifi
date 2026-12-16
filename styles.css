@@ -1170,3 +1170,11 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .theme-b .mc-head .sub-pr{display:inline-block;color:#fff;font-size:16.5px;font-weight:800;font-variant-numeric:tabular-nums;margin:0 2px}
 .theme-b .mc-head .mc-nmwrap{flex:1;min-width:0}
 .theme-b .mc-head .mc-acts{margin-inline-start:2px}
+
+/* v160: صفوف بند الصيانة عمودية زي كارت الموبينة — ليبيل يمين وقيمة خضرا شمال */
+.theme-b .mitems .sub-amt{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0;padding:9px 0;border-bottom:1px solid #F2F6F3;font-size:12.5px}
+.theme-b .mitems .sub-amt:last-child{border-bottom:0;padding-bottom:2px}
+.theme-b .mitems .sub-lbl{font-size:12.5px;font-weight:600;color:#93A1A9}
+.theme-b .mitems .sub-amt b{font-size:14.5px;font-weight:800;color:#136F54;text-align:left}
+.theme-b .mitems .sub-amt b.sub-date{font-size:14.5px;color:#136F54}
+.theme-b .mitems .sub-memo{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #F2F6F3;font-size:12.5px;color:#136F54;font-weight:800}

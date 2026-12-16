@@ -299,7 +299,6 @@ function logRowsHTML(){
       ${statCard('إجمالي أوبر', money(t.uber))}
       ${statCard('صافي الربح', money(t.profit), 'green', '', 'hero')}
     </div>
-    ${DB.days.some(d => d.date === todayISO()) ? `<div class="muted small" style="margin:0 0 10px">النهاردة لسه مفتوح — أي تعديل عليه بيتحفظ على طول.</div>` : ''}
     <div class="log-head"><span class="t">الأيام</span><em>${days.length}</em></div>
     ${days.length ? '' : '<div class="empty">مفيش أيام</div>'}
     ${days.map(d => {
@@ -321,8 +320,7 @@ function logRowsHTML(){
     }).join('')}
     <div class="log-foot">
       <div class="between"><b>الإجمالي</b><b class="num" style="color:var(--paid)">${money(t.profit)} ج.م</b></div>
-      <div class="between muted small" style="margin-top:4px"><span>أوبر ${money(t.uber)} − مصاريف ${money(t.cost)}</span>
-        <span>${money(t.km)} كم</span></div>
+      <div class="between muted small" style="margin-top:4px"><span>${money(t.km)} كم</span></div>
     </div>`;
 }
 
@@ -484,6 +482,15 @@ function refreshLog(){ const b = document.getElementById('logBody'); if (b) b.in
 
 /* ================= اليوم ================= */
 /* آخر نهاية يوم مسجّلة قبل التاريخ ده. لو مفيش، فاضي */
+/* عداد العربية في يوم معين: نهاية اليوم لو مسجل، وإلا نهاية آخر يوم قبله */
+function odoAtDate(date){
+  const d0 = String(date || '');
+  if (!d0) return carOdo();
+  const hit = (DB.days || []).filter(x => x && x.date === d0 && x.end !== '' && x.end != null)[0];
+  if (hit) return Number(hit.end) || 0;
+  const e0 = lastEndKm(d0);
+  return e0 === '' ? carOdo() : (Number(e0) || 0);
+}
 function lastEndKm(beforeDate){
   const ref = beforeDate || todayISO();
   let best = null;
@@ -1203,7 +1210,6 @@ function addMaintItemSheet(grp){
           ${contactPickerHTML('mech', '', 'الصانيعي', 'mech')}
           <div class="field"><label>مصناعية</label><input class="input num-in" type="text" inputmode="decimal" data-mk="labor" placeholder="0"></div>
         </div>
-        <div class="fhint" style="margin:0 4px 2px">سعر القطعة + المصناعية = المدفوع</div>
       </div>
       <div class="fsec">
         <div class="fsec-h">عداد الكيلومتر <span class="fopt">اختياري</span></div>
@@ -1211,7 +1217,6 @@ function addMaintItemSheet(grp){
           <div class="field"><label>آخر كم</label><input class="input num-in" type="text" inputmode="numeric" data-mk="last" placeholder="\u2014"></div>
           <div class="field"><label>كل كم</label><input class="input num-in" type="text" inputmode="numeric" data-mk="km" placeholder="\u2014"></div>
         </div>
-        <div class="fhint" style="margin:0 4px">كل كم = مدة التغيير</div>
       </div>
       <div class="fsec">
         <div class="fsec-h">التاريخ والملاحظات</div>
@@ -1319,7 +1324,7 @@ function editMaintItemSheet(k){
         <div class="field"><label>سعر القطعة (إجباري)</label><input class="input" type="text" inputmode="decimal" data-mk="price" value="${itemPrice(k) ? money(itemPrice(k)) : ''}" placeholder="\u2014"></div>
       </div>
       ${k === 'oil' ? `<div class="field"><label>سعر فلتر الزيت (اختياري)</label><input class="input" type="text" inputmode="decimal" data-mk="filter" value="${oilFilterAmt(k) ? money(oilFilterAmt(k)) : ''}" placeholder="\u2014"></div>
-      <div class="fhint" style="margin:0 4px 6px">الفلتر جوه تكلفة الزيت</div>` : ''}
+` : ''}
       <div class="frow2">
         ${contactPickerHTML('mech', ((DB.settings.maintMech || {})[k]) || '', 'الصانيعي', 'mech')}
         <div class="field"><label>مصناعية (إجباري)</label><input class="input" type="text" inputmode="decimal" data-mk="labor" value="${itemLabor(k) ? money(itemLabor(k)) : ''}" placeholder="\u2014"></div>
@@ -1878,7 +1883,7 @@ function viewMaint(){
     const addDate = itemAddDate(it.k);
     const dateVal = payDate || addDate;
     /* الليبل ثابت «آخر تغيير» — ولو مفيش تاريخ مكتوب «تاريخ غير مسجل» */
-    const dateLbl = 'آخر تغيير';
+    const dateLbl = 'يوم الصيانة';
     const memo = itemMemo(it.k);
     const lab = itemLaborMonth(it.k);
     const filt = (it.k === 'oil') ? oilFilterMonth(it.k) : 0;
@@ -1893,16 +1898,17 @@ function viewMaint(){
     const carryRow = carryIn > 0
       ? `<div class="mm-r carry note"><span>مرحّل من الشهر السابق</span><b class="num">+${money(carryIn)}</b></div>` : '';
     const remRow = rv => `<div class="mm-r"><span>المتبقي</span><b class="num ${rv < 0 ? 'neg' : ''}">${rv < 0 ? '\u2212' + money(-rv) : money(rv)}</b></div>`;
-    const partsLbl = (pk > 0)
-      ? `${(lab > 0 || filt > 0 || carryIn > 0) ? 'حصة الكيلومتر' : 'الفعلي'} (${money(kmNow)} كم × ${money(pk)})`
-      : 'حصة الكيلومتر';
+    const partsLbl = (pk > 0 && !(lab > 0 || filt > 0 || carryIn > 0)) ? 'الفعلي' : 'حصة الكيلومتر';
+    const itTotal = Math.round((itemPrice(it.k) + lab + filt) * 100) / 100;
+    const itOdo = (maintLastGet(it.k) || {}).car ? Number(maintLastGet(it.k).car) : odoAtDate(dateVal);
     let moneyBlock = `<div class="mc-money">
+        <div class="mm-r"><span>الإجمالي</span><b class="num">${money(itTotal)}</b></div>
         ${parts > 0 ? `<div class="mm-r"><span>${partsLbl}</span><b class="num">${money(parts)}</b></div>` : ''}
         ${lab > 0 ? `<div class="mm-r"><span>مصناعية</span><b class="num">${money(lab)}</b></div>` : ''}
         ${filt > 0 ? `<div class="mm-r"><span>فلتر زيت</span><b class="num">${money(filt)}</b></div>` : ''}
         ${carryRow}
       </div>`;
-    moneyBlock = moneyBlock.replace(/<\/div>$/, `<div class="mm-r"><span>${dateLbl}</span><b class="num">${dateVal ? dmyy(dateVal) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div></div>`);
+    moneyBlock = moneyBlock.replace(/<\/div>$/, `<div class="mm-r"><span>العداد وقت الصيانة</span><b class="num">${money(Math.round(itOdo))} كم</b></div><div class="mm-r"><span>${dateLbl}</span><b class="num">${dateVal ? dmyy(dateVal) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div></div>`);
     if (memo) moneyBlock += `<div class="mc-memo"><span>ملاحظات</span>${esc(memo)}</div>`;
     const srcC = srcOf(it.k);
     if (srcC) moneyBlock += `<div class="mc-memo"><span>التاجر</span>${esc(srcC.name)}</div>`;
@@ -1938,14 +1944,10 @@ function viewMaint(){
       const kidsRem = Math.round(kids.reduce((a,x) => a + (Number((carryMap[x.k]||{}).rem) || 0), 0) * 100) / 100;
       /* الفعلي المعروض = مجموع حصص البنود (عشان السطور تطلع صح مهما كانت معدلات البنود) */
       const kidsParts = Math.round((kids.reduce((a,x) => a + (Number((carryMap[x.k]||{}).own) || 0), 0) - labAll) * 100) / 100;
-      /* «الفعلي» شامل المصناعية (مسافة × سعر + مصناعية) — رقم واحد والحساب مقفول:
-         الفعلي + المرحّل − المدفوع = المتبقي */
-      const effShown = Math.round((kidsParts + labAll) * 100) / 100;
-      const effLbl = Math.abs(kidsParts - sum) < 0.01
-        ? (labAll > 0
-            ? `الفعلي (${money(kmv2)} كم × ${money(rate)} = ${money(sum)} + مصناعية ${money(labAll)})`
-            : `الفعلي (${money(kmv2)} كم × ${money(rate)} = ${money(sum)})`)
-        : 'الفعلي (مجموع البنود)';
+      /* كارت القسم: الإجمالي = كم الشهر × معدل الصيانة، المدفوع = مجموع اللي اتدفع على البنود،
+         والمتبقي = الإجمالي − المدفوع */
+      const spentItems = Math.round(paidAll * 100) / 100;
+      const effShown = Math.round((sum - spentItems) * 100) / 100;
       const kidsCarry = Math.round(kids.reduce((a,x) => a + (Number((carryMap[x.k]||{}).carry) || 0), 0) * 100) / 100;
       const kidsPaid = Math.round(kids.reduce((a,x) => a + (Number((carryMap[x.k]||{}).paid) || 0), 0) * 100) / 100;
       const grpPaid = Math.round((paidAll - kidsPaid) * 100) / 100;
@@ -1957,6 +1959,12 @@ function viewMaint(){
       /* المتبقي = الفعلي + المرحّل − (المدفوع + دفعات غير مصنفة) */
       const left = Math.round((kidsRem - orphans) * 100) / 100;
       const pct = (kidsParts + labAll) > 0 ? Math.max(0, Math.min(100, Math.round(paidAll / (kidsParts + labAll) * 100))) : (paidAll > 0 ? 100 : 0);
+      /* آخر دفعة على القسم = أحدث دفعة على القسم نفسه أو على أي بند من بنوده */
+      const grpLast = (function(){
+        let best = lastPayDate(g.k);
+        kids.forEach(x => { const d0 = lastPayDate(x.k); if (d0 > best) best = d0; });
+        return best;
+      })();
       const subs = kids.map(x => {
         const lpx = lastPayDate(x.k);
         const dv = lpx || itemAddDate(x.k);
@@ -1967,27 +1975,32 @@ function viewMaint(){
         const carryK = Math.round((Number(ck.carry) || 0) * 100) / 100;
         const paidK = Math.round((Number(ck.paid) || 0) * 100) / 100;
         const remK = Math.round((Number(ck.rem) || 0) * 100) / 100;
+        const odoAt = Math.round(((maintLastGet(x.k) || {}).car ? Number(maintLastGet(x.k).car) : odoAtDate(dv)));
         return `<div class="sub-r">
           <div class="sub-top">
             <span class="sub-n"><span class="mc-ic">${itemIcon(x.k)}</span>${esc(itemName(x.k))}</span>
-            <b class="num sub-pr">${itemPrice(x.k) > 0 ? money(itemPrice(x.k)) : '\u2014'}</b>
             <button class="iact sm" data-act="editMaintItem" data-k="${x.k}" aria-label="تعديل">${IC_EDIT}</button>
           </div>${partsLine(x.k)}
           <div class="sub-amt"><span class="sub-lbl">سعر القطعة</span><b class="num">${itemPrice(x.k) > 0 ? money(itemPrice(x.k)) : '\u2014'}</b></div>
           <div class="sub-amt"><span class="sub-lbl">مصناعية</span><b class="num">${itemLaborMonth(x.k) > 0 ? money(itemLaborMonth(x.k)) : '\u2014'}</b></div>
           ${(x.k === 'oil' && oilFilterMonth(x.k) > 0) ? `<div class="sub-amt"><span class="sub-lbl">فلتر زيت</span><b class="num">${money(oilFilterMonth(x.k))}</b></div>` : ''}
-          <div class="sub-amt"><span class="sub-lbl">العداد الحالي</span><b class="num">${money(Math.round((due.out[x.k] || {}).mode === 'car' ? due.carOdo : due.kmNow))} كم</b></div>
+          <div class="sub-amt"><span class="sub-lbl">الإجمالي</span><b class="num">${money(Math.round((itemPrice(x.k) + itemLaborMonth(x.k) + (x.k === 'oil' ? oilFilterMonth(x.k) : 0)) * 100) / 100)}</b></div>
+          <div class="sub-amt"><span class="sub-lbl">العداد وقت الصيانة</span><b class="num">${money(odoAt)} كم</b></div>
+          <div class="sub-amt"><span class="sub-lbl">يوم الصيانة</span><b class="num sub-date">${dv ? dmyy(dv) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div>
           <div class="sub-amt"><span class="sub-lbl">العداد القادم للتغيير</span><b class="num">${(due.out[x.k] || {}).nextOdo == null ? '\u2014' : money(Math.round(due.out[x.k].nextOdo)) + ' كم'}</b></div>
-          <div class="sub-amt"><span class="sub-lbl">${dl}</span><b class="num sub-date">${dv ? dmyy(dv) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div>${mmx ? `<div class="sub-memo"><span class="sub-lbl">ملاحظات</span>${esc(mmx)}</div>` : ''}${srcOf(x.k) ? `<div class="sub-memo"><span class="sub-lbl">التاجر</span>${esc(srcOf(x.k).name)}</div>` : ''}${mechOf(x.k) ? `<div class="sub-memo"><span class="sub-lbl">الصانيعي</span>${esc(mechOf(x.k).name)}</div>` : ''}</div>`;
+          ${srcOf(x.k) ? `<div class="sub-amt"><span class="sub-lbl">التاجر</span><b class="num">${esc(srcOf(x.k).name)}</b></div>` : ''}
+          ${mechOf(x.k) ? `<div class="sub-amt"><span class="sub-lbl">الصانيعي</span><b class="num">${esc(mechOf(x.k).name)}</b></div>` : ''}
+          ${mmx ? `<div class="sub-amt"><span class="sub-lbl">ملاحظات</span><b class="num">${esc(mmx)}</b></div>` : ''}
+        </div>`;
       }).join('');
       return `<div class="mcard none${cardOpen(g.k) ? '' : ' collapsed'}">
           <div class="mc-head" data-act="toggleCard" data-k="${g.k}"><div class="mc-nm"><span class="mc-ic">${IC_WRENCH}</span>${esc(g.name)}</div><div class="mc-acts"><span class="mc-chev">${IC_CHEV}</span></div></div>
           <div class="mc-body">
           <div class="mc-money mc-money-top">
-            <div class="mm-r kpi hero"><span class="mm-k">الفعلي</span><span class="mm-l">${effLbl}</span><b class="num">${money(effShown)}</b></div>
+            <div class="mm-r kpi hero"><span>الإجمالي</span><b class="num">${money(Math.round(sum * 100) / 100)}</b></div>
+            <div class="mm-r"><span>المدفوع</span><b class="num pd">${money(spentItems)}</b></div>
+            <div class="mm-r"><span>المتبقي</span><b class="num${effShown < 0 ? ' neg' : ''}">${effShown < 0 ? '\u2212' + money(-effShown) : money(effShown)}</b></div>
             ${kidsCarry > 0 ? `<div class="mm-r carry note"><span>مرحّل من الشهر السابق</span><b class="num">+${money(kidsCarry)}</b></div>` : ''}
-            ${orphans > 0 ? `<div class="mm-r note"><span>دفعات غير مصنفة <i class="paynote">مش على بند</i></span><b class="num">${money(orphans)}</b></div>` : ''}
-            ${lastPayDate(g.k) ? `<div class="mm-r note"><span>آخر دفعة</span><b class="num">${dmyy(lastPayDate(g.k))}</b></div>` : ''}
           </div>
           </div>
         </div>
@@ -2039,7 +2052,7 @@ function viewResult(){
     <div class="card" style="background:${r.diff>=0?'#F3FBF6':'#FFF6F5'};border-color:${r.diff>=0?'#CFE9DA':'#F6D2CE'}">
       <div class="between">
         <div>
-          <div class="muted small" style="font-weight:700">الفرق (الربح − المصاريف)</div>
+          <div class="muted small" style="font-weight:700">الفرق</div>
           <div class="big-money" style="color:${r.diff>=0?'var(--paid)':'var(--red)'}"><span class="num">${money(r.diff)}</span> <span class="egp">ج.م</span></div>
         </div>
         <div class="stack" style="align-items:flex-end">
@@ -2350,7 +2363,7 @@ document.addEventListener('click', e => {
       return !!((nm && it === nm) || (it && maintItemKey(it) === k));
     });
     const sum = gone.reduce((a,m) => a + (Number(m.amount) || 0), 0);
-    return confirmSheet('احذف ' + nm + '؟' + (sum ? ' — دفعاته (' + money(sum) + ') هتفضل محفوظة وتظهر في سطر «دفعات غير مصنفة»' : ''), () => {
+    return confirmSheet('احذف ' + nm + '؟' + (sum ? ' — دفعاته (' + money(sum) + ') هتفضل محفوظة' : ''), () => {
       const cu = maintCustom().filter(x => x.k === k)[0];
       if (cu) DB.settings.maintItems = (DB.settings.maintItems || []).filter(x => x.k !== k);
       else {
