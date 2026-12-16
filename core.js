@@ -61,6 +61,37 @@ function migrateUncat(){
   return false;
 }
 
+/* مرة واحدة: بنود «المشتريات» اللي طلبها أحمد — تتضاف مرة واحدة لو مش موجودة */
+function seedPurchOnce(){
+  if (!DB.settings) DB.settings = {};
+  if (DB.settings.migPurch === 1) return false;
+  const names = ['بيض','لبن','لب','حاجة حلوة','زبادي','فاكهة','فينو','ساندوتشات'];
+  if (!Array.isArray(DB.variable)) DB.variable = [];
+  const have = DB.variable.filter(v => v.purch).map(v => String(v.name || '').trim());
+  names.forEach(nm => {
+    if (have.indexOf(nm) >= 0) return;
+    DB.variable.push({ id: uid('v'), date: '', name: nm, amount: 0, purch: true });
+  });
+  DB.settings.migPurch = 1;
+  try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch(e){}
+  return true;
+}
+
+/* مرة واحدة: ضيف «فينو» و«ساندوتشات» للمشتريات للمستخدمين اللي عندهم البنود القديمة */
+function seedPurchOnce2(){
+  if (!DB.settings) DB.settings = {};
+  if (DB.settings.migPurch2 === 1) return false;
+  if (!Array.isArray(DB.variable)) DB.variable = [];
+  const have = DB.variable.filter(v => v.purch).map(v => String(v.name || '').trim());
+  ['فينو','ساندوتشات'].forEach(nm => {
+    if (have.indexOf(nm) >= 0) return;
+    DB.variable.push({ id: uid('v'), date: '', name: nm, amount: 0, purch: true });
+  });
+  DB.settings.migPurch2 = 1;
+  try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch(e){}
+  return true;
+}
+
 /* مرة واحدة: «زيت موتور» بقى «زيت ماتور» — الدفعات القديمة بتتحدث مع الاسم الجديد */
 function renameOilOnce(){
   if (!DB.settings) DB.settings = {};
@@ -205,6 +236,20 @@ function varItemsTotal(v){
   const subs = (v && Array.isArray(v.items))
     ? v.items.reduce((a,s)=> a + (Number(s.amount)||0), 0) : 0;
   return base + subs;
+}
+/* المشتريات: كل مرة بتنزل لوحدها بتاريخها، والإجمالي بيتحسب بالفترة */
+function purchCount(v){
+  const subs = (v && Array.isArray(v.items)) ? v.items.length : 0;
+  return subs + ((v && Number(v.amount)) ? 1 : 0);
+}
+function varEntryIn(v, from, to){
+  const inR = d => (!d) ? true : ((!from || d >= from) && (!to || d <= to));
+  let s = 0;
+  if (Number(v && v.amount) && inR(v && v.date)) s += Number(v.amount) || 0;
+  ((v && Array.isArray(v.items)) ? v.items : []).forEach(it => {
+    if (inR(it.date || (v && v.date))) s += Number(it.amount) || 0;
+  });
+  return s;
 }
 function syncVarAmount(v){ return v; }
 
@@ -429,10 +474,11 @@ function fixedIn(from, to){ return fixedTotal() * workMonthsIn(from, to); }
 function varIn(from, to){
   const ms = workMonths();
   const firstStart = ms.length ? ms[0].start : '';
-  return DB.variable.filter(v => {
-    if (!v.date) return !from || from === firstStart;   /* بدون تاريخ: أول شهر بس */
-    return (!from || v.date >= from) && (!to || v.date <= to);
-  }).reduce((a, v) => a + varItemsTotal(v), 0);
+  return DB.variable.reduce((a, v) => {
+    const dated = !!(v.date) || ((v.items || []).some(it => it.date));
+    if (!dated) return a + ((!from || from === firstStart) ? varItemsTotal(v) : 0);   /* بدون تاريخ: أول شهر بس */
+    return a + varEntryIn(v, from, to);
+  }, 0);
 }
 function undatedCount(){ return DB.variable.filter(v => !v.date).length; }
 function reportRange(from, to){
@@ -503,7 +549,29 @@ function money(n){
   const v = Math.round((Number(n)||0) * 100) / 100;
   return v.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
-function dmy(iso){ const d = new Date(iso + 'T00:00:00'); return isNaN(d) ? (iso||'') : `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`; }
+/* كل التواريخ في التطبيق يوم/شهر/سنة */
+function dmy(iso){ const d = new Date(iso + 'T00:00:00'); return isNaN(d) ? (iso||'') : `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`; }
+/* تحويل اللي بيكتبه (يوم/شهر/سنة) لتاريخ داخلي yyyy-mm-dd */
+function isoFromDMY(s){
+  const raw = String(s == null ? '' : s).trim();
+  if (!raw) return '';
+  const ok = (y, m, d) => {
+    if (!(y >= 1900 && y <= 2200) || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return '';
+    const dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return '';
+    return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  };
+  let m = raw.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/);
+  if (m) return ok(+m[1], +m[2], +m[3]);
+  const parts = raw.split(/[^\d]+/).filter(Boolean);
+  if (parts.length === 3) {
+    let y = +parts[2];
+    if (parts[2].length === 2) y = 2000 + y;
+    return ok(y, +parts[1], +parts[0]);
+  }
+  if (parts.length === 1 && parts[0].length === 8) return ok(+parts[0].slice(4), +parts[0].slice(2, 4), +parts[0].slice(0, 2));
+  return '';
+}
 function dayName(iso){ const d = new Date(iso + 'T00:00:00'); return isNaN(d) ? '' : AR_DAYS[d.getDay()]; }
 function todayISO(){ const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }

@@ -128,7 +128,7 @@ function buildWorkbook(){
   const dayRows = [['التاريخ','اليوم','بداية اليوم (كم)','نهاية اليوم (كم)','الفرق (كم)','إجمالي أوبر','غاز وبنزين مدفوع','بنزين محسوب','المتبقي من البنزين','صيانة وزيوت','إجمالي المصاريف','صافي الربح']];
   DB.days.slice().sort((a,b)=> a.date < b.date ? -1 : 1).forEach(d => {
     const c = calcDay(d);
-    dayRows.push([d.date, dayName(d.date), d.start, d.end, c.km, Number(d.uber)||0, c.gasPaid,
+    dayRows.push([dmy(d.date), dayName(d.date), d.start, d.end, c.km, Number(d.uber)||0, c.gasPaid,
       Math.round(c.fuel*100)/100, Math.round(c.fuelLeft*100)/100, Math.round(c.maintTotal*100)/100,
       Math.round(c.cost*100)/100, Math.round(c.profit*100)/100]);
   });
@@ -148,7 +148,7 @@ function buildWorkbook(){
   const vrRows = [['التاريخ','البند','المبلغ','عدد البنود']];
   DB.variable.slice().sort((a,b)=> a.date < b.date ? -1 : 1).forEach(v => {
     const n = Array.isArray(v.items) ? v.items.length : 0;
-    vrRows.push([v.date || '', v.name, varItemsTotal(v), n || '']);
+    vrRows.push([v.date ? dmy(v.date) : '', v.name, varItemsTotal(v), n || '']);
   });
   vrRows.push(['إجمالي المتغير','', varTotal(), '']);
   const ws4 = XLSX.utils.aoa_to_sheet(vrRows);
@@ -159,8 +159,8 @@ function buildWorkbook(){
     .sort((a,b)=> a.date < b.date ? -1 : 1);
   const vdRows = [['البند','التاريخ','البند الفرعي','المبلغ']];
   detailed.forEach(v => {
-    v.items.forEach(s => vdRows.push([v.name, v.date || '', s.name, Number(s.amount)||0]));
-    vdRows.push([v.name, v.date || '', 'إجمالي البند', varItemsTotal(v)]);
+    v.items.forEach(s => vdRows.push([v.name, v.date ? dmy(v.date) : '', s.name, Number(s.amount)||0]));
+    vdRows.push([v.name, v.date ? dmy(v.date) : '', 'إجمالي البند', varItemsTotal(v)]);
   });
   vdRows.push(['إجمالي المفصل','', '', detailed.reduce((a,v)=> a + varItemsTotal(v), 0)]);
   const wsVd = XLSX.utils.aoa_to_sheet(vdRows);
@@ -168,7 +168,7 @@ function buildWorkbook(){
   XLSX.utils.book_append_sheet(wb, wsVd, 'تفصيل المشتريات');
 
   const mtRows = [['التاريخ','البند','المبلغ','ملاحظات']];
-  DB.maintenance.forEach(m => mtRows.push([m.date || '', m.item || 'غير مصنف', Number(m.amount)||0, m.note || '']));
+  DB.maintenance.forEach(m => mtRows.push([m.date ? dmy(m.date) : '', m.item || 'غير مصنف', Number(m.amount)||0, m.note || '']));
   mtRows.push(['','', '', '']);
   mtRows.push(['ملخص الصيانة والزيوت','الفعلي','المدفوع','المتبقي']);
   mtRows.push(['صيانة', Math.round(est.maint*100)/100, Math.round((paid.maint||0)*100)/100, Math.round((est.maint-(paid.maint||0))*100)/100]);
@@ -389,7 +389,7 @@ function viewBackup(){
   try { rec = JSON.parse(localStorage.getItem('masarifi.recovered') || '[]'); } catch(e){}
   viewEl.innerHTML = `
     <a class="back" href="#/result">‹ رجوع</a>
-    ${rec.length ? `<div class="card" style="background:#F3FBF6;border-color:#CFE9DA">
+    ${rec.length ? `<div class="card tone-ok">
       <div style="font-weight:700;margin-bottom:6px">مبالغ اترجعت لوحدها</div>
       ${rec.map(r => `<div class="between" style="padding:3px 0"><span>${esc(r.name)}${r.at ? ' <span class="muted tiny">من نسخة ' + whenStr(r.at) + '</span>' : ''}</span><b class="num">${money(r.amount)}</b></div>`).join('')}
     </div>` : ''}
@@ -410,7 +410,7 @@ function viewBackup(){
       </div>
     </div>
 
-    <div class="card" style="background:#FFFDF3;border-color:#F3E7C2">
+    <div class="card tone-warn">
       <div style="font-weight:800;font-size:16px;margin-bottom:4px">مفيش نسخ تلقائية</div>
       <div class="muted small" style="line-height:1.6">النسخة بتنزل بإيدك من هنا.</div>
     </div>

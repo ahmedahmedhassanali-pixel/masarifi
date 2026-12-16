@@ -35,14 +35,21 @@ function syncSheetLock(){
 /* زرار الرجوع في الأندرويد: بيقفل الشاشة المنبثقة بس (زي «إلغاء») ومش بيرجع لورا ولا يخرج من التطبيق.
    كل شيت بيفتح بيحط حالة في الهيستوري، والرجوع بياخدها ويقفل الشيت من غير ما يحفظ أي حاجة. */
 let SHEET_DEPTH = 0;
+/* الرجوع اللي إحنا اللي عاملينه بنفسنا (مش من زرار الأندرويد) — بنعلّمه عشان الـpopstate ميقفلش شيت تاني بالغلط */
+let SELF_POP = 0;
 function sheetHistoryPush(){
   try { history.pushState({ sheet: 1 }, ''); SHEET_DEPTH++; } catch(e){}
+}
+/* لما نقفل شيت بزرار ✕ لازم نشيل الحالة اللي اتطت في الهيستوري، وإلا الرجوع بعدها
+   بيلغي حالة فاضية وبعدها يطلع من التطبيق على صفحة بيضاء */
+function sheetHistoryPop(){
+  if (SHEET_DEPTH > 0) { SHEET_DEPTH--; SELF_POP++; try { history.back(); } catch(e){} }
 }
 function closeModal(fromBack){
   const m = document.getElementById('modalWrap');
   if (m) m.remove();
   if (!fromBack && SHEET_DEPTH > 0) {
-    SHEET_DEPTH--;
+    SHEET_DEPTH--; SELF_POP++;
     try { history.back(); } catch(e){}
   }
 }
@@ -66,20 +73,22 @@ function closeTopSheet(){
   return true;
 }
 window.addEventListener('popstate', function(){
+  /* الرجوع اللي إحنا عملناه بنفسنا (قفل شيت/مودال) مش لازم يقفل أي حاجة تانية */
+  if (SELF_POP > 0) { SELF_POP--; return; }
   if (!drawer.hidden) { closeDrawer(true); return; }
   if (document.querySelector('#app .drawer-wrap:not(#drawer)')) {
     SHEET_DEPTH = Math.max(0, SHEET_DEPTH - 1);
     closeTopSheet();
   }
 });
-function modal(title, html, onSave, saveLabel){
+function modal(title, html, onSave, saveLabel, onDelete){
   const hadSheet = dropModalDom();
   const wrap = document.createElement('div');
   wrap.className = 'drawer-wrap'; wrap.id = 'modalWrap';
   wrap.innerHTML = `
     <div class="drawer-bg"></div>
     <div class="sheet">
-      <div class="sheet-h">${esc(title)}</div>
+      <div class="sheet-h"><span>${esc(title)}</span>${onDelete ? `<button class="sheet-trash" data-act="modalDelete" aria-label="حذف">${IC_TRASH}</button>` : ''}</div>
       <div class="sheet-b">${html}</div>
       <div class="btn-row" style="margin-top:6px">
         <button class="btn" data-act="modalSave">${esc(saveLabel||'حفظ')}</button>
@@ -88,6 +97,7 @@ function modal(title, html, onSave, saveLabel){
     </div>`;
   document.getElementById('app').appendChild(wrap);
   wrap._onSave = onSave;
+  wrap._onDelete = onDelete || null;
   if (!hadSheet) sheetHistoryPush();
 }
 function confirmSheet(title, yes){
@@ -107,9 +117,43 @@ function confirmSheet(title, yes){
   wrap._onSave = () => { closeModal(); yes(); };
   if (!hadSheet) sheetHistoryPush();
 }
+/* شيت المشتريات: كل مرة بتنزل لوحدها بتاريخها */
+function purchSheet(id){
+  const v0 = DB.variable.find(x => x.id === id);
+  if (!v0) return;
+  if (!Array.isArray(v0.items)) v0.items = [];
+  if (Number(v0.amount)) {            /* المبلغ القديم يتحوّل مرة واحدة بتاريخه — مفيش فلوس بتضيع */
+    v0.items.push({ id: uid('s'), name: v0.name, amount: Number(v0.amount), date: v0.date || todayISO() });
+    v0.amount = 0; saveDB();
+  }
+  const rows = v0.items.slice().sort((a, b) => (a.date || '') < (b.date || '') ? 1 : -1);
+  const tot = varEntryIn(v0, null, null);
+  return modal('مشتريات · ' + v0.name, `
+    <div class="pg-sum"><span>الإجمالي</span><b class="num">${money(tot)} ج.م</b></div>
+    <div class="pg-list">
+      ${rows.length ? rows.map(it => `<div class="pg-row">
+        <span class="pg-d">${it.date ? dmy(it.date) : 'بدون تاريخ'}</span>
+        <b class="num">${money(it.amount)}</b>
+        <button class="iact sm" data-act="editPurchEntry" data-id="${v0.id}" data-sid="${it.id}" aria-label="تعديل">${IC_EDIT}</button>
+        <button class="iact sm del" data-act="delPurchEntry" data-id="${v0.id}" data-sid="${it.id}" aria-label="حذف">${IC_TRASH}</button>
+      </div>`).join('') : '<div class="empty">لسه مفيش مشتريات مسجلة</div>'}
+    </div>
+    <div class="field" style="margin:12px 0 0"><label>مبلغ جديد</label><input class="input" type="text" inputmode="decimal" data-mk="amount" placeholder="0"></div>`,
+    v => {
+      const amt = Number(v.amount) || 0;
+      if (!amt) { toast('اكتب المبلغ'); return false; }
+      v0.items.push({ id: uid('s'), name: v0.name, amount: amt, date: todayISO() });
+      v0.date = todayISO();
+      saveDB(); toast('تمت الإضافة ✓'); render();
+      setTimeout(() => purchSheet(v0.id), 40);
+      return false;
+    }, 'أضف',
+    () => { DB.variable = DB.variable.filter(x => x.id !== v0.id); saveDB(); toast('تم الحذف'); render(); });
+}
 function modalValues(w){ const o = {};
   w.querySelectorAll('[data-mk]').forEach(el => {
     const v = String(el.value == null ? '' : el.value).trim();
+    if (el.classList && el.classList.contains('df-in')) { o[el.dataset.mk] = isoFromDMY(v) || el.dataset.iso || ''; return; }
     o[el.dataset.mk] = (el.type === 'number' || el.inputMode === 'numeric' || el.inputMode === 'decimal') ? fixDigits(v, el.inputMode === 'numeric') : v;
   });
   return o; }
@@ -121,6 +165,14 @@ function statCard(k, v, cls, suffix, cardCls){
 /* أيقونتين المصاريف: دوسة على أي واحدة تفتح بنودها */
 const IC_FIXED = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>';
 const IC_VAR = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6"/></svg>';
+/* خانة تاريخ بصيغة يوم/شهر/سنة + زرار تقويم */
+function dateFieldHTML(mk, iso, attrs){
+  const v = iso ? dmy(iso) : '';
+  const a = attrs ? ' ' + attrs : '';
+  return `<div class="dfield"><input class="input df-in" type="text" inputmode="numeric" autocomplete="off"
+    ${mk ? `data-mk="${mk}"` : ''}${a} value="${esc(v)}" data-iso="${esc(iso || '')}" placeholder="يوم/شهر/سنة">
+    <button type="button" class="df-btn" data-act="pickDate" aria-label="اختار من التقويم">${IC_CAL}</button></div>`;
+}
 function expCard(kind, label, amount, count, icon){
   const on = S.seg === kind;
   return `<button class="exp-card ${on?'on':''}" data-act="seg" data-s="${kind}">
@@ -138,6 +190,8 @@ function render(){
   ensureIds();
   migrateUncat();
   renameOilOnce();
+  seedPurchOnce();
+  seedPurchOnce2();
   attachUncatToOilOnce();
   fuel25Once();
   removeBrakeOnce();
@@ -157,7 +211,7 @@ function render(){
   lastRoute = route;
   if (route === 'expenses') {
     if (parts[1] === 'fixed' || parts[1] === 'var') S.seg = parts[1];
-    else if (entering) S.seg = null;
+    else if (entering) S.seg = 'var';
   }
   (map[route] || viewToday)();
   refreshExp();
@@ -235,7 +289,7 @@ function openMonthsSheet(){
       <div class="sheet-h">شهر شغلي</div>
       <div class="sheet-b">
         <div class="field"><label>شهر شغلي بدأ يوم</label>
-          <input class="input" type="date" data-monthstart value="${(ms[cur] && ms[cur].start) || todayISO()}"></div>
+          ${dateFieldHTML('', (ms[cur] && ms[cur].start) || todayISO(), 'data-monthstart')}</div>
         <div class="glab" style="margin-top:16px">سجل الشهور</div>
         <div class="ev-wrap">${rows}</div>
       </div>
@@ -285,8 +339,8 @@ function saveLogRange(){
 }
 function logRangeHTML(){
   return `<div class="range-row">
-      <label class="rg"><span>من</span><input type="date" data-logrange="from" value="${esc(S.logFrom||'')}"></label>
-      <label class="rg"><span>إلى</span><input type="date" data-logrange="to" value="${esc(S.logTo||'')}"></label>
+      <label class="rg"><span>من</span>${dateFieldHTML('', S.logFrom || '', 'data-logrange="from"')}</label>
+      <label class="rg"><span>إلى</span>${dateFieldHTML('', S.logTo || '', 'data-logrange="to"')}</label>
     </div>`;
 }
 function logRowsHTML(){
@@ -348,7 +402,7 @@ function openLog(){
   document.getElementById('app').appendChild(wrap);
   sheetHistoryPush();
 }
-function closeLog(){ const w = document.getElementById('logSheet'); if (w) w.remove(); }
+function closeLog(){ const w = document.getElementById('logSheet'); if (!w) return; w.remove(); sheetHistoryPop(); }
 
 /* أي شاشة منبثقة بتقفل اللي وراها خالص */
 function syncSheetLock(){
@@ -365,7 +419,7 @@ function refreshLog(){ const b = document.getElementById('logBody'); if (b) b.in
 function openExp(){
   const old = document.getElementById('expSheet');
   if (old) old.remove();
-  S.seg = S.seg || 'fixed';
+  S.seg = S.seg || 'var';
   const wrap = document.createElement('div');
   wrap.className = 'drawer-wrap'; wrap.id = 'expSheet';
   wrap.innerHTML = `
@@ -380,7 +434,7 @@ function openExp(){
   document.getElementById('app').appendChild(wrap);
   sheetHistoryPush();
 }
-function closeExp(){ const w = document.getElementById('expSheet'); if (w) w.remove(); }
+function closeExp(){ const w = document.getElementById('expSheet'); if (!w) return; w.remove(); sheetHistoryPop(); }
 function refreshExp(){
   const b = document.getElementById('expBody');
   if (b) b.innerHTML = expensesHTML();
@@ -447,7 +501,7 @@ function openPeriodSheet(){
   document.getElementById('app').appendChild(wrap);
   sheetHistoryPush();
 }
-function closePeriodSheet(){ const w = document.getElementById('periodSheet'); if (w) w.remove(); }
+function closePeriodSheet(){ const w = document.getElementById('periodSheet'); if (!w) return; w.remove(); sheetHistoryPop(); }
 
 /* ================= تاريخ المصروف المتغير (نافذة صغيرة) ================= */
 function openExpDate(kind, id){
@@ -466,16 +520,71 @@ function openExpDate(kind, id){
         <button class="x" data-act="closeExpDate">✕</button>
       </div>
       <div class="ds-name">${esc(it.name)}</div>
-      <input class="input" type="date" id="dsDate" value="${it.date || todayISO()}">
+      ${dateFieldHTML('', it.date || todayISO(), 'id="dsDate"')}
     </div>`;
+  wrap._item = it;
   document.getElementById('app').appendChild(wrap);
-  const inp = document.getElementById('dsDate');
-  if (inp) inp.addEventListener('change', () => {
-    it.date = inp.value; saveDB(); toast('اتحفظ ✓');
-  });
+  sheetHistoryPush();
+}
+/* ===== تقويم صغير لاختيار يوم في خانة التاريخ ===== */
+let DATE_TARGET = null;
+function openDatePick(input){
+  DATE_TARGET = input || null;
+  const iso = (input && input.dataset && input.dataset.iso) || todayISO();
+  const base = isoFromDMY(iso) || todayISO();
+  const dt = new Date(base + 'T00:00:00');
+  S.dpY = dt.getFullYear(); S.dpM = dt.getMonth();
+  const old = document.getElementById('datePick');
+  if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.className = 'drawer-wrap'; wrap.id = 'datePick';
+  document.getElementById('app').appendChild(wrap);
+  paintDatePick();
+  sheetHistoryPush();
+}
+function paintDatePick(){
+  const wrap = document.getElementById('datePick');
+  if (!wrap) return;
+  const y = S.dpY, m = S.dpM;
+  const sel = (DATE_TARGET && DATE_TARGET.dataset) ? (isoFromDMY(DATE_TARGET.value) || DATE_TARGET.dataset.iso || '') : '';
+  const cells = calCells(y, m);
+  wrap.innerHTML = `
+    <div class="drawer-bg" data-act="dpClose"></div>
+    <div class="sheet dp-sheet">
+      <div class="log-top">
+        <div class="sheet-h">اختار التاريخ</div>
+        <button class="x" data-act="dpClose">✕</button>
+      </div>
+      <div class="cal-head">
+        <button class="cal-nav" data-act="dpPrev">‹</button>
+        <b>${AR_MONTHS[m]} ${y}</b>
+        <button class="cal-nav" data-act="dpNext">›</button>
+      </div>
+      <div class="cal-dow">${AR_DOW.map(w => `<span>${w}</span>`).join('')}</div>
+      <div class="cal-grid">
+        ${cells.map(c => c ? `<button class="cal-d ${c === sel ? 'end in' : ''} ${c === todayISO() ? 'today' : ''}" data-act="dpPick" data-date="${c}">${Number(c.slice(8))}</button>` : '<span class="cal-d"></span>').join('')}
+      </div>
+      <div class="per-foot"><button class="btn ghost" data-act="dpToday">النهاردة</button></div>
+    </div>`;
+}
+function closeDatePick(){
+  const w = document.getElementById('datePick');
+  if (!w) return;
+  w.remove();
+  sheetHistoryPop();
+}
+function dpSet(iso){
+  const t = DATE_TARGET;
+  if (t && iso) {
+    t.value = dmy(iso);
+    t.dataset.iso = iso;
+    t.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  DATE_TARGET = null;
+  closeDatePick();
 }
 function closeExpDate(){
-  const w = document.getElementById('dateSheet'); if (w) w.remove();
+  const w = document.getElementById('dateSheet'); if (!w) return; w.remove(); sheetHistoryPop();
   if (location.hash.indexOf('#/expenses') === 0 || location.hash.indexOf('#/result') === 0) render();
 }
 function refreshLog(){ const b = document.getElementById('logBody'); if (b) b.innerHTML = logRowsHTML(); }
@@ -602,7 +711,7 @@ function viewToday(){
       <div class="oline" data-act="odoSet" style="margin-bottom:12px">عداد العربية <b>${Math.max(odoFromLog(), carOdo()) ? money(Math.max(odoFromLog(), carOdo())) : '\u2014'}</b> <span class="cv">\u203a</span></div>
       <div class="date-row">
         <span class="lbl">التاريخ</span>
-        <input class="input" type="date" value="${S.draft.date}" data-k="date">
+        ${dateFieldHTML('', S.draft.date, 'data-k="date"')}
       </div>
       <div class="grid2">
         <div class="field"><label>بداية اليوم (كم)</label>
@@ -661,6 +770,48 @@ function autosaveDay(){
   return true;
 }
 
+
+/* ================= أيقونات بنود المصاريف ================= */
+const EXP_IC = {
+  egg: '<path d="M4.2 12.6h15.6v5.6a1.6 1.6 0 0 1-1.6 1.6H5.8a1.6 1.6 0 0 1-1.6-1.6v-5.6Z"/><path d="M4.2 15.6h15.6"/><ellipse cx="9" cy="9.4" rx="2.4" ry="2.8"/><ellipse cx="15" cy="9.4" rx="2.4" ry="2.8"/>',
+  milk: '<path d="M9.2 3h5.6v2.6l1.9 3v11.1a1.3 1.3 0 0 1-1.3 1.3H8.6a1.3 1.3 0 0 1-1.3-1.3V8.6l1.9-3V3Z"/><path d="M7.3 8.6h9.4"/><path d="M7.3 13h9.4"/>',
+  yogurt: '<path d="M6.8 7.2h10.4l-1 11.6a1.6 1.6 0 0 1-1.6 1.5H9.4a1.6 1.6 0 0 1-1.6-1.5L6.8 7.2Z"/><path d="M5.6 7.2h12.8"/><path d="M9.4 11.6h5.2"/>',
+  sweet: '<circle cx="12" cy="12" r="4.1"/><path d="M9.1 9.1 5.2 5.2M14.9 9.1l3.9-3.9M9.1 14.9l-3.9 3.9M14.9 14.9l3.9 3.9"/>',
+  fruit: '<path d="M12 8.6c1.4-1.6 4.5-1.3 5.5 1.3 1 2.7-.4 6.9-2.4 8.5-1 .8-2.1.8-3.1 0-1 .8-2.1.8-3.1 0-2-1.6-3.4-5.8-2.4-8.5 1-2.6 4.1-2.9 5.5-1.3Z"/><path d="M12 8.6V6.4"/><path d="M12 6.4c.5-1.7 1.9-2.4 3.2-2.4"/>',
+  seeds: '<path d="M4.2 11.4h15.6a7.8 7.8 0 0 1-15.6 0Z"/><circle cx="9.4" cy="8.2" r="1"/><circle cx="12.6" cy="6.8" r="1"/><circle cx="15.2" cy="8.4" r="1"/>',
+  fuel: '<path d="M5 20V5.6A1.6 1.6 0 0 1 6.6 4h6.8A1.6 1.6 0 0 1 15 5.6V20"/><path d="M3.6 20h12.8"/><path d="M5 11.4h10"/><path d="M15 8.6h1.8a1.8 1.8 0 0 1 1.8 1.8v5.4a1.8 1.8 0 0 0 1.8 1.8"/>',
+  wrench: '<path d="M14.6 6.4a3.5 3.5 0 0 1 4.9 4.9l-8.3 8.3a2 2 0 0 1-2.8-2.8l8.2-8.2"/><path d="M6.6 4.4 4.2 6.8l2.4 2.4 2.4-2.4-2.4-2.4Z"/>',
+  bag: '<path d="M6.2 8h11.6l-1 11.6a1.4 1.4 0 0 1-1.4 1.3H8.6a1.4 1.4 0 0 1-1.4-1.3L6.2 8Z"/><path d="M9.2 8V6.6a2.8 2.8 0 0 1 5.6 0V8"/>',
+  bread: '<path d="M3.4 13.2c0-2.7 3.8-4.8 8.6-4.8s8.6 2.1 8.6 4.8c0 2.7-3.8 4.6-8.6 4.6s-8.6-1.9-8.6-4.6Z"/><path d="M8.4 11.4l1.3 2.2M12 10.6l1.3 2.4M15.6 11.4l1.3 2.2"/>',
+  sandwich: '<path d="M4 9.2c0-1.2 1-2.1 2.2-2.1h11.6c1.2 0 2.2.9 2.2 2.1v.9H4v-.9Z"/><path d="M4.4 12.3h15.2"/><path d="M4 14.6h16v1.6c0 1.2-1 2.1-2.2 2.1H6.2C5 18.3 4 17.4 4 16.2v-1.6Z"/>',
+  receipt: '<path d="M6 3.4h12v17.2l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4V3.4Z"/><path d="M9 8h6M9 12h6"/>',
+  home: '<path d="M4.2 10.4 12 4.2l7.8 6.2v8.4a1.4 1.4 0 0 1-1.4 1.4H5.6a1.4 1.4 0 0 1-1.4-1.4v-8.4Z"/>',
+  bolt: '<path d="M13.2 3 6 13.2h4.4L10.8 21 18 10.8h-4.4L13.2 3Z"/>',
+  phone: '<rect x="7" y="2.8" width="10" height="18.4" rx="2.2"/><path d="M10.6 18.6h2.8"/>'
+};
+function expIconKey(name, fallback){
+  const n = String(name || '').trim();
+  const rules = [
+    [/بيض/, 'egg'], [/لبن|حليب/, 'milk'], [/زبادي|زبادى/, 'yogurt'],
+    [/فينو|عيش|خبز|فطير/, 'bread'],
+    [/ساندوتش|سندوتش|توست|برجر|برغر/, 'sandwich'],
+    [/حلو|حلويات|سكر|شوكولات|بسكويت|كيك/, 'sweet'],
+    [/فاكه|فاكهه|موز|تفاح|برتقا|عنب|مانجا/, 'fruit'],
+    [/^لب$|مكسرات|بذور|سمسم|فول|عدس/, 'seeds'],
+    [/بنزين|وقود|غاز|سولار/, 'fuel'],
+    [/صيان|إصلاح|اصلاح|ورشة|ميكانيك|زيت/, 'wrench'],
+    [/إيجار|ايجار|سكن/, 'home'],
+    [/كهرب|فاتورة/, 'bolt'],
+    [/موبايل|تليفون|شحن|نت/, 'phone']
+  ];
+  for (let i = 0; i < rules.length; i++) if (rules[i][0].test(n)) return rules[i][1];
+  return fallback || 'receipt';
+}
+function expIconSvg(k, sz){
+  const p = EXP_IC[k] || EXP_IC.receipt;
+  return '<svg viewBox="0 0 24 24" width="' + (sz || 18) + '" height="' + (sz || 18) + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+}
+
 /* ================= المصاريف ================= */
 function expPeriodTotal(){
   const per = periodGet();
@@ -673,14 +824,17 @@ function expensesHTML(){
   const fx = ranged ? fixedIn(per.from, per.to) : fixedTotal();
   const vr = ranged ? varIn(per.from, per.to) : varTotal();
   const varRows = ranged ? DB.variable.filter(x => !x.date || (x.date >= per.from && x.date <= per.to)) : DB.variable;
+  const purchRows = varRows.filter(v => v.purch).slice().sort((a,b)=> a.date < b.date ? 1 : -1);
+  const varOnly = varRows.filter(v => !v.purch);
+  const purchTotal = Math.round(purchRows.reduce((a,v)=> a + varItemsTotal(v), 0) * 100) / 100;
+  const purchOpen = S.openPurch !== false;
   return `
-    <div class="exp-cards">
-      ${expCard('fixed', 'المصاريف الثابتة', fx, DB.fixed.length, IC_FIXED)}
-      ${expCard('var', 'المصاريف المتغيرة', vr, DB.variable.length, IC_VAR)}
-    </div>
-    <div class="card" style="background:${'#FFF6F5'};border-color:#F6D2CE">
-      <div class="between"><span style="font-weight:700">إجمالي مصاريف الفترة</span>
-        <b class="num" style="font-size:22px;color:var(--red)">${money(fx+vr)} ج.م</b></div>
+    <div class="exp-sum">
+      <div class="exp-sum-top"><span class="exp-sum-l">إجمالي مصاريف الفترة</span><b class="num exp-sum-v">${money(fx+vr)} <span class="egp">ج.م</span></b></div>
+      <div class="exp-mini">
+        <button class="exp-mini-r ${S.seg==='fixed'?'on':''}" data-act="seg" data-s="fixed"><span class="exp-mini-t">الثابتة</span><b class="num">${money(fx)}</b><em>${DB.fixed.length} بند</em></button>
+        <button class="exp-mini-r ${S.seg==='var'?'on':''}" data-act="seg" data-s="var"><span class="exp-mini-t">المتغيرة</span><b class="num">${money(vr)}</b><em>${DB.variable.length} بند</em></button>
+      </div>
     </div>
     ${S.seg === 'fixed' ? `
       <div class="card">
@@ -690,39 +844,61 @@ function expensesHTML(){
             <button class="chk ${f.paid?'on':''}" data-act="toggleFixed" data-id="${f.id}" data-i="${i}">
               ${f.paid ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg>' : ''}
             </button>
+            <span class="row-ic">${expIconSvg(expIconKey(f.name))}</span>
             <div class="stack" style="flex:1">
               <div class="t">${esc(f.name)}</div>
-              <div class="s">${f.paid ? 'مدفوع' : 'لسه'} · كل شهر</div>
+              <div class="s">${f.paid ? 'مدفوع' : 'لسه'} · كل شهر${f.date ? ' · ' + dmy(f.date) : ''}</div>
             </div>
             <b class="num">${money(f.amount)}</b>
             <button class="iact" data-act="editFixed" data-id="${f.id}" aria-label="تعديل">${IC_EDIT}</button>
-            <button class="del" data-act="delFixed" data-id="${f.id}" data-i="${i}">✕</button>
           </div>`).join('')}
         <div class="hr-soft"></div>
         <div class="between"><b>إجمالي الثابت</b><b class="num">${money(fx)} ج.م</b></div>
       </div>
       <button class="btn soft" data-act="addFixed">+ بند ثابت جديد</button>` : S.seg === 'var' ? `
+      <div class="purch-card">
+        <div class="purch-head" data-act="togglePurch">
+          <span class="purch-ic">${IC_CART}</span>
+          <span class="purch-ttl"><b>المشتريات</b><em>${purchRows.length} بند</em></span>
+          <b class="num purch-tot${purchTotal ? '' : ' z'}">${purchTotal ? money(purchTotal) : '\u2014'}</b>
+          <span class="chev ${purchOpen?'on':''}">▾</span>
+        </div>
+        ${purchOpen ? `<div class="purch-body">
+          ${purchRows.length ? `<div class="pgrid">${purchRows.map(v => {
+            const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
+            const cnt = purchCount(v);
+            return `<button class="pg-tile" data-act="purchSheet" data-id="${v.id}">
+              <span class="pg-ic">${expIconSvg(expIconKey(v.name, 'bag'), 22)}</span>
+              <span class="pg-n">${esc(v.name)}</span>
+              <b class="num pg-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
+              ${cnt > 1 ? `<em class="pg-c">${cnt} مرات</em>` : ''}
+            </button>`;
+          }).join('')}</div>` : '<div class="empty">مفيش بنود مشتريات</div>'}
+          <button class="btn sm soft purch-add" data-act="addPurch">+ بند مشتريات</button>
+        </div>` : ''}
+      </div>
       <div class="card">
-        ${varRows.slice().sort((a,b)=> a.date < b.date ? 1 : -1).map(v => {
+        ${varOnly.length ? '' : '<div class="empty">مفيش مصاريف متغيرة</div>'}
+        ${varOnly.slice().sort((a,b)=> a.date < b.date ? 1 : -1).map(v => {
           const subs = Array.isArray(v.items) ? v.items : [];
           const total = varItemsTotal(v);
           const open = S.openVar.indexOf(v.id) >= 0;
           return `<div>
             <div class="item" data-act="toggleVar" data-id="${v.id}">
-              <div class="avatar" style="background:#EDE9F8;color:#5B44A8">${esc((v.name||'?').slice(0,1))}</div>
+              <span class="row-ic">${expIconSvg(expIconKey(v.name))}</span>
               <div class="stack" style="flex:1">
                 <div class="t">${esc(v.name)}${subs.length ? ` <span class="pill tiny-pill">${subs.length} بند</span>` : ''}</div>
-                <div class="s"><button class="dchip ${v.date ? 'on' : ''}" data-act="expDate" data-kind="var" data-id="${v.id}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5.2" width="17" height="15.3" rx="2.6"/><path d="M3.5 10.2h17M8 3v3.4M16 3v3.4"/></svg><span>${v.date ? dmy(v.date) + ' · ' + dayName(v.date) : 'بدون تاريخ'}</span></button></div>
+                ${subs.length ? `<div class="s">${subs.length} بند فرعي</div>` : ''}
               </div>
               <b class="num" style="color:${total?'var(--red)':'var(--muted)'}">${total ? money(total) : '—'}</b>
               <span class="chev ${open?'on':''}">▾</span>
-              <button class="del" data-act="delVar" data-id="${v.id}">✕</button>
+              <button class="iact sm" data-act="editVar" data-id="${v.id}" aria-label="تعديل">${IC_EDIT}</button>
             </div>
             ${open ? `<div class="subs">
               ${subs.map(s => `<div class="sub" data-act="editSub" data-id="${v.id}" data-sid="${s.id}">
                 <span class="sub-name">${esc(s.name)}</span>
                 <b class="num">${money(s.amount)}</b>
-                <button class="del" data-act="delSub" data-id="${v.id}" data-sid="${s.id}">✕</button>
+                <button class="iact sm" data-act="editSub" data-id="${v.id}" data-sid="${s.id}" aria-label="تعديل">${IC_EDIT}</button>
               </div>`).join('')}
               <div class="sub-sum">
                 <span class="sub-name">مبلغ البند</span><b class="num">${money(Number(v.amount)||0)}</b>
@@ -1221,7 +1397,7 @@ function addMaintItemSheet(grp){
       <div class="fsec">
         <div class="fsec-h">التاريخ والملاحظات</div>
         ${g0 === 'oils'
-          ? `<div class="field"><label>التاريخ</label><input class="input" type="date" data-mk="changeDate" required></div>`
+          ? `<div class="field"><label>التاريخ</label>${dateFieldHTML('changeDate', todayISO())}</div>`
           : `<div class="field"><label>التاريخ</label><input class="input locked" readonly value="${dmy(todayISO())}"><div class="fhint" style="margin:4px 4px 0">بيتسجل أوتوماتيك بتاريخ النهاردة</div></div>`}
         <div class="field" style="margin-bottom:0"><label>ملاحظات <span class="fopt">اختياري</span></label><input class="input" data-mk="memo" placeholder=""></div>
       </div>`, v => {
@@ -1333,7 +1509,7 @@ function editMaintItemSheet(k){
         <div class="odobox">العداد الحالي ${money(sheetOdo.cur)} كم · القادم للتغيير ${sheetOdo.next == null ? '\u2014' : money(sheetOdo.next) + ' كم'}</div>
         <input class="input" style="margin-top:8px" type="text" inputmode="numeric" data-mk="car" value="${(maintLastGet(k) || {}).car ? Math.round(maintLastGet(k).car) : ''}" placeholder="قراءة العداد عند التغيير (اختياري)"></div>
       ${isOilsItem(k)
-        ? `<div class="field"><label>التاريخ (مطلوب)</label><input class="input" type="date" data-mk="changeDate" value="" required></div>`
+        ? `<div class="field"><label>التاريخ (مطلوب)</label>${dateFieldHTML('changeDate', '')}</div>`
         : `<div class="field"><label>التاريخ</label><input class="input locked" readonly value="${dmy(todayISO())}"><div class="fhint" style="margin:4px 4px 0">بيتسجل أوتوماتيك بتاريخ النهاردة</div></div>`}
       <div class="field"><label>ملاحظات (اختياري)</label><input class="input" data-mk="memo" value="${esc(itemMemo(k))}" placeholder=""></div>
       ${(itemPayRows(k).length || itemLabor(k) > 0 || oilFilterAmt(k) > 0) ? `<div class="field"><label>سجل الصيانة على البند</label>
@@ -1840,7 +2016,9 @@ function itemIcon(k){
   if (ps.length) return partIcon(ps[0]);
   return partIcon(itemName(k));
 }
+const IC_CAL = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.2" width="17" height="15.3" rx="2.6"/><path d="M3.5 10.2h17M8 3v3.4M16 3v3.4"/></svg>';
 const IC_EDIT = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+const IC_CART = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.6L21.5 7H6"/></svg>';
 const IC_TRASH = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
 /* الكروت مقفولة افتراضياً: بندوس على الكارت يتفتح، وبندوس تاني يتقفل */
 function cardOpen(id){ return !!(S.openCards && S.openCards[id]); }
@@ -2053,7 +2231,7 @@ function viewResult(){
       </div>
       <div class="tiny" style="margin-top:8px;opacity:.85">${r.months ? `الثابت ${r.months} مرة` : 'الثابت مش داخل الفترة'}${r.undated ? ` · ${r.undated} بند بدون تاريخ` : ''}</div>
     </div>
-    <div class="card" style="background:${r.diff>=0?'#F3FBF6':'#FFF6F5'};border-color:${r.diff>=0?'#CFE9DA':'#F6D2CE'}">
+    <div class="card diff-card ${r.diff>=0?'pos':'neg'}">
       <div class="between">
         <div>
           <div class="muted small" style="font-weight:700">الفرق</div>
@@ -2105,7 +2283,7 @@ function viewRates(){
     </div>
     <div class="card">
       <div style="font-weight:700;margin-bottom:6px">سعر البنزين القديم</div>
-      <div class="rate-row"><span>قبل تاريخ</span><input type="date" value="${DB.settings.oldFuelUntil}" data-r="oldFuelUntil" style="width:150px"></div>
+      <div class="rate-row"><span>قبل تاريخ</span>${dateFieldHTML('', DB.settings.oldFuelUntil, 'data-r="oldFuelUntil"')}</div>
       <div class="rate-row"><span>السعر القديم (جنيه/كم)</span><input type="text" inputmode="decimal" value="${DB.settings.oldFuel}" data-r="oldFuel"></div>
     </div>
     <div class="card">
@@ -2124,7 +2302,7 @@ function viewRates(){
 function viewDebts(){
   viewEl.innerHTML = `
     <a class="back" href="#/result">‹ رجوع للنتيجة</a>
-    <div class="card" style="background:#FFF6F5;border-color:#F6D2CE">
+    <div class="card tone-danger">
       <div class="muted small" style="font-weight:700">إجمالي المتبقي</div>
       <div class="big-money" style="color:var(--red)"><span class="num">${money(debtsTotal())}</span> <span class="egp">ج.م</span></div>
     </div>
@@ -2147,7 +2325,40 @@ function viewDebts(){
 /* خانة «شهر شغلي بدأ يوم»: أي تغيير بيتطبق على طول */
 document.addEventListener('change', e => {
   const el = e.target;
-  if (!el || !el.hasAttribute || !el.hasAttribute('data-monthstart')) return;
+  if (!el || !el.hasAttribute) return;
+  /* خانات التاريخ بصيغة يوم/شهر/سنة */
+  if (el.classList && el.classList.contains('df-in')) {
+    const iso = isoFromDMY(el.value);
+    el.dataset.iso = iso || '';
+    if (iso) el.value = dmy(iso); else if (el.value.trim()) el.value = el.dataset.iso ? dmy(el.dataset.iso) : '';
+    if (el.hasAttribute('data-monthstart')) { if (iso) applyMonthStart(iso); return; }
+    if (el.id === 'dsDate') {
+      const sh = document.getElementById('dateSheet');
+      const it = sh && sh._item;
+      if (it && iso) { it.date = iso; saveDB(); toast('اتحفظ ✓'); }
+      return;
+    }
+    if (el.hasAttribute('data-logrange')) {
+      const w = el.dataset.logrange;
+      if (w === 'from') S.logFrom = iso || ''; else S.logTo = iso || '';
+      saveLogRange();
+      if (location.hash.indexOf('#/expenses') === 0 || location.hash.indexOf('#/result') === 0) render(); else refreshLog();
+      return;
+    }
+    if (el.hasAttribute('data-k') && el.dataset.k === 'date' && iso && S.draft && S.draft.date === iso) {
+      const rec = DB.days.find(x => x.date === iso);
+      if (rec) S.draft = { date:rec.date, start:rec.start, end:rec.end, uber:rec.uber, gasPaid:rec.gasPaid, _startTouched:true };
+      else {
+        S.draft = { date:iso, start:'', end:'', uber:'', gasPaid:'', _startTouched:false, _startAuto:false };
+        const auto = lastEndKm(iso);
+        if (auto !== '') { S.draft.start = auto; S.draft._startAuto = true; }
+      }
+      render();
+      return;
+    }
+    return;
+  }
+  if (!el.hasAttribute('data-monthstart')) return;
   const val = String(el.value || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return;
   applyMonthStart(val);
@@ -2157,6 +2368,11 @@ document.addEventListener('input', e => {
   if (e.target && e.target.dataset && e.target.dataset.mk === 'bname') e.target.dataset.auto = '0';
   const k = e.target.dataset.k;
   if (!k || !S.draft) return;
+  if (k === 'date' && e.target.classList && e.target.classList.contains('df-in')) {
+    const iso = isoFromDMY(e.target.value);
+    if (iso) S.draft.date = iso;
+    return;
+  }
   S.draft[k] = e.target.value;
   if (k === 'start') { S.draft._startTouched = true; refreshToday(); return; }
   if (k === 'date') {
@@ -2182,6 +2398,12 @@ document.addEventListener('click', e => {
   if (!el) return;
   const act = el.dataset.act;
   if (act === 'closeModal') return closeModal();
+  if (act === 'modalDelete') {
+    const w = document.getElementById('modalWrap');
+    const del = w && w._onDelete;
+    if (!del) return;
+    return confirmSheet('احذف البند ده؟', () => { closeModal(); del(); });
+  }
   if (act === 'modalSave') {
     const w = document.getElementById('modalWrap');
     const keep = w && w._onSave ? w._onSave(modalValues(w)) : undefined;
@@ -2245,23 +2467,27 @@ document.addEventListener('click', e => {
     if (!f) return;
     return modal('تعديل بند', `
       <div class="field"><label>البند</label><input class="input" data-mk="name" value="${esc(f.name)}"></div>
-      <div class="field" style="margin-bottom:0"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(f.amount)}"></div>`,
+      <div class="grid2"><div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(f.amount)}"></div>
+      <div class="field"><label>التاريخ</label>${dateFieldHTML('date', f.date || todayISO())}</div></div>`,
       v => { if (!v.name) { toast('اكتب اسم البند'); return false; }
-        f.name = v.name; f.amount = Number(v.amount)||0; saveDB(); toast('تم التعديل ✓'); render(); });
+        f.name = v.name; f.amount = Number(v.amount)||0; f.date = v.date || f.date; saveDB(); toast('تم التعديل ✓'); render(); },
+      'حفظ',
+      () => { DB.fixed = DB.fixed.filter(x => x.id !== f.id); saveDB(); toast('تم الحذف'); render(); });
   }
   if (act === 'editVar') {
     const v0 = DB.variable.find(x => x.id === el.dataset.id);
     if (!v0) return;
     const subs = Array.isArray(v0.items) ? v0.items.length : 0;
-    return modal('تعديل مصروف', `
+    return modal(v0.purch ? 'تعديل مشتريات' : 'تعديل مصروف', `
       <div class="field"><label>البيان</label><input class="input" data-mk="name" value="${esc(v0.name)}"></div>
-      <div class="grid2"><div class="field"><label>${subs ? 'مبلغ البند' : 'المبلغ'}</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(v0.amount)}"></div>
-      <div class="field"><label>التاريخ</label><input class="input" type="date" data-mk="date" value="${esc(v0.date||'')}"></div></div>`,
+      <div class="field" style="margin-bottom:0"><label>${subs ? 'مبلغ البند' : 'المبلغ'}</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(v0.amount)}"></div>`,
       v => { if (!v.name) { toast('اكتب البيان'); return false; }
         v0.name = v.name;
         v0.amount = Number(v.amount)||0;
-        v0.date = v.date || v0.date;
-        saveDB(); toast('تم التعديل ✓'); render(); });
+        v0.date = todayISO();
+        saveDB(); toast('تم التعديل ✓'); render(); },
+      'حفظ',
+      () => { DB.variable = DB.variable.filter(x => x.id !== v0.id); saveDB(); toast('تم الحذف'); render(); });
   }
   if (act === 'toggleVar') {
     const id = el.dataset.id;
@@ -2289,7 +2515,9 @@ document.addEventListener('click', e => {
       <div class="field" style="margin-bottom:0"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(s0.amount)}"></div>`,
       v => { if (!v.name) { toast('اكتب البند'); return false; }
         s0.name = v.name; s0.amount = Number(v.amount)||0;
-        saveDB(); toast('تم التعديل ✓'); render(); });
+        saveDB(); toast('تم التعديل ✓'); render(); },
+      'حفظ',
+      () => { v0.items = (v0.items || []).filter(x => x.id !== s0.id); saveDB(); toast('تم الحذف'); render(); });
   }
   if (act === 'delSub') return confirmSheet('احذف البند؟', () => {
     const v0 = DB.variable.find(x => x.id === el.dataset.id);
@@ -2310,7 +2538,7 @@ document.addEventListener('click', e => {
   }
   if (act === 'delFixed') return confirmSheet('احذف البند؟', () => {
     DB.fixed = DB.fixed.filter(x => x.id !== el.dataset.id); saveDB(); toast('تم الحذف'); render(); });
-  if (act === 'delVar') return confirmSheet('احذف المصروف؟', () => {
+  if (act === 'delVar') return confirmSheet(el.dataset.purch ? 'احذف بند المشتريات؟' : 'احذف المصروف؟', () => {
     DB.variable = DB.variable.filter(x => x.id !== el.dataset.id); saveDB(); toast('تم الحذف'); render(); });
   if (act === 'delDebt') return confirmSheet('احذف الدين؟', () => {
     DB.debts = DB.debts.filter(x => x.id !== el.dataset.id); saveDB(); toast('تم الحذف'); render(); });
@@ -2346,16 +2574,44 @@ document.addEventListener('click', e => {
   }
   if (act === 'addFixed') return modal('بند ثابت جديد', `
       <div class="field"><label>البند</label><input class="input" data-mk="name"></div>
-      <div class="field" style="margin-bottom:0"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount"></div>`,
+      <div class="grid2"><div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount"></div>
+      <div class="field"><label>التاريخ</label>${dateFieldHTML('date', todayISO())}</div></div>`,
       v => { if (!v.name) { toast('اكتب اسم البند'); return false; }
-        DB.fixed.push({ id:uid('f'), name:v.name, amount:Number(v.amount)||0, paid:false });
+        DB.fixed.push({ id:uid('f'), name:v.name, amount:Number(v.amount)||0, paid:false, date:v.date || todayISO() });
+        saveDB(); toast('تمت الإضافة ✓'); render(); });
+  if (act === 'togglePurch') { S.openPurch = !(S.openPurch !== false); return render(); }
+  if (act === 'purchSheet') return purchSheet(el.dataset.id);
+  if (act === 'editPurchEntry') {
+    const v0 = DB.variable.find(x => x.id === el.dataset.id);
+    const s0 = v0 && (v0.items || []).find(x => x.id === el.dataset.sid);
+    if (!s0) return;
+    return modal('تعديل مشتريات', `
+      <div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(s0.amount)}"></div>
+      <div class="field" style="margin-bottom:0"><label>التاريخ</label>${dateFieldHTML('date', s0.date || todayISO())}</div>`,
+      v => { s0.amount = Number(v.amount) || 0; if (v.date) s0.date = v.date; saveDB(); toast('تم التعديل ✓'); render();
+        setTimeout(() => purchSheet(v0.id), 40); return false; },
+      'حفظ',
+      () => { v0.items = (v0.items || []).filter(x => x.id !== s0.id); saveDB(); toast('تم الحذف'); render(); });
+  }
+  if (act === 'delPurchEntry') {
+    const v0 = DB.variable.find(x => x.id === el.dataset.id);
+    const s0 = v0 && (v0.items || []).find(x => x.id === el.dataset.sid);
+    if (!s0) return;
+    return confirmSheet('احذف المشترى ده (' + money(s0.amount) + ')؟', () => {
+      v0.items = (v0.items || []).filter(x => x.id !== s0.id); saveDB(); toast('تم الحذف'); render();
+    });
+  }
+  if (act === 'addPurch') return modal('بند مشتريات', `
+      <div class="field"><label>البيان</label><input class="input" data-mk="name"></div>
+      <div class="field" style="margin-bottom:0"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount"></div>`,
+      v => { if (!v.name) { toast('اكتب البيان'); return false; }
+        DB.variable.push({ id:uid('v'), date: todayISO(), name:v.name, amount:Number(v.amount)||0, purch:true });
         saveDB(); toast('تمت الإضافة ✓'); render(); });
   if (act === 'addVar') return modal('مصروف متغير', `
       <div class="field"><label>البيان</label><input class="input" data-mk="name"></div>
-      <div class="grid2"><div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount"></div>
-      <div class="field"><label>التاريخ</label><input class="input" type="date" data-mk="date" value="${todayISO()}"></div></div>`,
+      <div class="field" style="margin-bottom:0"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount"></div>`,
       v => { if (!v.name) { toast('اكتب البيان'); return false; }
-        DB.variable.push({ id:uid('v'), date:v.date || todayISO(), name:v.name, amount:Number(v.amount)||0 });
+        DB.variable.push({ id:uid('v'), date: todayISO(), name:v.name, amount:Number(v.amount)||0 });
         saveDB(); toast('تمت الإضافة ✓'); render(); });
   if (act === 'odoSet') return odoSheet();
   if (act === 'maintEvery') return maintEverySheet();
@@ -2627,6 +2883,15 @@ document.addEventListener('click', e => {
   }
   if (act === 'expDate') return openExpDate(el.dataset.kind, el.dataset.id);
   if (act === 'closeExpDate') return closeExpDate();
+  if (act === 'pickDate') {
+    const inp = el.parentNode ? el.parentNode.querySelector('.df-in') : null;
+    return openDatePick(inp);
+  }
+  if (act === 'dpClose') return closeDatePick();
+  if (act === 'dpPrev') { S.dpM--; if (S.dpM < 0) { S.dpM = 11; S.dpY--; } return paintDatePick(); }
+  if (act === 'dpNext') { S.dpM++; if (S.dpM > 11) { S.dpM = 0; S.dpY++; } return paintDatePick(); }
+  if (act === 'dpToday') return dpSet(todayISO());
+  if (act === 'dpPick') return dpSet(el.dataset.date);
   if (act === 'toggleSound') {
     DB.settings.sound = !soundOn();
     saveDB();
@@ -2637,7 +2902,7 @@ document.addEventListener('click', e => {
   if (act === 'saveRates') {
     document.querySelectorAll('[data-r]').forEach(inp => {
       const k = inp.dataset.r;
-      DB.settings[k] = k === 'oldFuelUntil' ? inp.value : (Number(inp.value) || 0);
+      DB.settings[k] = k === 'oldFuelUntil' ? (isoFromDMY(inp.value) || '') : (Number(inp.value) || 0);
     });
     saveDB(); toast('تم حفظ المعدلات ✓'); go('#/result'); return;
   }
@@ -2660,7 +2925,7 @@ function closeDrawer(fromBack){
   drawer.style.display = 'none';
   drawer.classList.remove('dopen');
   if (typeof syncSheetLock === 'function') syncSheetLock();
-  if (!fromBack) { try { history.back(); } catch(e){} }
+  if (!fromBack) { SELF_POP++; try { history.back(); } catch(e){} }
 }
 /* زرار الهامبرجر: بنمسكه في مرحلة الالتقاط قبل أي حاجة تانية */
 document.addEventListener('click', function(e){
@@ -2716,8 +2981,9 @@ function boot(){
   syncSheetLock();
   const q = new URLSearchParams(location.search);
   /* شكل B هو المعتمد افتراضيًا — والباراميتر ?theme= بيفتح نسخ تانية للتجربة */
-  const th = q.get('theme') || 'b';
-  if (th === 'a' || th === 'b' || th === 'c' || th === 'd') document.documentElement.classList.add('theme-' + th);
+  const th = q.get('theme') || 'k';   /* الأسود هو الافتراضي — ?theme=b يرجّع القديم */
+  if (th === 'k') { document.documentElement.classList.add('theme-b'); document.documentElement.classList.add('theme-k'); }
+  else if (th === 'a' || th === 'b' || th === 'c' || th === 'd') document.documentElement.classList.add('theme-' + th);
   if (q.get('demo') === 'menu') drawer.hidden = false;
   /* مفيش نسخ تلقائية: التنزيل بإيده، والتطبيق بس بيفكّره */
   try { localStorage.removeItem('masarifi.daily.v1'); } catch(e){}

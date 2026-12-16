@@ -199,7 +199,7 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 .tabs{
   position:fixed;bottom:0;left:0;right:0;z-index:30;
   max-width:480px;margin:0 auto;
-  display:grid;grid-template-columns:repeat(3,1fr);
+  display:grid;grid-template-columns:repeat(4,1fr);
   background:#fff;border-top:1px solid var(--line);
   padding:6px 4px calc(6px + env(safe-area-inset-bottom));
   box-shadow:0 -2px 12px rgba(16,42,34,.07)
@@ -1178,3 +1178,307 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .theme-b .mitems .sub-amt b{font-size:14.5px;font-weight:800;color:#136F54;text-align:left}
 .theme-b .mitems .sub-amt b.sub-date{font-size:14.5px;color:#136F54}
 .theme-b .mitems .sub-memo{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #F2F6F3;font-size:12.5px;color:#136F54;font-weight:800}
+
+/* ===== شاشة المصاريف: ملخص مضغوط + قسم المشتريات ===== */
+.exp-sum{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px;box-shadow:var(--shadow)}
+.exp-sum-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.exp-sum-l{font-size:13px;font-weight:700;color:var(--muted)}
+.exp-sum-v{font-size:22px;font-weight:800;color:var(--red);font-variant-numeric:tabular-nums}
+.exp-sum-v .egp{font-size:13px;font-weight:700;opacity:.75}
+.exp-mini{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.exp-mini-r{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:10px 12px;border:1px solid #E6EDF2;
+  border-radius:14px;background:#fff;font-family:inherit;text-align:right;cursor:pointer;min-height:64px}
+.exp-mini-r .exp-mini-t{font-size:12.5px;font-weight:700;color:var(--muted)}
+.exp-mini-r b{font-size:17px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.exp-mini-r em{font-style:normal;font-size:11.5px;color:var(--muted)}
+.exp-mini-r.on{border-color:var(--green);background:#F3FBF6;box-shadow:0 1px 4px rgba(16,42,34,.08)}
+.exp-mini-r.on .exp-mini-t,.exp-mini-r.on em{color:var(--green-dk)}
+
+.purch-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:12px;overflow:hidden;box-shadow:var(--shadow)}
+.purch-head{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border:0;background:#F7FAF9;font-family:inherit;cursor:pointer}
+.purch-ic{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:var(--green-lt);color:var(--green-dk);flex:0 0 auto}
+.purch-ttl{display:flex;flex-direction:column;gap:0;flex:1;text-align:right}
+.purch-ttl b{font-size:14.5px;font-weight:800;color:var(--ink)}
+.purch-ttl em{font-style:normal;font-size:11.5px;color:var(--muted)}
+.purch-tot{font-size:15.5px;font-weight:800;color:var(--red);font-variant-numeric:tabular-nums}
+.purch-body{padding:2px 12px 12px}
+.purch-r{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:8px;padding:10px 2px;border-bottom:1px solid #F0F4F6}
+.purch-r:last-of-type{border-bottom:0}
+.purch-n{font-size:14px;font-weight:700;color:var(--ink);text-align:right;cursor:pointer}
+.purch-d{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.purch-r b{font-size:14.5px;font-weight:800;color:var(--red);font-variant-numeric:tabular-nums}
+.purch-add{width:100%;margin-top:8px}
+.purch-r b.z,.purch-tot.z{color:#9AA8B0;font-weight:800}
+.purch-r{padding:8px 2px}
+.purch-n{font-size:13.5px}
+
+/* زرار الحذف جوه شاشة التعديل */
+.sheet-h{display:flex;align-items:center;gap:10px}
+.sheet-h>span{flex:1;min-width:0}
+.sheet-trash{flex:0 0 auto;display:grid;place-items:center;width:38px;height:38px;border:0;border-radius:12px;
+  background:#FCE7E5;color:var(--red);cursor:pointer;font-family:inherit;padding:0}
+.sheet-trash:active{background:#F8D6D3}
+
+/* أيقونة البند */
+.row-ic{flex:0 0 auto;display:grid;place-items:center;width:36px;height:36px;border-radius:12px;
+  background:var(--green-lt);color:var(--green-dk)}
+.purch-r{grid-template-columns:auto 1fr auto auto;gap:10px}
+.purch-main{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:right;cursor:pointer;min-width:0}
+.purch-main .purch-n{font-size:14px;font-weight:700;color:var(--ink)}
+.purch-main .purch-d{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* خانة التاريخ: يوم/شهر/سنة + تقويم */
+.dfield{position:relative;display:flex;align-items:center}
+.dfield .df-in{padding-left:42px;font-variant-numeric:tabular-nums;letter-spacing:.3px}
+.df-btn{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;border-radius:10px;
+  background:transparent;color:var(--green-dk);display:grid;place-items:center;cursor:pointer;padding:0}
+.df-btn:active{background:var(--green-lt)}
+.dp-sheet .cal-head{margin-top:4px}
+
+/* ================= الثيم الأسود (theme-k) ================= */
+.theme-k{
+  --bg:#0B0D0E; --card:#15181A; --ink:#E9EEF0; --muted:#D9E3E7; --line:#262B2F;
+  --green:#1E9E77; --green-dk:#31C296; --green-lt:#16302A;
+  --paid-bg:#14342A; --paid:#3FCE97; --profit-bg:#14342A; --profit:#3FCE97;
+  --red:#F0725F; --red-bg:#3A1F1C; --yellow:#3A3220; --yellow-ink:#E8C56A;
+  --shadow:0 2px 10px rgba(0,0,0,.55);
+}
+.theme-k body,.theme-k #app{background:#0B0D0E;color:#E9EEF0}
+.theme-k .tabs{background:#111416;border-top:1px solid #23282C;box-shadow:0 -2px 14px rgba(0,0,0,.5)}
+.theme-k .tab{color:#C9D5DA}
+.theme-k .tab.active{color:#31C296}
+.theme-k .card,.theme-k .exp-sum,.theme-k .purch-card,.theme-k .stat,.theme-k .log-sheet,
+.theme-k .sheet,.theme-k .drawer,.theme-k .list,.theme-k .panel{background:#15181A;border-color:#262B2F;color:#E9EEF0}
+.theme-k .item,.theme-k .sub,.theme-k .purch-r,.theme-k .day,.theme-k .between{border-color:#242A2E}
+.theme-k .stack .t,.theme-k .t,.theme-k .between b,.theme-k .k{color:#E9EEF0}
+.theme-k .stack .s,.theme-k .s,.theme-k .muted,.theme-k .small,.theme-k .empty,.theme-k .exp-mini-t{color:#D9E3E7}
+.theme-k .input,.theme-k .df-in,.theme-k select,.theme-k textarea{background:#1B1F22;border:1px solid #2B3136;color:#E9EEF0}
+.theme-k .input::placeholder{color:#97A5AB}
+/* كروت ملوّنة: فاتحة في الثيم العادي وأغامق في الأسود */
+.tone-ok{background:#F3FBF6;border-color:#CFE9DA}
+.tone-warn{background:#FFFDF3;border-color:#F3E7C2}
+.tone-danger{background:#FFF6F5;border-color:#F6D2CE}
+.theme-k .tone-ok{background:#12241C;border-color:#1F4A38}
+.theme-k .tone-warn{background:#241F12;border-color:#4A3F22}
+.theme-k .tone-warn>div:first-child{color:#E8C56A}
+.theme-k .tone-danger{background:#2A1B19;border-color:#4A2A26}
+.theme-k .rate-row input{background:#1B1F22;border-color:#2B3136;color:#E9EEF0}
+.theme-k .rate-row .df-in{background:#1B1F22;border-color:#2B3136;color:#E9EEF0}
+.theme-k .chk{background:#1B1F22;border-color:#3A4247}
+.theme-k .chk.on{background:var(--green);border-color:var(--green)}
+.theme-k .input[readonly]{background:#1B1F22}
+.theme-k .input.locked{background:#16302A;border-color:#245245;color:#31C296}
+.theme-k select.input{background-image:linear-gradient(45deg,transparent 50%,#B3C0C6 50%),linear-gradient(135deg,#B3C0C6 50%,transparent 50%)}
+/* خانة التاريخ في صفوف المعدلات عايزة مساحة تكفي يوم/شهر/سنة */
+.rate-row .dfield{gap:6px;flex:0 0 auto}
+.rate-row .df-in{width:138px;min-width:138px;flex:0 0 138px;font-size:14.5px;padding-left:34px;padding-right:6px}
+
+.theme-k .df-btn{color:#31C296}
+.theme-k .df-btn:active{background:#16302A}
+.theme-k .drawer-bg{background:rgba(0,0,0,.62)}
+.theme-k .sheet-h{color:#E9EEF0}
+.theme-k .field label,.theme-k label,.theme-k .lbl{color:#D9E3E7}
+.theme-k .btn.soft{background:#16302A;color:#31C296;border-color:#1F4A3C}
+.theme-k .btn.ghost{background:transparent;color:#D3DEE2;border-color:#2B3136}
+.theme-k .exp-mini-r{background:#1A1E21;border-color:#2A3035}
+.theme-k .exp-mini-r b{color:#E9EEF0}
+.theme-k .exp-mini-r.on{background:#14302A;border-color:#1E9E77}
+.theme-k .exp-mini-r.on .exp-mini-t,.theme-k .exp-mini-r.on em{color:#31C296}
+.theme-k .purch-head{background:#181C1F}
+.theme-k .purch-ttl b{color:#E9EEF0}
+.theme-k .purch-n{color:#E9EEF0}
+.theme-k .row-ic{background:#16302A;color:#31C296}
+.theme-k .mcard{background:#15181A;box-shadow:0 8px 22px rgba(0,0,0,.55)}
+.theme-k .mc-head{background:linear-gradient(135deg,#0F5C46,#0B4433)}
+.theme-k .mc-body .mc-big{color:#31C296}
+.theme-k .mc-bar{background:#20262A}
+.theme-k .mc-money,.theme-k .mc-money-top{border-top-color:#242A2E}
+.theme-k .mm-r{color:#D9E3E7;border-bottom-color:#20262A}
+.theme-k .mm-r b{color:#E9EEF0}
+.theme-k .mm-r b.pd{background:#14342A;color:#3FCE97}
+.theme-k .mm-r b.neg{background:#3A1F1C;color:#F0725F}
+.theme-k .mc-subs{border-top-color:#242A2E}
+.theme-k .sub-r{border-bottom-color:#20262A}
+.theme-k .sub-n{color:#E9EEF0}
+.theme-k .sub-amt b{color:#31C296}
+.theme-k .sub-lbl{color:#D9E3E7}
+.theme-k .mitems .sub-amt{border-bottom-color:#20262A}
+.theme-k .date-row,.theme-k .oline{background:#181C1F;border-color:#262B2F;color:#E9EEF0}
+.theme-k .seg{background:#1B1F22}
+.theme-k .seg button,.theme-k .seg a{color:#D9E3E7}
+.theme-k .seg button.on,.theme-k .seg a.on{background:#2A3135;color:#31C296}
+.theme-k .cal-d{color:#E9EEF0}
+.theme-k .cal-d.in{background:#14302A}
+.theme-k .cal-d.end{background:#1E9E77;color:#04110C}
+.theme-k .cal-d.today{border-color:#31C296}
+.theme-k .hero,.theme-k .big-card{background:linear-gradient(160deg,#0F5C46,#0A3B2C)}
+.theme-k .hc{color:#E1F4EB}
+.theme-k .log-top .sheet-h{color:#E9EEF0}
+.theme-k .chk{background:#1B1F22;border-color:#2B3136}
+.theme-k .chk.on{background:#1E9E77;border-color:#1E9E77}
+.theme-k .toast{background:#22282C;color:#E9EEF0}
+.theme-k .appbar{background:linear-gradient(135deg,#0F5C46,#0A3B2C);color:#E9F6F0}
+.theme-k .remind-main{background:#2A2415;border-color:#4A3E1E}
+.theme-k .remind .rt b{color:#E8C56A}
+.theme-k .remind .rt i{color:#C6A94F}
+.theme-k .remind .rc{color:#E0A800}
+.theme-k .remind-x{background:#1B1F22;border-color:#4A3E1E;color:#C6A94F}
+.theme-k .log-pill{background:#15181A;border-color:#262B2F;color:#E9EEF0}
+.theme-k .log-pill .ic{background:#16302A;color:#31C296}
+.theme-k .log-pill em{color:#D9E3E7}
+.theme-k .log-pill b{color:#5D6B72}
+.theme-k .log-pill:active{background:#1B1F22}
+.theme-k .paylist{background:#1A1E21;border-color:#262B2F}
+/* تكميل الثيم الأسود: كروت الصيانة والبنود جواها */
+.theme-k .mcard,.theme-k .mcard.none,.theme-k .mcard.none .mc-body{background:#15181A}
+.theme-k .mcard.none .mc-money-top .mm-r.hero b{color:#31C296}
+.theme-k .mcard.none .mc-money-top .mm-r.hero b.neg{color:#F0725F}
+.theme-k .mc-money,.theme-k .mc-money-top{border-top-color:#242A2E}
+.theme-k .mm-r,.theme-k .mcard.none .mm-r{color:#D9E3E7;border-bottom-color:#20262A}
+.theme-k .mm-r b,.theme-k .mcard.none .mm-r b{color:#E9EEF0}
+.theme-k .mcard.none .mc-big{color:#D9E3E7}
+.theme-k .iact{background:#1F2529;color:#31C296}
+.theme-k .iact:active{background:#26302F}
+.theme-k .mitems .sub-r{background:#15181A}
+.theme-k .mitems .sub-top{border-color:#20262A}
+.theme-k .glab span{color:#D9E3E7}
+.theme-k .mc-subs,.theme-k .mitems{border-color:#20262A}
+.theme-k .sub-r{color:#D9E3E7;border-bottom-color:#20262A}
+.theme-k .sub-r b{color:#E9EEF0}
+.theme-k .sub-r b.pd{background:#123A2C;color:#3AD19E}
+.theme-k .sub-r b.neg{background:#3A1E1B;color:#F0725F}
+.theme-k .sub-n{color:#E9EEF0}
+.theme-k .sub-lbl{color:#D9E3E7}
+.theme-k .mc-big{color:#31C296}
+.theme-k .mc-big small{color:#D9E3E7}
+.theme-k .mc-at,.theme-k .mc-money,.theme-k .gsub{color:#D9E3E7}
+.theme-k .mc-money b{color:#E9EEF0}
+.theme-k .glab b,.theme-k .gsub b{color:#E9EEF0}
+.theme-k .mc-bar{background:#232A2E}
+.theme-k .mitems .sub-amt b,.theme-k .mitems .sub-amt b.sub-date{color:#E9EEF0}
+.theme-k .mitems .sub-amt .sub-lbl{color:#D9E3E7}
+.theme-k .mitems .sub-amt .nodate{color:#C9D5DA}
+.theme-k .mc-head .sub-pr{color:#fff}
+/* كارت الفرق + صفوف المعدلات في الثيم الأسود */
+.diff-card.pos{background:#F3FBF6;border-color:#CFE9DA}
+.diff-card.neg{background:#FFF6F5;border-color:#F6D2CE}
+.theme-k .diff-card.pos{background:#0F2119;border-color:#1E4A38}
+.theme-k .diff-card.neg{background:#241413;border-color:#4A2422}
+.theme-k .calc .row{background:#1A1E21}
+.theme-k .calc .row .k{color:#D9E3E7}
+.theme-k .calc .row .v{color:#E9EEF0}
+.theme-k .tag{background:#16302A;color:#31C296}
+.theme-k .mini-chip{background:#1A1E21;color:#D3DEE2;border-color:#2B3136}
+.theme-k .big-money{color:#E9EEF0}
+/* الثيم الأسود: القائمة الجانبية وسجل الأيام */
+.theme-k .drawer-item{background:transparent;color:#E9EEF0;border-color:#242A2E}
+.theme-k .drawer-item:active{background:#1B2023}
+.theme-k .drawer-item .di-ic,.theme-k .drawer-item .di-ar{color:#D9E3E7}
+.theme-k .log-sheet .card{background:#15181A;border-color:#262B2F}
+.theme-k .log-sheet .stats .stat{background:#15181A;border:1px solid #262B2F;box-shadow:none}
+.theme-k .log-sheet .stats .stat .k{color:#D9E3E7}
+.theme-k .log-sheet .stats .stat .v{color:#E9EEF0}
+.theme-k .log-sheet .day-row{background:transparent;border-bottom-color:#20262A}
+.theme-k .log-sheet .day-row .d{color:#D9E3E7}
+.theme-k .log-sheet .day-row .d b{color:#E9EEF0}
+.theme-k .log-sheet .day-row .b .t{color:#D3DEE2}
+.theme-k .log-sheet .day-row .b .t b{color:#E9EEF0}
+.theme-k .log-sheet .day-row .b .s{color:#D9E3E7}
+.theme-k .log-sheet .chip,.theme-k .log-sheet .pill{background:#1A1E21;color:#E9EEF0}
+.theme-k .day-screen .stat{background:#15181A;border-color:#262B2F;box-shadow:none}
+.theme-k .day-screen .stat .k{color:#D9E3E7}
+.theme-k .day-screen .stat .v{color:#E9EEF0}
+.theme-k .day-screen .day-row{border-bottom-color:#20262A}
+.theme-k .day-screen .day-row .d b{color:#E9EEF0}
+.theme-k .day-screen .day-row .b .t{color:#D3DEE2}
+.theme-k .day-screen .day-row .b .t b{color:#E9EEF0}
+.theme-k .day-screen .day-row .b .s{color:#D9E3E7}
+.theme-k .day-screen .day-row .p.pos{color:#3AD19E}
+.theme-k .day-screen .day-row .p.neg{color:#F0725F}
+.theme-k .day-screen .day-row .d,.theme-k .log-sheet .day-row .d{background:#1B2226;color:#D9E3E7;border-radius:12px}
+.theme-k .day-screen .day-row .d b,.theme-k .log-sheet .day-row .d b{color:#E9EEF0}
+.theme-k .day-screen .day-row .p.pos,.theme-k .log-sheet .day-row .p.pos{background:#14342A;color:#3AD19E}
+.theme-k .day-screen .day-row .p.neg,.theme-k .log-sheet .day-row .p.neg{background:#3A1F1C;color:#F0725F}
+.theme-k .day-screen .pen,.theme-k .log-sheet .pen{background:#1F2529;color:#31C296}
+.theme-k .day-screen .x,.theme-k .log-sheet .x{background:#1F2529;color:#D9E3E7}
+.theme-k .day-screen .day-row .b .t b,.theme-k .log-sheet .day-row .b .t b{color:#E9EEF0}
+.theme-k .day-screen .day-row .b .s,.theme-k .log-sheet .day-row .b .s{color:#D9E3E7}
+.theme-k .day-screen .day-row .b .t,.theme-k .log-sheet .day-row .b .t{color:#D3DEE2}
+.theme-k .log-head em{background:#1B2226;color:#D9E3E7}
+.theme-k .log-head .t{color:#D9E3E7}
+.theme-k .appbar-brand,.theme-k .appbar-title,.theme-k .appbar .icn{color:#F2FBF7}
+.theme-k .nodate,.theme-k .mitems .sub-amt .nodate{color:#C9D5DA}
+.theme-k .calc .row .k{color:#C3D0D5;font-weight:700}
+.theme-k .sub-lbl,.theme-k .mitems .sub-amt .sub-lbl{color:#D9E3E7}
+/* الثيم الأسود: توضيح الخطوط — أوزان أكبر ومقاسات أكبر للنص الصغير */
+.theme-k .s,.theme-k .muted,.theme-k .small,.theme-k .empty,.theme-k .exp-mini-t{font-weight:700}
+.theme-k .glab{font-size:12.5px;font-weight:800;letter-spacing:.2px}
+.theme-k .gsub{font-size:13px}
+.theme-k .mcard .mc-money,.theme-k .mc-at{font-size:12.5px;font-weight:700}
+.theme-k .mm-r{font-size:13.5px;font-weight:700}
+.theme-k .mm-r b{font-size:16.5px}
+.theme-k .sub-amt,.theme-k .mitems .sub-amt{font-size:13.5px}
+.theme-k .sub-amt b,.theme-k .mitems .sub-amt b{font-size:15px}
+.theme-k .sub-lbl,.theme-k .mitems .sub-amt .sub-lbl{font-weight:700}
+.theme-k .calc .row .k{font-size:14px}
+.theme-k .calc .row .v{font-size:16.5px}
+.theme-k .item .t,.theme-k .purch-n{font-size:15.5px;font-weight:800}
+.theme-k .purch-ttl b{font-size:16px}
+.theme-k .purch-ttl em,.theme-k .exp-mini-r em{font-size:12.5px;font-weight:700}
+.theme-k .tab{font-size:12px;font-weight:700}
+.theme-k .day-screen .stat .k,.theme-k .log-sheet .stats .stat .k{font-size:13px;font-weight:700}
+.theme-k .day-screen .stat .v,.theme-k .log-sheet .stats .stat .v{font-size:20px}
+.theme-k .day-screen .day-row .b .t,.theme-k .log-sheet .day-row .b .t{font-size:14px;font-weight:700}
+.theme-k .day-screen .day-row .b .s,.theme-k .log-sheet .day-row .b .s{font-size:12px;font-weight:700}
+.theme-k .day-screen .day-row .d,.theme-k .log-sheet .day-row .d{font-size:12px;font-weight:700}
+.theme-k .day-screen .day-row .d b,.theme-k .log-sheet .day-row .d b{font-size:14px}
+.theme-k .day-screen .day-row .p,.theme-k .log-sheet .day-row .p{font-size:16px}
+.theme-k .field label,.theme-k label,.theme-k .lbl{font-size:13.5px;font-weight:700}
+.theme-k .tiny{font-size:12px;font-weight:700}
+.theme-k .pill{font-size:12px;font-weight:700}
+.theme-k .drawer-item{font-size:16px;font-weight:700}
+.theme-k .drawer-ver,.theme-k .drawer-store{font-size:12.5px;font-weight:700}
+.theme-k .exp-sum-l{font-size:14px;font-weight:700}
+.theme-k .between b{font-weight:800}
+.theme-k .log-sheet .log-head em{background:#1B2226;color:#C3D0D5;font-weight:800}
+.theme-k .log-sheet .log-head .t{color:#E9EEF0;font-size:14.5px}
+/* ===== المشتريات: شبكة الأيقونات + شيت المرات ===== */
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 12px}
+.pg-tile{display:flex;flex-direction:column;align-items:center;gap:3px;background:#fff;border:1px solid #E8EFEB;border-radius:18px;padding:12px 6px 10px;font-family:inherit;box-shadow:0 6px 16px rgba(14,60,46,.06);cursor:pointer}
+.pg-tile:active{transform:scale(.97)}
+.pg-ic{width:44px;height:44px;border-radius:14px;background:#E9F6F0;color:#12765A;display:flex;align-items:center;justify-content:center}
+.pg-n{font-size:13px;font-weight:800;color:#1B2B33;margin-top:2px}
+.pg-v{font-size:15px;font-weight:800;color:#0E5F49}
+.pg-v.z{color:#A7B4BC}
+.pg-c{font-style:normal;font-size:10.5px;font-weight:700;color:#8A97A0}
+.pg-sum{display:flex;align-items:baseline;justify-content:space-between;background:#F4F9F6;border-radius:14px;padding:10px 14px;font-size:13px;font-weight:700;color:#5A6B75}
+.pg-sum b{font-size:18px;color:#0E5F49}
+.pg-list{margin-top:10px}
+.pg-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #EFF3F1}
+.pg-row:last-child{border-bottom:0}
+.pg-row .pg-d{flex:0 0 92px;font-size:12.5px;font-weight:700;color:#7A8A92}
+.pg-row b{flex:1;text-align:left;font-size:15px;color:#1B2B33}
+.pg-row .iact.del{color:#C0554B}
+/* الثيم الأسود */
+.theme-k .pg-tile{background:#15181A;border-color:#262B2F;box-shadow:0 6px 16px rgba(0,0,0,.45)}
+.theme-k .pg-ic{background:#16302A;color:#31C296}
+.theme-k .pg-n{color:#E9EEF0;font-size:13.5px}
+.theme-k .pg-v{color:#3FCE97;font-size:16px}
+.theme-k .pg-v.z{color:#C9D5DA}
+.theme-k .pg-c{color:#D9E3E7;font-size:11.5px}
+.theme-k .pg-sum{background:#181C1F;color:#D9E3E7}
+.theme-k .pg-sum b{color:#3FCE97}
+.theme-k .pg-row{border-bottom-color:#20262A}
+.theme-k .pg-row .pg-d{color:#D9E3E7;font-size:13px}
+.theme-k .pg-row b{color:#E9EEF0;font-size:16px}
+.theme-k .pg-row .iact{background:#1F2529}
+.theme-k .pg-row .iact.del{color:#F0725F}
+.theme-k .sheet-trash{background:#2A1B19;color:#F0725F}
+.theme-k .sheet-trash:active{background:#3A2220}
+
+/* تفتيح الرمادي في سطور السجل/الأيام جوه الأسود (الأرقام الداخلية كانت غامقة) */
+.theme-k .log-sheet .day-row .b .s b,.theme-k .day-screen .day-row .b .s b{color:#E9EEF0}
+.theme-k .log-sheet .day-row .b .t i,.theme-k .day-screen .day-row .b .t i{color:#96A3A9}
+.theme-k .log-sheet .day-row .d b{color:#E9EEF0}
+.theme-k .log-sheet .day-row .del{color:#F0725F}
+.theme-k .log-sheet .stats .stat .v,.theme-k .day-screen .stat .v{color:#E9EEF0}
