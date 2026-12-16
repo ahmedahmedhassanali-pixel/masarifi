@@ -1612,3 +1612,9 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .exp-mini-r .exp-mini-t{order:0;flex:0 0 auto}
 .exp-mini-r b{order:1;margin-inline-start:auto;text-align:left;white-space:nowrap}
 .exp-mini-r em{order:2;flex:0 0 100%;margin-top:1px}
+/* مبدّل الشهر في الشريط الجانبي */
+.drawer-period{display:flex;align-items:center;gap:10px;width:100%;padding:14px 18px;border:0;border-bottom:1px solid #242A2E;background:transparent;color:#E9EEF0;font-size:15px;font-weight:700;text-align:right;cursor:pointer}
+.drawer-period .dp-l{color:#93A5AD;font-weight:700;flex:0 0 auto}
+.drawer-period .dp-v{flex:1;min-width:0;text-align:left;font-variant-numeric:tabular-nums;color:#31C296;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drawer-period em{color:#B3C1C9;font-style:normal;font-size:20px;flex:0 0 auto}
+.drawer-period:active{background:#1B2023}

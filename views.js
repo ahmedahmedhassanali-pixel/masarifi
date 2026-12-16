@@ -233,6 +233,7 @@ function render(){
   const map = { today:viewDay, expenses:viewExpenses, maint:viewMaint,
                 result:viewResult, rates:viewRates, debts:viewDebts, backup:viewBackup,
                 contacts:viewContacts };
+  if (typeof updateDrawerPeriod === 'function') updateDrawerPeriod();
   const entering = route !== lastRoute;
   lastRoute = route;
   if (route === 'expenses') {
@@ -729,12 +730,6 @@ function viewToday(){
   const per = periodGet();
   viewEl.innerHTML = `
     ${backupReminderHTML()}
-    <button class="log-pill period-pill" data-act="openMonths">
-      <span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5.2" width="17" height="15.3" rx="2.6"/><path d="M3.5 10.2h17M8 3v3.4M16 3v3.4"/></svg></span>
-      <span>الشهر</span>
-      <em class="num">${periodLabel()}</em>
-      <b>‹</b>
-    </button>
     <div class="big-card day-hero">
       <div class="k">صافي ربح اليوم</div>
       <div class="v"><span class="num">${money(c2.profit)}</span> <span class="egp">ج.م</span></div>
@@ -2901,7 +2896,10 @@ document.addEventListener('click', e => {
     if (wrapName) wrapName.style.display = sel.length ? '' : 'none';
     return;
   }
-  if (act === 'openMonths') return openMonthsSheet();
+  if (act === 'openMonths') {
+    if (typeof drawer !== 'undefined' && drawer && !drawer.hidden) closeDrawer(true);
+    return openMonthsSheet();
+  }
   if (act === 'goBackup') return go('#/backup');
   if (act === 'snoozeRemind') {
     /* «بعدين» = يختفي لليوم ده بس، ويرجع بكرة */
@@ -3012,7 +3010,12 @@ document.addEventListener('click', e => {
 
 const drawer = document.getElementById('drawer');
 /* القايمة الجانبية: بنفتحها بالمية% من غير أي اعتماد على [hidden] لوحده */
+function updateDrawerPeriod(){
+  const el = document.getElementById('drawerPeriod');
+  if (el) el.textContent = periodLabel();
+}
 function openDrawer(){
+  updateDrawerPeriod();
   if (!drawer.hidden && drawer.style.display !== 'none') return;
   drawer.hidden = false;
   drawer.style.display = 'block';
