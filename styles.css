@@ -1556,3 +1556,5 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .log-inline-card .day-row .pen svg{width:13px;height:13px}
 .log-inline-card .day-row .b .s{font-size:10.5px}
 .log-inline-card .day-row .p{flex:0 0 46px;font-size:14px}
+.log-inline-card .day-row .p{flex:0 0 62px;width:62px;min-width:62px;display:flex;align-items:center;justify-content:center;text-align:center;padding:5px 0;border-radius:10px;font-size:14px;line-height:1;letter-spacing:0}
+.log-inline-card .day-row .p span{width:100%;text-align:center}
