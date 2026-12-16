@@ -1607,3 +1607,8 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .mcard.collapsed .mc-lbl{color:#93A5AD}
 .mc-lbl{color:#D6E2E7;opacity:.95}
 .mcard.collapsed .mc-lbl{color:#D6E2E7}
+/* الفلوس جنب الكلمة على نفس السطر */
+.exp-mini-r{flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:space-between;column-gap:8px;row-gap:2px}
+.exp-mini-r .exp-mini-t{order:0;flex:0 0 auto}
+.exp-mini-r b{order:1;margin-inline-start:auto;text-align:left;white-space:nowrap}
+.exp-mini-r em{order:2;flex:0 0 100%;margin-top:1px}
