@@ -1544,3 +1544,6 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .log-inline-card .day-row .p{flex:0 0 54px;text-align:left}
 .log-inline-card .day-row .del{flex:0 0 18px;width:18px;height:18px;line-height:1}
 .pg-n{min-height:32px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.2}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.row2>.btn{width:100%;font-size:16px;padding:0 6px}
+.log-inline-n{font-style:normal;font-size:12px;font-weight:700;color:var(--muted)}

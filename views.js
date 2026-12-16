@@ -224,20 +224,12 @@ function viewDay(){
   viewToday();
   S.seg = S.seg || 'fixed';
   viewEl.insertAdjacentHTML('beforeend', `
-    <div class="rows-bottom">
-    <button class="log-pill" data-act="openLog">
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h4"/> <path d="M2 10h4"/> <path d="M2 14h4"/> <path d="M2 18h4"/> <rect width="16" height="20" x="4" y="2" rx="2"/> <path d="M9.5 8h5"/> <path d="M9.5 12H16"/> <path d="M9.5 16H14"/></svg></span>
-      <span>السجل</span>
-      <em>${logDays().length} يوم</em>
-      <b>&#8249;</b>
-    </button>
-    </div>
     <div class="card log-inline-card">
       <div class="log-inline-top">
         <div class="log-inline-h">سجل أوبر</div>
-        <button class="log-pill-mini" data-act="openLog">كل الشهور ›</button>
+        <em class="log-inline-n">${DB.days.length} يوم</em>
       </div>
-      <div class="log-body">${logRowsHTML()}</div>
+      <div class="log-body" id="logBody">${logRowsHTML(true)}</div>
     </div>`);
 }
 
@@ -345,12 +337,12 @@ function logRangeHTML(){
       <label class="rg"><span>إلى</span>${dateFieldHTML('', S.logTo || '', 'data-logrange="to"')}</label>
     </div>`;
 }
-function logRowsHTML(){
-  const days = logDays();
+function logRowsHTML(all){
+  const days = all ? DB.days.slice().sort((a,b)=> a.date < b.date ? 1 : -1) : logDays();
   const t = dayTotals(days);
   return `
     <div class="stats">
-      ${statCard((logPeriod().from || logPeriod().to) ? 'كيلومترات الفترة' : 'كيلومترات السجل', money(t.km), '', 'كم')}
+      ${statCard(all ? 'كيلومترات السجل' : ((logPeriod().from || logPeriod().to) ? 'كيلومترات الفترة' : 'كيلومترات السجل'), money(t.km), '', 'كم')}
       ${statCard('أيام العمل', t.days, '', 'يوم')}
       ${statCard('إجمالي أوبر', money(t.uber))}
       ${statCard('صافي الربح', money(t.profit), 'green', '', 'hero')}
@@ -855,10 +847,6 @@ function expensesHTML(){
   const fx = ranged ? fixedIn(per.from, per.to) : fixedTotal();
   const vr = ranged ? varIn(per.from, per.to) : varTotal();
   const varRows = ranged ? DB.variable.filter(x => !x.date || (x.date >= per.from && x.date <= per.to)) : DB.variable;
-  const purchRows = varRows.filter(v => v.purch).slice().sort((a,b)=> a.date < b.date ? 1 : -1);
-  const varOnly = varRows.filter(v => !v.purch);
-  const purchTotal = Math.round(purchRows.reduce((a,v)=> a + varItemsTotal(v), 0) * 100) / 100;
-  const purchOpen = S.openPurch !== false;
   return `
     <div class="exp-sum">
       <div class="exp-sum-top"><span class="exp-sum-l">إجمالي مصاريف الفترة</span><b class="num exp-sum-v">${money(fx+vr)} <span class="egp">ج.م</span></b></div>
@@ -887,33 +875,12 @@ function expensesHTML(){
         <div class="between"><b>إجمالي الثابت</b><b class="num">${money(fx)} ج.م</b></div>
       </div>
       <button class="btn soft" data-act="addFixed">+ بند ثابت جديد</button>` : S.seg === 'var' ? `
-      <div class="purch-card">
-        <div class="purch-head" data-act="togglePurch">
-          <span class="purch-ic">${IC_CART}</span>
-          <span class="purch-ttl"><b>المشتريات</b><em>${purchRows.length} بند</em></span>
-          <b class="num purch-tot${purchTotal ? '' : ' z'}">${purchTotal ? money(purchTotal) : '\u2014'}</b>
-          <span class="chev ${purchOpen?'on':''}">▾</span>
-        </div>
-        ${purchOpen ? `<div class="purch-body">
-          ${purchRows.length ? `<div class="pgrid">${purchRows.map(v => {
-            const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
-            const cnt = purchCount(v);
-            return `<button class="pg-tile" data-act="purchSheet" data-id="${v.id}">
-              <span class="pg-ic">${expIconSvg(expIconKey(v.name, 'bag'), 22)}</span>
-              <span class="pg-n">${esc(v.name)}</span>
-              <b class="num pg-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
-              ${cnt > 1 ? `<em class="pg-c">${cnt} مرات</em>` : ''}
-            </button>`;
-          }).join('')}</div>` : '<div class="empty">مفيش بنود مشتريات</div>'}
-          <button class="btn sm soft purch-add" data-act="addPurch">+ بند مشتريات</button>
-        </div>` : ''}
-      </div>
       <div class="card">
-        ${varOnly.length ? `<div class="pgrid">${varOnly.slice().sort((a,b)=> (a.date||'') < (b.date||'') ? 1 : -1).map(v => {
+        ${varRows.length ? `<div class="pgrid">${varRows.slice().sort((a,b)=> (a.date||'') < (b.date||'') ? 1 : -1).map(v => {
           const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
           const cnt = purchCount(v);
           return `<button class="pg-tile" data-act="purchSheet" data-id="${v.id}">
-            <span class="pg-ic">${expIconSvg(v.icon || expIconKey(v.name), 22)}</span>
+            <span class="pg-ic">${expIconSvg(v.icon || expIconKey(v.name, v.purch ? 'bag' : undefined), 22)}</span>
             <span class="pg-n">${esc(v.name)}</span>
             <b class="num pg-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
             ${cnt > 1 ? `<em class="pg-c">${cnt} مرات</em>` : ''}
@@ -922,7 +889,10 @@ function expensesHTML(){
         <div class="hr-soft"></div>
         <div class="between"><b>إجمالي المتغير</b><b class="num">${money(vr)} ج.م</b></div>
       </div>
-      <button class="btn soft" data-act="addVar">+ مصروف متغير</button>` : ''}`;
+      <div class="row2">
+        <button class="btn soft" data-act="addVar">+ مصروف متغير</button>
+        <button class="btn soft" data-act="addPurch">+ بند مشتريات</button>
+      </div>` : ''}`;
 }
 function viewExpenses(){
   const q = new URLSearchParams(location.search);
@@ -2471,7 +2441,6 @@ document.addEventListener('click', e => {
   if (act === 'openExp') return openExp();
   if (act === 'openExpSeg') { S.seg = el.dataset.seg; return openExp(); }
   if (act === 'closeExp') return closeExp();
-  if (act === 'openLog') return openLog();
   if (act === 'closeLog') return closeLog();
   if (act === 'seg') {
     const k = el.dataset.s;
