@@ -246,8 +246,15 @@ function render(){
 }
 
 /* ================= اليوم + السجل (السجل نافذة منبثقة) ================= */
+/* سجل أوبر بيظهر بس في الشهر الحالي المفتوح — الشهر المقفول يختفي منه خالص */
+function logMonthOpen(){
+  const ms = workMonths();
+  const i = monthIdxNow();
+  return i === ms.length - 1 && !monthRange(i).to;
+}
 function viewDay(){
   viewToday();
+  if (!logMonthOpen()) return;
   viewEl.insertAdjacentHTML('beforeend', `
     <div class="card log-inline-card">
       <div class="log-body" id="logBody">${logRowsHTML(true)}</div>
