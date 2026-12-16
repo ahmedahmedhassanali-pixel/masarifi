@@ -1914,10 +1914,14 @@ function viewMaint(){
     if (srcC) moneyBlock += `<div class="mc-memo"><span>التاجر</span>${esc(srcC.name)}</div>`;
     const mchC = mechOf(it.k);
     if (mchC) moneyBlock += `<div class="mc-memo"><span>الصانيعي</span>${esc(mchC.name)}</div>`;
+    /* الرقم الوحيد على السطر المقفول = الكيلومتر المتبقي للتغيير */
+    const hdrKm = (o.kmLeft == null)
+      ? '\u2014'
+      : ((o.kmLeft < 0 ? '\u2212' : '') + money(Math.round(Math.abs(o.kmLeft))) + ' كم');
     return `<div class="mcard ${cls}${cardOpen(it.k) ? '' : ' collapsed'}">
         <div class="mc-head" data-act="toggleCard" data-k="${it.k}">
           <div class="mc-nmwrap"><div class="mc-nm"><span class="mc-ic">${itemIcon(it.k)}</span>${esc(itemName(it.k))}</div>${partsLine(it.k)}</div>
-          <b class="num sub-pr">${itemPrice(it.k) > 0 ? money(itemPrice(it.k)) : '\u2014'}</b>
+          <b class="num sub-pr">${hdrKm}</b>
           <div class="mc-acts">
             <span class="mc-chev">${IC_CHEV}</span>
             <button class="iact" data-act="editMaintItem" data-k="${it.k}" aria-label="تعديل">${IC_EDIT}</button>
@@ -1994,7 +1998,7 @@ function viewMaint(){
         </div>`;
       }).join('');
       return `<div class="mcard none${cardOpen(g.k) ? '' : ' collapsed'}">
-          <div class="mc-head" data-act="toggleCard" data-k="${g.k}"><div class="mc-nm"><span class="mc-ic">${IC_WRENCH}</span>${esc(g.name)}</div><div class="mc-acts"><span class="mc-chev">${IC_CHEV}</span></div></div>
+          <div class="mc-head" data-act="toggleCard" data-k="${g.k}"><div class="mc-nm"><span class="mc-ic">${IC_WRENCH}</span>${esc(g.name)}</div><b class="num sub-pr">${effShown < 0 ? '\u2212' + money(-effShown) : money(effShown)}</b><div class="mc-acts"><span class="mc-chev">${IC_CHEV}</span></div></div>
           <div class="mc-body">
           <div class="mc-money mc-money-top">
             <div class="mm-r kpi hero"><span>الإجمالي</span><b class="num">${money(Math.round(sum * 100) / 100)}</b></div>
