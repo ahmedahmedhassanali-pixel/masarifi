@@ -46,6 +46,13 @@ function closeModal(fromBack){
     try { history.back(); } catch(e){}
   }
 }
+/* استبدال شاشة بشاشة: بنشيل القديمة من غير history.back() عشان الـpopstate ميقفلش الجديدة */
+function dropModalDom(){
+  const m = document.getElementById('modalWrap');
+  const had = !!m;
+  if (m) m.remove();
+  return had;
+}
 function closeTopSheet(){
   const all = document.querySelectorAll('#app .drawer-wrap:not(#drawer)');
   if (!all.length) return false;
@@ -66,7 +73,7 @@ window.addEventListener('popstate', function(){
   }
 });
 function modal(title, html, onSave, saveLabel){
-  closeModal();
+  const hadSheet = dropModalDom();
   const wrap = document.createElement('div');
   wrap.className = 'drawer-wrap'; wrap.id = 'modalWrap';
   wrap.innerHTML = `
@@ -81,10 +88,10 @@ function modal(title, html, onSave, saveLabel){
     </div>`;
   document.getElementById('app').appendChild(wrap);
   wrap._onSave = onSave;
-  sheetHistoryPush();
+  if (!hadSheet) sheetHistoryPush();
 }
 function confirmSheet(title, yes){
-  closeModal();
+  const hadSheet = dropModalDom();
   const wrap = document.createElement('div');
   wrap.className = 'drawer-wrap'; wrap.id = 'modalWrap';
   wrap.innerHTML = `
@@ -98,7 +105,7 @@ function confirmSheet(title, yes){
     </div>`;
   document.getElementById('app').appendChild(wrap);
   wrap._onSave = () => { closeModal(); yes(); };
-  sheetHistoryPush();
+  if (!hadSheet) sheetHistoryPush();
 }
 function modalValues(w){ const o = {};
   w.querySelectorAll('[data-mk]').forEach(el => {
@@ -107,8 +114,8 @@ function modalValues(w){ const o = {};
   });
   return o; }
 
-function statCard(k, v, cls, suffix){
-  return `<div class="stat"><div class="k">${k}</div><div class="v ${cls||''}"><span class="num">${v}</span> <span class="egp">${suffix||'ج.م'}</span></div></div>`;
+function statCard(k, v, cls, suffix, cardCls){
+  return `<div class="stat${cardCls ? ' ' + cardCls : ''}"><div class="k">${k}</div><div class="v ${cls||''}"><span class="num">${v}</span> <span class="egp">${suffix||'ج.م'}</span></div></div>`;
 }
 
 /* أيقونتين المصاريف: دوسة على أي واحدة تفتح بنودها */
@@ -219,7 +226,7 @@ function openMonthsSheet(){
       <div class="ev-d">${i === cur ? 'الحالي' : ''}</div>
       <div class="ev-c">${i === cur ? '\u2713' : '\u2039'}</div></div>`;
   }).reverse().join('') || `<div class="empty">مفيش شهور مسجلة</div>`;
-  closeModal();
+  const hadSheetM = dropModalDom();
   const wrap = document.createElement('div');
   wrap.className = 'drawer-wrap'; wrap.id = 'modalWrap';
   wrap.innerHTML = `
@@ -235,7 +242,7 @@ function openMonthsSheet(){
     </div>`;
   document.getElementById('app').appendChild(wrap);
   syncSheetLock();
-  sheetHistoryPush();
+  if (!hadSheetM) sheetHistoryPush();
 }
 /* تغيير تاريخ بداية الشهر بيتطبق فورًا — من غير أي زرار */
 function applyMonthStart(start){
@@ -290,7 +297,7 @@ function logRowsHTML(){
       ${statCard((logPeriod().from || logPeriod().to) ? 'كيلومترات الفترة' : 'كيلومترات السجل', money(t.km), '', 'كم')}
       ${statCard('أيام العمل', t.days, '', 'يوم')}
       ${statCard('إجمالي أوبر', money(t.uber))}
-      ${statCard('صافي الربح', money(t.profit), 'green')}
+      ${statCard('صافي الربح', money(t.profit), 'green', '', 'hero')}
     </div>
     ${DB.days.some(d => d.date === todayISO()) ? `<div class="muted small" style="margin:0 0 10px">النهاردة لسه مفتوح — أي تعديل عليه بيتحفظ على طول.</div>` : ''}
     <div class="log-head"><span class="t">الأيام</span><em>${days.length}</em></div>
@@ -301,7 +308,7 @@ function logRowsHTML(){
         <div class="d"><b class="num">${dmy(d.date)}</b><span>${dayName(d.date)}</span></div>
         <div class="b">
           <div class="t"><b class="num">${money(c.km)}</b> كم <i>·</i> أوبر <b class="num">${money(d.uber)}</b></div>
-          <div class="s"><b class="num">${money(d.start)}</b> → <b class="num">${money(d.end)}</b></div>
+          <div class="s">العداد <span class="odo" dir="ltr"><b class="num">${money(d.start)}</b> → <b class="num">${money(d.end)}</b></span></div>
           <div class="s">زيوت وصيانة <b class="num">${money(c.maintTotal)}</b></div>
           <div class="s">بنزين وغاز بعد الخصم <b class="num">${money(c.fuelCost)}</b></div>
         </div>
@@ -875,17 +882,40 @@ function contactsOf(kind){
   if (!Array.isArray(DB.contacts[kind])) DB.contacts[kind] = [];
   return DB.contacts[kind];
 }
-/* كل أرقام جهة الاتصال (بيدعم القديم اللي كان رقم واحد) */
+/* مفتاح الرقم للمقارنة: 01001234567 = +20 100 123 4567 = 00201001234567 */
+function normPhone(p){
+  let d = String(p || '').replace(/[^\d+]/g, '').replace(/^\+/, '');
+  if (d.indexOf('00') === 0) d = d.slice(2);
+  if (d.length === 12 && d.indexOf('20') === 0) d = '0' + d.slice(2);
+  else if (d.length === 10 && d.indexOf('1') === 0) d = '0' + d;
+  return d;
+}
+/* كل أرقام جهة الاتصال (بيدعم القديم اللي كان رقم واحد) ومن غير تكرار */
 function contactPhones(c){
   if (!c) return [];
   const out = [];
-  if (Array.isArray(c.phones)) c.phones.forEach(p => { const t = String(p || '').trim(); if (t) out.push(t); });
-  const one = String(c.phone || '').trim();
-  if (one && out.indexOf(one) < 0) out.unshift(one);
-  return out.filter((p, i, a) => a.indexOf(p) === i);
+  const push = p => {
+    const t = String(p || '').trim();
+    if (!t) return;
+    const k = normPhone(t);
+    if (!k) return;
+    if (out.some(x => normPhone(x) === k)) return;
+    out.push(t);
+  };
+  if (Array.isArray(c.phones)) c.phones.forEach(push);
+  push(c.phone);
+  return out;
 }
 function setContactPhones(c, arr){
-  const list = (arr || []).map(p => String(p || '').trim()).filter(Boolean).filter((p, i, a) => a.indexOf(p) === i);
+  const list = [];
+  (arr || []).forEach(p => {
+    const t = String(p || '').trim();
+    if (!t) return;
+    const k = normPhone(t);
+    if (!k) return;
+    if (list.some(x => normPhone(x) === k)) return;
+    list.push(t);
+  });
   c.phones = list;
   c.phone = list[0] || '';
 }
@@ -900,7 +930,8 @@ function waLink(p){
 const IC_WA = '<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 1.8a8.2 8.2 0 1 1-4.2 15.2l-.4-.2-3 .8.8-2.9-.2-.4A8.2 8.2 0 0 1 12 3.8Z"/><path d="M9.3 7.4c-.2 0-.5.1-.7.4-.3.3-.8.9-.8 1.9s.8 2 1 2.2c.1.1 1.5 2.4 3.7 3.3 1.9.7 2.2.6 2.6.6.5 0 1.4-.6 1.6-1.2.2-.6.2-1 .1-1.1-.1-.1-.2-.2-.5-.3l-1.6-.8c-.2-.1-.4-.1-.6.1l-.6.8c-.1.1-.3.2-.5.1-.3-.1-1-.4-1.9-1.2-.7-.6-1.1-1.3-1.2-1.5-.1-.2 0-.3.1-.4l.4-.5c.1-.2.1-.3 0-.5l-.7-1.6c-.1-.3-.3-.3-.4-.3Z"/></svg>';
 
 const IC_CALL = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.2a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/></svg>';/* القايمة المجمّعة: صنايعية + تجار قطع غيار، وكل واحد معروف نوعه */
-function allContacts(){
+
+const IC_CHEV = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';function allContacts(){
   return contactsOf('mech').map(x => ({ id:x.id, name:x.name, phone:(contactPhones(x)[0] || ''), kind:'mech' }))
     .concat(contactsOf('parts').map(x => ({ id:x.id, name:x.name, phone:(contactPhones(x)[0] || ''), kind:'parts' })));
 }
@@ -972,10 +1003,14 @@ function fillContactFields(nm, ph){
   const nEl = document.querySelector('#modalWrap [data-mk="name"]');
   if (nEl && nm) nEl.value = nm;
   const list = (Array.isArray(ph) ? ph : (ph ? [ph] : [])).map(x => String(x || '').trim()).filter(Boolean);
-  list.forEach((p, i) => {
-    const mk = (i === 0) ? 'phone' : ('phone' + (i + 1));
-    let el = document.querySelector('#modalWrap [data-mk="' + mk + '"]');
-    if (!el && typeof addPhoneRow === 'function') { addPhoneRow(); el = document.querySelector('#modalWrap [data-mk="' + mk + '"]'); }
+  const slots = () => [...document.querySelectorAll('#phoneBox input[data-mk]')];
+  const seen = slots().map(i => normPhone(i.value)).filter(Boolean);
+  list.forEach(p => {
+    const k = normPhone(p);
+    if (!k || seen.indexOf(k) >= 0) return;   /* نفس الرقم متسجلش مرتين */
+    seen.push(k);
+    let el = slots().filter(i => !String(i.value || '').trim())[0];
+    if (!el) { addPhoneRow(); el = slots().filter(i => !String(i.value || '').trim())[0]; }
     if (el) el.value = p;
   });
 }
@@ -1032,8 +1067,21 @@ function contactSheet(kind, id){
         const phonesIn = [...document.querySelectorAll('#phoneBox input[data-mk]')].map(i => String(i.value || '').trim()).filter(Boolean);
         if (!nm) { toast('اكتب الاسم'); return false; }
         if (!phonesIn.length) { toast('اكتب الرقم'); return false; }
-        if (cur) { cur.name = nm; setContactPhones(cur, phonesIn); delete cur.note; }
-        else { const nc = { id: uid('p'), name: nm }; setContactPhones(nc, phonesIn); list.push(nc); }
+        const nmKey = nm.replace(/\s+/g, ' ').trim();
+        const same = list.filter(x => String(x.name || '').replace(/\s+/g, ' ').trim() === nmKey);
+        if (cur) {
+          cur.name = nm;
+          setContactPhones(cur, phonesIn);
+          delete cur.note;
+          /* لو فيه نسخة تانية بنفس الاسم: أرقامها تتنقل عليه وتتشال */
+          same.forEach(o => { if (o !== cur) { setContactPhones(cur, contactPhones(cur).concat(contactPhones(o))); DB.contacts[kind] = contactsOf(kind).filter(x => x !== o); } });
+        } else if (same.length) {
+          /* نفس الاسم موجود: بنضمّ الأرقام عليه بدل ما نعمل نسخة مكررة */
+          const one = same[0];
+          one.name = nm;
+          setContactPhones(one, contactPhones(one).concat(phonesIn));
+          same.slice(1).forEach(o => { setContactPhones(one, contactPhones(one).concat(contactPhones(o))); DB.contacts[kind] = contactsOf(kind).filter(x => x !== o); });
+        } else { const nc = { id: uid('p'), name: nm }; setContactPhones(nc, phonesIn); list.push(nc); }
         saveDB(); render(); toast('اتحفظ ✓');
       }, 'حفظ');
 }
@@ -1439,8 +1487,7 @@ function editMaintItemSheet(k){
         saveDB();
         const moneyChanged = Math.round(paidIn * 100) !== Math.round(paidWas * 100);
         if (moneyChanged) {
-          const rem = Math.round(((Number(maintEstimate()[k]) || 0) - paidIn) * 100) / 100;
-          toast('دفعت ' + money(paidIn) + (rem < 0 ? (' \u00b7 زيادة ' + money(-rem)) : (' \u00b7 المتبقي ' + money(rem))));
+          toast('اتسجل مدفوع \u2713 ' + money(paidIn));
         } else {
           toast(carA > 0 ? ('كل ' + money(km) + ' كم \u00b7 من عدّاد العربية ' + money(carA) + ' كم')
                          : ('كل ' + money(km) + ' كم \u00b7 من عدّاد الرحلة'));
@@ -1605,10 +1652,10 @@ function maintPaymentsInFor(from, to){
       }
       if (inAny || !firstStart || from !== firstStart) return;
     }
-    const k = maintItemKey(m.item) || maintGrpKey(m.item);
-    if (!k) return;   /* مش على بند → مش بتتحسب */
     if (String(m.note || '') === 'مرحّل') return;   /* فلوس معاه مش مدفوعة */
-    out.push({ key: k, name: String(m.item || '').trim(), amount: Number(m.amount) || 0, date: dt });
+    const k = maintItemKey(m.item) || maintGrpKey(m.item);
+    /* اللي مش على بند ولا على قسم بيتسجل 'other' — بيظهر في «دفعات غير مصنفة» */
+    out.push({ key: k || 'other', name: String(m.item || '').trim(), amount: Number(m.amount) || 0, date: dt });
   });
   return out;
 }
@@ -1790,6 +1837,9 @@ function itemIcon(k){
 }
 const IC_EDIT = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 const IC_TRASH = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
+/* الكروت مقفولة افتراضياً: بندوس على الكارت يتفتح، وبندوس تاني يتقفل */
+function cardOpen(id){ return !!(S.openCards && S.openCards[id]); }
+function toggleCard(id){ if (!S.openCards) S.openCards = {}; S.openCards[id] = !S.openCards[id]; render(); }
 function viewMaint(){
   const mc = maintMonthNow() || { est:{}, pays:[], rows:[], others:[], ownTotal:0, carry:0, estTotal:0, paidTotal:0, rem:0 };
   const est = mc.est || {}, due = maintDue(), items = maintItems(), pays = mc.pays || [];
@@ -1841,18 +1891,16 @@ function viewMaint(){
     const rem = Math.round((Number(ck.rem) || 0) * 100) / 100;
     const parts = Math.round((own - lab - filt) * 100) / 100;
     const carryRow = carryIn > 0
-      ? `<div class="mm-r carry"><span>مرحّل من الشهر السابق</span><b class="num">+${money(carryIn)}</b></div>` : '';
+      ? `<div class="mm-r carry note"><span>مرحّل من الشهر السابق</span><b class="num">+${money(carryIn)}</b></div>` : '';
     const remRow = rv => `<div class="mm-r"><span>المتبقي</span><b class="num ${rv < 0 ? 'neg' : ''}">${rv < 0 ? '\u2212' + money(-rv) : money(rv)}</b></div>`;
     const partsLbl = (pk > 0)
-      ? `${(lab > 0 || filt > 0 || carryIn > 0) ? 'القطعة' : 'الفعلي'} (${money(kmNow)} كم × ${money(pk)})`
-      : 'القطعة';
+      ? `${(lab > 0 || filt > 0 || carryIn > 0) ? 'حصة الكيلومتر' : 'الفعلي'} (${money(kmNow)} كم × ${money(pk)})`
+      : 'حصة الكيلومتر';
     let moneyBlock = `<div class="mc-money">
         ${parts > 0 ? `<div class="mm-r"><span>${partsLbl}</span><b class="num">${money(parts)}</b></div>` : ''}
         ${lab > 0 ? `<div class="mm-r"><span>مصناعية</span><b class="num">${money(lab)}</b></div>` : ''}
         ${filt > 0 ? `<div class="mm-r"><span>فلتر زيت</span><b class="num">${money(filt)}</b></div>` : ''}
         ${carryRow}
-        <div class="mm-r"><span>المدفوع</span><b class="num pd">${money(pd)}</b></div>
-        ${(parts > 0 || lab > 0 || filt > 0 || carryIn > 0 || pd > 0) ? remRow(rem) : ''}
       </div>`;
     moneyBlock = moneyBlock.replace(/<\/div>$/, `<div class="mm-r"><span>${dateLbl}</span><b class="num">${dateVal ? dmyy(dateVal) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div></div>`);
     if (memo) moneyBlock += `<div class="mc-memo"><span>ملاحظات</span>${esc(memo)}</div>`;
@@ -1860,16 +1908,20 @@ function viewMaint(){
     if (srcC) moneyBlock += `<div class="mc-memo"><span>التاجر</span>${esc(srcC.name)}</div>`;
     const mchC = mechOf(it.k);
     if (mchC) moneyBlock += `<div class="mc-memo"><span>الصانيعي</span>${esc(mchC.name)}</div>`;
-    return `<div class="mcard ${cls}">
-        <div class="mc-head">
+    return `<div class="mcard ${cls}${cardOpen(it.k) ? '' : ' collapsed'}">
+        <div class="mc-head" data-act="toggleCard" data-k="${it.k}">
           <div class="mc-nmwrap"><div class="mc-nm"><span class="mc-ic">${itemIcon(it.k)}</span>${esc(itemName(it.k))}</div>${partsLine(it.k)}</div>
+          <b class="num sub-pr">${itemPrice(it.k) > 0 ? money(itemPrice(it.k)) : '\u2014'}</b>
           <div class="mc-acts">
+            <span class="mc-chev">${IC_CHEV}</span>
             <button class="iact" data-act="editMaintItem" data-k="${it.k}" aria-label="تعديل">${IC_EDIT}</button>
           </div>
         </div>
+        <div class="mc-body">
         ${o.kmLeft == null ? '' : `<div class="mc-line"><div class="mc-big">${big}</div>${at}</div>
         <div class="mc-bar"><i class="${cls}" style="width:${pctOf(o)}%"></i></div>`}
         ${moneyBlock}
+        </div>
       </div>`;
   };
   const groupBlock = g => {
@@ -1886,14 +1938,24 @@ function viewMaint(){
       const kidsRem = Math.round(kids.reduce((a,x) => a + (Number((carryMap[x.k]||{}).rem) || 0), 0) * 100) / 100;
       /* الفعلي المعروض = مجموع حصص البنود (عشان السطور تطلع صح مهما كانت معدلات البنود) */
       const kidsParts = Math.round((kids.reduce((a,x) => a + (Number((carryMap[x.k]||{}).own) || 0), 0) - labAll) * 100) / 100;
-      const effShown = kidsParts;
+      /* «الفعلي» شامل المصناعية (مسافة × سعر + مصناعية) — رقم واحد والحساب مقفول:
+         الفعلي + المرحّل − المدفوع = المتبقي */
+      const effShown = Math.round((kidsParts + labAll) * 100) / 100;
       const effLbl = Math.abs(kidsParts - sum) < 0.01
-        ? `الفعلي (${money(kmv2)} كم × ${money(rate)} = ${money(sum)})`
+        ? (labAll > 0
+            ? `الفعلي (${money(kmv2)} كم × ${money(rate)} = ${money(sum)} + مصناعية ${money(labAll)})`
+            : `الفعلي (${money(kmv2)} كم × ${money(rate)} = ${money(sum)})`)
         : 'الفعلي (مجموع البنود)';
       const kidsCarry = Math.round(kids.reduce((a,x) => a + (Number((carryMap[x.k]||{}).carry) || 0), 0) * 100) / 100;
       const kidsPaid = Math.round(kids.reduce((a,x) => a + (Number((carryMap[x.k]||{}).paid) || 0), 0) * 100) / 100;
       const grpPaid = Math.round((paidAll - kidsPaid) * 100) / 100;
-      const left = kidsRem;
+      /* دفعات الشهر اللي على اسم القسم نفسه أو على اسم بند مش موجود — سطر عشان متبقاش مختفية */
+      const paysCard = Array.isArray(mc.pays) ? mc.pays : [];
+      const orphans = Math.round(paysCard
+        .filter(p => p.key === 'maint' || p.key === 'other')
+        .reduce((a,p) => a + (Number(p.amount) || 0), 0) * 100) / 100;
+      /* المتبقي = الفعلي + المرحّل − (المدفوع + دفعات غير مصنفة) */
+      const left = Math.round((kidsRem - orphans) * 100) / 100;
       const pct = (kidsParts + labAll) > 0 ? Math.max(0, Math.min(100, Math.round(paidAll / (kidsParts + labAll) * 100))) : (paidAll > 0 ? 100 : 0);
       const subs = kids.map(x => {
         const lpx = lastPayDate(x.k);
@@ -1908,6 +1970,7 @@ function viewMaint(){
         return `<div class="sub-r">
           <div class="sub-top">
             <span class="sub-n"><span class="mc-ic">${itemIcon(x.k)}</span>${esc(itemName(x.k))}</span>
+            <b class="num sub-pr">${itemPrice(x.k) > 0 ? money(itemPrice(x.k)) : '\u2014'}</b>
             <button class="iact sm" data-act="editMaintItem" data-k="${x.k}" aria-label="تعديل">${IC_EDIT}</button>
           </div>${partsLine(x.k)}
           <div class="sub-amt"><span class="sub-lbl">سعر القطعة</span><b class="num">${itemPrice(x.k) > 0 ? money(itemPrice(x.k)) : '\u2014'}</b></div>
@@ -1917,20 +1980,18 @@ function viewMaint(){
           <div class="sub-amt"><span class="sub-lbl">العداد القادم للتغيير</span><b class="num">${(due.out[x.k] || {}).nextOdo == null ? '\u2014' : money(Math.round(due.out[x.k].nextOdo)) + ' كم'}</b></div>
           <div class="sub-amt"><span class="sub-lbl">${dl}</span><b class="num sub-date">${dv ? dmyy(dv) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div>${mmx ? `<div class="sub-memo"><span class="sub-lbl">ملاحظات</span>${esc(mmx)}</div>` : ''}${srcOf(x.k) ? `<div class="sub-memo"><span class="sub-lbl">التاجر</span>${esc(srcOf(x.k).name)}</div>` : ''}${mechOf(x.k) ? `<div class="sub-memo"><span class="sub-lbl">الصانيعي</span>${esc(mechOf(x.k).name)}</div>` : ''}</div>`;
       }).join('');
-      return `<div class="mcard none">
-          <div class="mc-head"><div class="mc-nm"><span class="mc-ic">${IC_WRENCH}</span>${esc(g.name)}</div></div>
-          <div class="mc-bar"><i style="width:${pct}%"></i></div>
+      return `<div class="mcard none${cardOpen(g.k) ? '' : ' collapsed'}">
+          <div class="mc-head" data-act="toggleCard" data-k="${g.k}"><div class="mc-nm"><span class="mc-ic">${IC_WRENCH}</span>${esc(g.name)}</div><div class="mc-acts"><span class="mc-chev">${IC_CHEV}</span></div></div>
+          <div class="mc-body">
           <div class="mc-money mc-money-top">
-            <div class="mm-r"><span>${effLbl}</span><b class="num">${money(effShown)}</b></div>
-            ${labAll > 0 ? `<div class="mm-r"><span>مصناعية البنود</span><b class="num">${money(labAll)}</b></div>` : ''}
-            ${kidsCarry > 0 ? `<div class="mm-r carry"><span>مرحّل من الشهر السابق</span><b class="num">+${money(kidsCarry)}</b></div>` : ''}
-            <div class="mm-r"><span>المدفوع</span><b class="num pd">${money(paidAll)}</b></div>
-            ${grpPaid > 0 ? `<div class="mm-r"><span>منه مدفوع على القسم مباشرة</span><b class="num">${money(grpPaid)}</b></div>` : ''}
-            <div class="mm-r"><span>المتبقي</span><b class="num${left < 0 ? ' neg' : ''}">${left < 0 ? '\u2212' + money(-left) : money(left)}</b></div>
-            ${lastPayDate(g.k) ? `<div class="mm-r"><span>آخر دفعة</span><b class="num">${dmyy(lastPayDate(g.k))}</b></div>` : ''}
+            <div class="mm-r kpi hero"><span class="mm-k">الفعلي</span><span class="mm-l">${effLbl}</span><b class="num">${money(effShown)}</b></div>
+            ${kidsCarry > 0 ? `<div class="mm-r carry note"><span>مرحّل من الشهر السابق</span><b class="num">+${money(kidsCarry)}</b></div>` : ''}
+            ${orphans > 0 ? `<div class="mm-r note"><span>دفعات غير مصنفة <i class="paynote">مش على بند</i></span><b class="num">${money(orphans)}</b></div>` : ''}
+            ${lastPayDate(g.k) ? `<div class="mm-r note"><span>آخر دفعة</span><b class="num">${dmyy(lastPayDate(g.k))}</b></div>` : ''}
           </div>
-          <div class="mc-subs">${subs}</div>
-        </div>`;
+          </div>
+        </div>
+        <div class="mc-subs mitems${cardOpen(g.k) ? '' : ' collapsed'}">${subs}</div>`;
     }
     return `<div class="glab"><span>${esc(g.name)}</span></div>` + kids.map(itemCard).join('');
   };
@@ -1973,7 +2034,7 @@ function viewResult(){
       <div style="display:flex;gap:16px;margin-top:8px;font-size:13.5px;opacity:.9">
         <button class="mini-chip" data-act="openExpSeg" data-seg="fixed">ثابتة ${money(r.fixed)} ‹</button><button class="mini-chip" data-act="openExpSeg" data-seg="var">متغيرة ${money(r.variable)} ‹</button>
       </div>
-      <div class="tiny" style="margin-top:8px;opacity:.85">${r.months ? `الثابت ${r.months} مرة · يوم 1` : 'الثابت مش داخل الفترة'}${r.undated ? ` · ${r.undated} بند بدون تاريخ` : ''}</div>
+      <div class="tiny" style="margin-top:8px;opacity:.85">${r.months ? `الثابت ${r.months} مرة` : 'الثابت مش داخل الفترة'}${r.undated ? ` · ${r.undated} بند بدون تاريخ` : ''}</div>
     </div>
     <div class="card" style="background:${r.diff>=0?'#F3FBF6':'#FFF6F5'};border-color:${r.diff>=0?'#CFE9DA':'#F6D2CE'}">
       <div class="between">
@@ -2055,8 +2116,8 @@ function viewDebts(){
         <div class="item" data-act="editDebt" data-id="${x.id}">
           <div class="avatar red">${esc((x.name||'?').slice(0,1))}</div>
           <div class="stack" style="flex:1"><div class="t">${esc(x.name)}</div>
-            <div class="s">${x.due ? 'موعد السداد: ' + esc(x.due) : 'بدون موعد'}</div></div>
-          <b class="num">${money(x.amount)}</b>
+            <div class="s">${(Number(x.paid) || 0) > 0 ? 'دفعت ' + money(Number(x.paid) || 0) + ' من ' + money(Number(x.amount) || 0) : (x.due ? 'موعد السداد: ' + esc(x.due) : 'بدون موعد')}</div></div>
+          <b class="num">${money(debtRemaining(x))}</b>
           <button class="iact" data-act="editDebt" data-id="${x.id}" aria-label="تعديل">${IC_EDIT}</button>
           <button class="del" data-act="delDebt" data-id="${x.id}">✕</button>
         </div>`).join('')}
@@ -2156,10 +2217,11 @@ document.addEventListener('click', e => {
   }
   if (act === 'addDebt') return modal('دين جديد', `
       <div class="field"><label>الاسم</label><input class="input" data-mk="name"></div>
-      <div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount"></div>
+      <div class="grid2"><div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount"></div>
+      <div class="field"><label>المدفوع منه</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="0"></div></div>
       <div class="field" style="margin-bottom:0"><label>موعد السداد</label><input class="input" data-mk="due"></div>`,
       v => { if (!v.name) { toast('اكتب الاسم'); return false; }
-        DB.debts.push({ id:uid('t'), name:v.name, amount:Number(v.amount)||0, due:v.due });
+        DB.debts.push({ id:uid('t'), name:v.name, amount:Number(v.amount)||0, paid:Number(v.paid)||0, due:v.due });
         saveDB(); toast('تمت الإضافة ✓'); render(); });
   if (act === 'editFixed') {
     const f = DB.fixed.find(x => x.id === el.dataset.id);
@@ -2222,10 +2284,11 @@ document.addEventListener('click', e => {
     if (!t) return;
     return modal('تعديل دين', `
       <div class="field"><label>الاسم</label><input class="input" data-mk="name" value="${esc(t.name)}"></div>
-      <div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(t.amount)}"></div>
+      <div class="grid2"><div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(t.amount)}"></div>
+      <div class="field"><label>المدفوع منه</label><input class="input" type="text" inputmode="decimal" data-mk="paid" value="${esc(Number(t.paid) || 0)}"></div></div>
       <div class="field" style="margin-bottom:0"><label>موعد السداد</label><input class="input" data-mk="due" value="${esc(t.due||'')}"></div>`,
       v => { if (!v.name) { toast('اكتب الاسم'); return false; }
-        t.name = v.name; t.amount = Number(v.amount)||0; t.due = v.due;
+        t.name = v.name; t.amount = Number(v.amount)||0; t.paid = Number(v.paid)||0; t.due = v.due;
         saveDB(); toast('تم التعديل ✓'); render(); });
   }
   if (act === 'delFixed') return confirmSheet('احذف البند؟', () => {
@@ -2287,7 +2350,7 @@ document.addEventListener('click', e => {
       return !!((nm && it === nm) || (it && maintItemKey(it) === k));
     });
     const sum = gone.reduce((a,m) => a + (Number(m.amount) || 0), 0);
-    return confirmSheet('احذف ' + nm + '؟' + (sum ? ' — دفعاته (' + money(sum) + ') هتفضل محسوبة كدفعات غير مصنفة' : ''), () => {
+    return confirmSheet('احذف ' + nm + '؟' + (sum ? ' — دفعاته (' + money(sum) + ') هتفضل محفوظة وتظهر في سطر «دفعات غير مصنفة»' : ''), () => {
       const cu = maintCustom().filter(x => x.k === k)[0];
       if (cu) DB.settings.maintItems = (DB.settings.maintItems || []).filter(x => x.k !== k);
       else {
@@ -2348,6 +2411,7 @@ document.addEventListener('click', e => {
     if (l) l.style.display = 'none';
     return;
   }
+  if (act === 'toggleCard') { toggleCard(el.dataset.k); return; }
   if (act === 'addPhoneRow') { addPhoneRow(); return; }
   if (act === 'pasteContact') {
     const w = document.getElementById('pasteWrap');
@@ -2634,6 +2698,9 @@ function boot(){
   new MutationObserver(syncSheetLock).observe(drawer, { attributes: true, attributeFilter: ['hidden'] });
   syncSheetLock();
   const q = new URLSearchParams(location.search);
+  /* شكل B هو المعتمد افتراضيًا — والباراميتر ?theme= بيفتح نسخ تانية للتجربة */
+  const th = q.get('theme') || 'b';
+  if (th === 'a' || th === 'b' || th === 'c' || th === 'd') document.documentElement.classList.add('theme-' + th);
   if (q.get('demo') === 'menu') drawer.hidden = false;
   /* مفيش نسخ تلقائية: التنزيل بإيده، والتطبيق بس بيفكّره */
   try { localStorage.removeItem('masarifi.daily.v1'); } catch(e){}

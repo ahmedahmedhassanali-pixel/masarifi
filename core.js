@@ -347,11 +347,10 @@ function maintPaidFor(from, to){
       if (inAny || !firstStart || from !== firstStart) return;
     }
     const a = Number(m.amount)||0;
-    const key = keyFor(m.item) || grpFor(m.item);
-    /* الدفعات اللي مش على بند مش بتتحسب خالص */
-    if (!key) return;
     /* «مرحّل» = فلوس معاه مش مدفوعة — بتظهر في المتبقي بس */
     if (String(m.note || '') === 'مرحّل') return;
+    /* اللي مش على بند ولا قسم بيتحسب 'other' — بيدخل في المدفوع وفي «دفعات غير مصنفة» */
+    const key = keyFor(m.item) || grpFor(m.item) || 'other';
     out[key] = (out[key]||0) + a;
     out.total += a;
   });
@@ -413,7 +412,20 @@ function monthFirsts(from, to){
   }
   return out;
 }
-function fixedIn(from, to){ return fixedTotal() * monthFirsts(from, to).length; }
+/* عدد شهور الشغل اللي بتتقاطع مع الفترة: الثابت بيتحسب مرة لكل شهر شغل مهما كانت بدايته */
+function workMonthsIn(from, to){
+  const ms = workMonths();
+  if (!from || !to) return ms.length ? 1 : 0;
+  let n = 0;
+  for (let i = 0; i < ms.length; i++){
+    const r = monthRange(i);
+    const s0 = r.from || ms[i].start;
+    const e0 = r.to || todayISO();
+    if (e0 >= from && s0 <= to) n++;
+  }
+  return n;
+}
+function fixedIn(from, to){ return fixedTotal() * workMonthsIn(from, to); }
 function varIn(from, to){
   const ms = workMonths();
   const firstStart = ms.length ? ms[0].start : '';
@@ -430,10 +442,12 @@ function reportRange(from, to){
   const expenses = fx + vr;
   return { t, fixed: fx, variable: vr, expenses, diff: t.profit - expenses,
            count: days.length, from, to, undated: undatedCount(),
-           months: monthFirsts(from, to).length };
+           months: workMonthsIn(from, to) };
 }
 
-function debtsTotal(){ return DB.debts.reduce((a,d)=> a + (Number(d.amount)||0), 0); }
+/* المتبقي في الدين = المبلغ − اللي اتدفع منه */
+function debtRemaining(d){ return Math.round(((Number(d && d.amount) || 0) - (Number(d && d.paid) || 0)) * 100) / 100; }
+function debtsTotal(){ return DB.debts.reduce((a,d)=> a + debtRemaining(d), 0); }
 
 /* ---------- تنسيق ---------- */
 /* ---------- تنسيق ---------- */
