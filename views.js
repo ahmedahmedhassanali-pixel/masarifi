@@ -886,6 +886,29 @@ function expPeriodTotal(){
   const ranged = !!(per.from && per.to);   /* المصاريف بتتبع الشهر المختار في «اليوم» */
   return ranged ? (fixedIn(per.from, per.to) + varIn(per.from, per.to)) : (fixedTotal() + varTotal());
 }
+function monthKeyNow(){ const p = periodGet(); const d = (p && p.from) ? p.from : todayISO(); return String(d).slice(0,7); }
+function fixedPaid(f, mk){ const list = Array.isArray(f.paidMonths) ? f.paidMonths : null; if (list) return list.indexOf(mk) >= 0; return !!f.paid && mk === monthKeyNow(); }
+function setFixedPaid(f, mk, on){
+  if (!Array.isArray(f.paidMonths)) f.paidMonths = [];
+  const i = f.paidMonths.indexOf(mk);
+  if (on && i < 0) f.paidMonths.push(mk);
+  if (!on && i >= 0) f.paidMonths.splice(i, 1);
+  f.paid = on;
+  saveDB();
+}
+function fixedSheet(id){
+  const f = DB.fixed.find(x => x.id === id);
+  if (!f) return;
+  const mk = monthKeyNow();
+  const paid = fixedPaid(f, mk);
+  return modal(f.name, `
+    <div class="pg-sum"><span>المبلغ الشهري</span><b class="num">${money(f.amount)} ج.م</b></div>
+    <div class="pg-sum" style="margin-top:8px"><span>الشهر</span><b>${AR_MONTHS[Number(mk.slice(5,7))-1]} ${mk.slice(0,4)}</b></div>
+    <div style="margin-top:12px"><button class="btn sm ${paid ? 'ghost' : 'soft'}" data-act="fixedPayToggle" data-id="${f.id}">${paid ? 'رجّعه لسه' : 'علّمه مدفوع ✓'}</button></div>
+    <div style="margin-top:10px"><button class="btn sm ghost" data-act="editFixed" data-id="${f.id}">تعديل البند (الاسم والأيقونة)</button></div>`,
+    null, 'تمام',
+    () => { confirmSheet('احذف بند ' + esc(f.name) + '؟', () => { DB.fixed = DB.fixed.filter(x => x.id !== f.id); saveDB(); render(); toast('اتشال'); }); });
+}
 function expensesHTML(){
   const per = periodGet();
   const ranged = !!(per.from && per.to);   /* المصاريف بتتبع الشهر المختار في «اليوم» */
@@ -905,20 +928,15 @@ function expensesHTML(){
     </div>
     ${S.seg === 'fixed' ? `
       <div class="card">
-        ${DB.fixed.length ? '' : '<div class="empty">مفيش بنود ثابتة</div>'}
-        ${DB.fixed.map((f,i) => `
-          <div class="item" data-act="editFixed" data-id="${f.id}">
-            <button class="chk ${f.paid?'on':''}" data-act="toggleFixed" data-id="${f.id}" data-i="${i}">
-              ${f.paid ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg>' : ''}
-            </button>
-            <span class="row-ic">${expIconSvg(expIconKey(f.name))}</span>
-            <div class="stack" style="flex:1">
-              <div class="t">${esc(f.name)}</div>
-              <div class="s">${f.paid ? 'مدفوع' : 'لسه'} · كل شهر${f.date ? ' · ' + dmy(f.date) : ''}</div>
-            </div>
-            <b class="num">${money(f.amount)}</b>
-            <button class="iact" data-act="editFixed" data-id="${f.id}" aria-label="تعديل">${IC_EDIT}</button>
-          </div>`).join('')}
+        ${DB.fixed.length ? `<div class="pgrid">${DB.fixed.map(f => {
+          const paid = fixedPaid(f, monthKeyNow());
+          return `<button class="pg-tile fx-tile${paid ? ' paid' : ''}" data-act="fixedSheet" data-id="${f.id}">
+            <span class="pg-ic fx-ic">${expIconSvg(f.icon || expIconKey(f.name), 22)}${paid ? '<i class="fx-chk"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></i>' : ''}</span>
+            <span class="pg-n">${esc(f.name)}</span>
+            <b class="num pg-v">${money(f.amount)}</b>
+            <em class="pg-c fx-st">${paid ? 'مدفوع' : 'لسه'}</em>
+          </button>`;
+        }).join('')}</div>` : '<div class="empty">مفيش بنود ثابتة</div>'}
         <div class="hr-soft"></div>
         <div class="between"><b>إجمالي الثابت</b><b class="num">${money(fx)} ج.م</b></div>
       </div>
@@ -2505,8 +2523,16 @@ document.addEventListener('click', e => {
   }
   if (act === 'toggleFixed') {
     const f = DB.fixed.find(x => x.id === el.dataset.id) || DB.fixed[Number(el.dataset.i)];
-    if (f) { f.paid = !f.paid; saveDB(); toast(f.paid ? 'مدفوع ✓' : 'اتشال'); render(); }
+    if (f) { const mk = monthKeyNow(); const on = !fixedPaid(f, mk); setFixedPaid(f, mk, on); toast(on ? 'مدفوع ✓' : 'اتشال'); render(); }
     return;
+  }
+  if (act === 'fixedSheet') return fixedSheet(el.dataset.id);
+  if (act === 'fixedPayToggle') {
+    const f = DB.fixed.find(x => x.id === el.dataset.id);
+    if (!f) return;
+    const mk = monthKeyNow(); const on = !fixedPaid(f, mk);
+    setFixedPaid(f, mk, on); toast(on ? 'مدفوع ✓' : 'رجّعه لسه'); render();
+    return fixedSheet(f.id);
   }
   if (act === 'addDebt') return modal('دين جديد', `
       <div class="field"><label>الاسم</label><input class="input" data-mk="name"></div>
@@ -2522,9 +2548,10 @@ document.addEventListener('click', e => {
     return modal('تعديل بند', `
       <div class="field"><label>البند</label><input class="input" data-mk="name" value="${esc(f.name)}"></div>
       <div class="grid2"><div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(f.amount)}"></div>
-      <div class="field"><label>التاريخ</label>${dateFieldHTML('date', f.date || todayISO())}</div></div>`,
+      <div class="field"><label>التاريخ</label>${dateFieldHTML('date', f.date || todayISO())}</div></div>
+      ${iconPickHTML(f.icon || expIconKey(f.name))}`,
       v => { if (!v.name) { toast('اكتب اسم البند'); return false; }
-        f.name = v.name; f.amount = Number(v.amount)||0; f.date = v.date || f.date; saveDB(); toast('تم التعديل ✓'); render(); },
+        f.name = v.name; f.amount = Number(v.amount)||0; f.date = v.date || f.date; if (v.icon) f.icon = v.icon; saveDB(); toast('تم التعديل ✓'); render(); },
       'حفظ',
       () => { DB.fixed = DB.fixed.filter(x => x.id !== f.id); saveDB(); toast('تم الحذف'); render(); });
   }
