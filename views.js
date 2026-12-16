@@ -118,6 +118,27 @@ function confirmSheet(title, yes){
   if (!hadSheet) sheetHistoryPush();
 }
 /* شيت المشتريات: كل مرة بتنزل لوحدها بتاريخها */
+function purchFolder(){
+  const per = periodGet(); const ranged = !!(per.from && per.to);
+  const rows = (ranged ? DB.variable.filter(x => !x.date || (x.date >= per.from && x.date <= per.to)) : DB.variable)
+    .filter(v => v.purch).slice().sort((a,b)=> (a.date||'') < (b.date||'') ? 1 : -1);
+  const tot = Math.round(rows.reduce((a,v)=> a + (ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v)), 0) * 100) / 100;
+  return modal('المشتريات', `
+    <div class="pg-sum"><span>الإجمالي</span><b class="num">${money(tot)} ج.م</b></div>
+    <div class="pgrid" style="margin-top:10px">
+      ${rows.map(v => {
+        const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
+        const cnt = purchCount(v);
+        return `<button class="pg-tile" data-act="purchSheet" data-id="${v.id}">
+          <span class="pg-ic">${expIconSvg(v.icon || expIconKey(v.name, 'bag'), 22)}</span>
+          <span class="pg-n">${esc(v.name)}</span>
+          <b class="num pg-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
+          ${cnt > 1 ? `<em class="pg-c">${cnt} مرات</em>` : ''}
+        </button>`;
+      }).join('') || '<div class="empty">مفيش بنود مشتريات</div>'}
+    </div>
+    <div style="margin-top:12px"><button class="btn sm soft" data-act="addPurch">+ بند مشتريات</button></div>`, null, 'تمام');
+}
 function purchSheet(id){
   const v0 = DB.variable.find(x => x.id === id);
   if (!v0) return;
@@ -225,10 +246,6 @@ function viewDay(){
   S.seg = S.seg || 'fixed';
   viewEl.insertAdjacentHTML('beforeend', `
     <div class="card log-inline-card">
-      <div class="log-inline-top">
-        <div class="log-inline-h">سجل أوبر</div>
-        <em class="log-inline-n">${DB.days.length} يوم</em>
-      </div>
       <div class="log-body" id="logBody">${logRowsHTML(true)}</div>
     </div>`);
 }
@@ -353,6 +370,9 @@ function logRowsHTML(all){
       const c = calcDay(d);
       return `<div class="day-row" data-act="editDay" data-date="${d.date}">
         <div class="d"><b class="num">${dmy(d.date)}</b><span>${dayName(d.date)}</span></div>
+        <button class="pen" data-act="editDay" data-date="${d.date}" aria-label="تعديل">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+        </button>
         <div class="b">
           <div class="t"><b class="num">${money(c.km)}</b> كم <i>·</i> أوبر <b class="num">${money(d.uber)}</b></div>
           <div class="s">العداد <span class="odo" dir="ltr"><b class="num">${money(d.start)}</b> → <b class="num">${money(d.end)}</b></span></div>
@@ -360,9 +380,6 @@ function logRowsHTML(all){
           <div class="s">بنزين وغاز بعد الخصم <b class="num">${money(c.fuelCost)}</b></div>
         </div>
         <div class="p ${c.profit>=0?'pos':'neg'}"><span class="num">${money(c.profit)}</span></div>
-        <button class="pen" data-act="editDay" data-date="${d.date}" aria-label="تعديل">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
-        </button>
         <button class="del" data-act="delDay" data-date="${d.date}">✕</button>
       </div>`;
     }).join('')}
@@ -847,6 +864,9 @@ function expensesHTML(){
   const fx = ranged ? fixedIn(per.from, per.to) : fixedTotal();
   const vr = ranged ? varIn(per.from, per.to) : varTotal();
   const varRows = ranged ? DB.variable.filter(x => !x.date || (x.date >= per.from && x.date <= per.to)) : DB.variable;
+  const purchRows = varRows.filter(v => v.purch);
+  const varOnly = varRows.filter(v => !v.purch);
+  const purchTotal = Math.round(purchRows.reduce((a,v)=> a + (ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v)), 0) * 100) / 100;
   return `
     <div class="exp-sum">
       <div class="exp-sum-top"><span class="exp-sum-l">إجمالي مصاريف الفترة</span><b class="num exp-sum-v">${money(fx+vr)} <span class="egp">ج.م</span></b></div>
@@ -876,11 +896,18 @@ function expensesHTML(){
       </div>
       <button class="btn soft" data-act="addFixed">+ بند ثابت جديد</button>` : S.seg === 'var' ? `
       <div class="card">
-        ${varRows.length ? `<div class="pgrid">${varRows.slice().sort((a,b)=> (a.date||'') < (b.date||'') ? 1 : -1).map(v => {
+        ${varRows.length ? `<div class="pgrid">
+          ${purchRows.length ? `<button class="pg-tile pg-folder" data-act="purchFolder">
+            <span class="pg-ic">${IC_CART}</span>
+            <span class="pg-n">المشتريات</span>
+            <b class="num pg-v${purchTotal ? '' : ' z'}">${purchTotal ? money(purchTotal) : '\u2014'}</b>
+            <em class="pg-c">${purchRows.length} بند</em>
+          </button>` : ''}
+          ${varOnly.slice().sort((a,b)=> (a.date||'') < (b.date||'') ? 1 : -1).map(v => {
           const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
           const cnt = purchCount(v);
           return `<button class="pg-tile" data-act="purchSheet" data-id="${v.id}">
-            <span class="pg-ic">${expIconSvg(v.icon || expIconKey(v.name, v.purch ? 'bag' : undefined), 22)}</span>
+            <span class="pg-ic">${expIconSvg(v.icon || expIconKey(v.name), 22)}</span>
             <span class="pg-n">${esc(v.name)}</span>
             <b class="num pg-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
             ${cnt > 1 ? `<em class="pg-c">${cnt} مرات</em>` : ''}
@@ -2581,6 +2608,7 @@ document.addEventListener('click', e => {
         DB.fixed.push({ id:uid('f'), name:v.name, amount:Number(v.amount)||0, paid:false, date:v.date || todayISO() });
         saveDB(); toast('تمت الإضافة ✓'); render(); });
   if (act === 'togglePurch') { S.openPurch = !(S.openPurch !== false); return render(); }
+  if (act === 'purchFolder') return purchFolder();
   if (act === 'purchSheet') return purchSheet(el.dataset.id);
   if (act === 'editPurchEntry') {
     const v0 = DB.variable.find(x => x.id === el.dataset.id);
