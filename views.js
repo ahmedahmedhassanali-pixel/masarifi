@@ -88,11 +88,11 @@ function modal(title, html, onSave, saveLabel, onDelete){
   wrap.innerHTML = `
     <div class="drawer-bg"></div>
     <div class="sheet">
-      <div class="sheet-h"><span>${esc(title)}</span>${onDelete ? `<button class="sheet-trash" data-act="modalDelete" aria-label="حذف">${IC_TRASH}</button>` : ''}</div>
+      <div class="sheet-h"><span>${esc(title)}</span>${onDelete ? '<button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button>' : ''}</div>
       <div class="sheet-b">${html}</div>
       <div class="btn-row" style="margin-top:6px">
         <button class="btn" data-act="modalSave">${esc(saveLabel||'حفظ')}</button>
-        <button class="btn ghost" data-act="closeModal">إلغاء</button>
+        ${onDelete ? '<button class="btn ghost" data-act="modalDelete">مسح</button>' : '<button class="btn ghost" data-act="closeModal">إلغاء</button>'}
       </div>
     </div>`;
   document.getElementById('app').appendChild(wrap);

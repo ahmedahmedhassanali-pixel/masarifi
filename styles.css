@@ -1578,3 +1578,7 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .fx-tile.paid .pg-ic{color:#3FCE97}
 .fx-tile.paid .fx-st{color:#3FCE97;font-weight:800}
 .fx-tile .fx-st{color:#8FA0A8}
+.sheet-x{flex:0 0 auto;display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:12px;background:transparent;color:#93A5AD;font-size:20px;line-height:1;font-weight:700;cursor:pointer}
+.sheet-x:active{background:#20262A}
+.theme-k .sheet-x{color:#93A5AD}
+.theme-k .sheet-x:active{background:#20262A}
