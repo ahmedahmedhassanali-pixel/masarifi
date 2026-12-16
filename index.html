@@ -11,7 +11,17 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=109">
 <link rel="stylesheet" href="styles.css">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="build" content="v174">
+<meta name="build" content="v175">
+<style>html{background:#0B0D0E}html.theme-a,html.theme-c,html.theme-d{background:#F4F7F6}</style>
+<script>
+/* الثيم يتحدد قبل أول رسم — مفيش وميض للون القديم */
+(function(){try{
+  var th=(new URLSearchParams(location.search)).get('theme')||'k';
+  var de=document.documentElement;
+  if(th==='k'){de.classList.add('theme-b');de.classList.add('theme-k');}
+  else if(th==='a'||th==='b'||th==='c'||th==='d'){de.classList.add('theme-'+th);}
+}catch(e){}})();
+</script>
 <script>
 /* التسجيل يبدأ فورًا مش بعد load: عشان الكاش يتعمل حتى لو التحميل اتقطع */
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
@@ -104,7 +114,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     <aside class="drawer">
       <div class="drawer-head">
         <div class="drawer-title">مصاريفي وأوبر</div>
-        <button class="drawer-ver" id="verBtn" type="button" title="تحديث">الإصدار 1 · <span id="verBuild">v174</span> · تحديث</button>
+        <button class="drawer-ver" id="verBtn" type="button" title="تحديث">الإصدار 1 · <span id="verBuild">v175</span> · تحديث</button>
         <div class="drawer-store" id="storeMeter"></div>
       </div>
       <a class="drawer-item" href="#/backup"><span>نسخة احتياطية و Excel</span><em>‹</em></a>

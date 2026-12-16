@@ -836,9 +836,10 @@ const EXP_IC = {
   water: '<path d="M12 3.4c3.2 3.6 5.4 6.2 5.4 9.2A5.4 5.4 0 0 1 6.6 12.6c0-3 2.2-5.6 5.4-9.2Z"/><path d="M9.8 13.4a2.2 2.2 0 0 0 2.2 2.2"/>',
   tea: '<path d="M5.4 8.4h9.2v5.4a3.6 3.6 0 0 1-3.6 3.6H9a3.6 3.6 0 0 1-3.6-3.6V8.4Z"/><path d="M14.6 9.6h1.6a1.8 1.8 0 0 1 0 3.6h-1.6"/><path d="M4.6 20.4h12"/>',
   meat: '<path d="M14.6 4.6a5 5 0 0 1 3.4 8.4l-5.6 5.6a4.4 4.4 0 0 1-6.2-6.2l5.6-5.6a5 5 0 0 1 2.8-2.2Z"/><circle cx="10.4" cy="13.6" r="1.6"/>',
-  veg: '<path d="M12 20.4c-4.2 0-6.8-3-6.8-6.6 0-3.8 3-7.4 6.8-7.4s6.8 3.6 6.8 7.4c0 3.6-2.6 6.6-6.8 6.6Z"/><path d="M12 6.4V3.6"/>'
+  veg: '<path d="M12 20.4c-4.2 0-6.8-3-6.8-6.6 0-3.8 3-7.4 6.8-7.4s6.8 3.6 6.8 7.4c0 3.6-2.6 6.6-6.8 6.6Z"/><path d="M12 6.4V3.6"/>',
+  baby: '<circle cx="12" cy="9.2" r="5.2"/><path d="M12 4c.5-1.5 1.9-1.9 2.5-1.1"/><circle cx="10.1" cy="9.1" r=".75" fill="currentColor" stroke="none"/><circle cx="13.9" cy="9.1" r=".75" fill="currentColor" stroke="none"/><path d="M10.3 11.5c1 .85 2.4.85 3.4 0"/><path d="M6.4 20.4c1.5-2.7 3.4-3.9 5.6-3.9s4.1 1.2 5.6 3.9"/>',
 };
-const EXP_ICON_PICK = ['cart','veg','fruit','meat','bread','sandwich','egg','milk','yogurt','sweet','candy','seeds','water','tea','cafe','soap','pill','car','gift','home','bolt','phone','fuel','wrench','bag','receipt'];
+const EXP_ICON_PICK = ['cart','veg','fruit','meat','bread','sandwich','egg','milk','yogurt','sweet','candy','baby','seeds','water','tea','cafe','soap','pill','car','gift','home','bolt','phone','fuel','wrench','bag','receipt'];
 function iconPickHTML(cur){
   return `<div class="field"><label>الأيقونة</label>
     <div class="ipick">${EXP_ICON_PICK.map(k => `<button type="button" class="ipick-b ${cur===k?'on':''}" data-act="pickExpIcon" data-k="${k}" aria-label="${k}">${expIconSvg(k,18)}</button>`).join('')}</div>
