@@ -1618,3 +1618,9 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .drawer-period .dp-v{flex:1;min-width:0;text-align:left;font-variant-numeric:tabular-nums;color:#31C296;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .drawer-period em{color:#B3C1C9;font-style:normal;font-size:20px;flex:0 0 auto}
 .drawer-period:active{background:#1B2023}
+.purch-inline.pclosed{padding-bottom:12px}
+.purch-inline-h{cursor:pointer}
+.purch-inline-h .mc-chev{margin-inline-start:6px;display:flex;align-items:center;color:#8FA0A8}
+.purch-inline-h .mc-chev.on{transform:rotate(180deg)}
+.purch-inline-h .mc-chev{width:20px;height:20px;background:transparent;border:0;padding:0;opacity:.9}
+.purch-inline-h .mc-chev svg{width:16px;height:16px}

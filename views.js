@@ -939,15 +939,16 @@ function expensesHTML(){
         <div class="between"><b>إجمالي الثابت</b><b class="num">${money(fx)} ج.م</b></div>
       </div>
       <button class="btn soft" data-act="addFixed">+ بند ثابت جديد</button>` : S.seg === 'var' ? `
-      ${purchRows.length ? `<div class="card purch-inline">
-        <div class="purch-inline-h">
+      ${purchRows.length ? `<div class="card purch-inline${S.purchOpen ? '' : ' pclosed'}">
+        <div class="purch-inline-h" data-act="togglePurch">
           <span class="pi-ic">${IC_CART}</span>
           <b>المشتريات</b>
           <em>${purchRows.length} بند</em>
           <b class="num pi-tot">${money(purchTotal)} ج.م</b>
           <button class="pi-plus" data-act="addPurch" aria-label="إضافة مبلغ">+</button>
+          <span class="mc-chev${S.purchOpen ? ' on' : ''}">${IC_CHEV}</span>
         </div>
-        <div class="purch-inline-list">
+        ${S.purchOpen ? `<div class="purch-inline-list">
           ${purchRows.slice().sort((a,b)=> (a.date||'') < (b.date||'') ? 1 : -1).map(v => {
             const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
             const cnt = purchCount(v);
@@ -957,7 +958,7 @@ function expensesHTML(){
               <button class="pi-del" data-act="delVar" data-id="${v.id}" data-purch="1" aria-label="مسح">✕</button>
             </div>`;
           }).join('')}
-        </div>
+        </div>` : ''}
       </div>` : ''}
       <div class="card">
         ${varRows.length ? `<div class="pgrid">
@@ -2668,7 +2669,7 @@ document.addEventListener('click', e => {
       v => { if (!v.name) { toast('اكتب اسم البند'); return false; }
         DB.fixed.push({ id:uid('f'), name:v.name, amount:Number(v.amount)||0, paid:false, date:v.date || todayISO() });
         saveDB(); toast('تمت الإضافة ✓'); render(); });
-  if (act === 'togglePurch') { S.openPurch = !(S.openPurch !== false); return render(); }
+  if (act === 'togglePurch') { S.purchOpen = !S.purchOpen; return render(); }
   if (act === 'purchFolder') return purchFolder();
   if (act === 'purchSheet') return purchSheet(el.dataset.id);
   if (act === 'editPurchEntry') {
