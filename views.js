@@ -380,7 +380,6 @@ function logRowsHTML(all){
           <div class="s">بنزين وغاز بعد الخصم <b class="num">${money(c.fuelCost)}</b></div>
         </div>
         <div class="p ${c.profit>=0?'pos':'neg'}"><span class="num">${money(c.profit)}</span></div>
-        <button class="del" data-act="delDay" data-date="${d.date}">✕</button>
       </div>`;
     }).join('')}
     <div class="log-foot">
