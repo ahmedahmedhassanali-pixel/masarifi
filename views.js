@@ -128,8 +128,9 @@ function purchSheet(id){
   }
   const rows = v0.items.slice().sort((a, b) => (a.date || '') < (b.date || '') ? 1 : -1);
   const tot = varEntryIn(v0, null, null);
-  return modal('مشتريات · ' + v0.name, `
+  return modal((v0.purch ? 'مشتريات · ' : '') + v0.name, `
     <div class="pg-sum"><span>الإجمالي</span><b class="num">${money(tot)} ج.م</b></div>
+    <div style="margin:10px 0 2px"><button class="btn sm ghost" data-act="editVar" data-id="${v0.id}">تعديل البند (الاسم والأيقونة)</button></div>
     <div class="pg-list">
       ${rows.length ? rows.map(it => `<div class="pg-row">
         <span class="pg-d">${it.date ? dmy(it.date) : 'بدون تاريخ'}</span>
@@ -230,12 +231,13 @@ function viewDay(){
       <em>${logDays().length} يوم</em>
       <b>&#8249;</b>
     </button>
-    <button class="log-pill exp-pill" data-act="openExp">
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/> <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>
-      <span>المصاريف</span>
-      <em class="num">${money(expPeriodTotal())} ج.م</em>
-      <b>&#8249;</b>
-    </button>
+    </div>
+    <div class="card log-inline-card">
+      <div class="log-inline-top">
+        <div class="log-inline-h">سجل أوبر</div>
+        <button class="log-pill-mini" data-act="openLog">كل الشهور ›</button>
+      </div>
+      <div class="log-body">${logRowsHTML()}</div>
     </div>`);
 }
 
@@ -787,8 +789,26 @@ const EXP_IC = {
   receipt: '<path d="M6 3.4h12v17.2l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4V3.4Z"/><path d="M9 8h6M9 12h6"/>',
   home: '<path d="M4.2 10.4 12 4.2l7.8 6.2v8.4a1.4 1.4 0 0 1-1.4 1.4H5.6a1.4 1.4 0 0 1-1.4-1.4v-8.4Z"/>',
   bolt: '<path d="M13.2 3 6 13.2h4.4L10.8 21 18 10.8h-4.4L13.2 3Z"/>',
-  phone: '<rect x="7" y="2.8" width="10" height="18.4" rx="2.2"/><path d="M10.6 18.6h2.8"/>'
+  phone: '<rect x="7" y="2.8" width="10" height="18.4" rx="2.2"/><path d="M10.6 18.6h2.8"/>',
+  soap: '<rect x="4.4" y="9.4" width="15.2" height="9.4" rx="2.4"/><path d="M7.4 9.4V7.2a2 2 0 0 1 2-2h5.2a2 2 0 0 1 2 2v2.2"/><path d="M9.6 13.4h4.8"/>',
+  cafe: '<path d="M4.6 8.6h12v6.2a4 4 0 0 1-4 4H8.6a4 4 0 0 1-4-4V8.6Z"/><path d="M16.6 10.2h1.8a2 2 0 0 1 0 4h-1.8"/><path d="M4.2 21h13.2"/><path d="M8 5.2c0-.8.7-1.2.7-2M11.6 5.2c0-.8.7-1.2.7-2"/>',
+  car: '<path d="M4.4 15.4h15.2v2.4a1 1 0 0 1-1 1h-1.2a1 1 0 0 1-1-1v-.8H7.6v.8a1 1 0 0 1-1 1H5.4a1 1 0 0 1-1-1v-2.4Z"/><path d="M5.6 15.4 7.4 9a1.6 1.6 0 0 1 1.5-1.1h6.2A1.6 1.6 0 0 1 16.6 9l1.8 6.4"/><path d="M7 12.4h10"/>',
+  gift: '<rect x="3.8" y="9.6" width="16.4" height="4" rx="1.2"/><path d="M5.4 13.6h13.2v6a1.4 1.4 0 0 1-1.4 1.4H6.8a1.4 1.4 0 0 1-1.4-1.4v-6Z"/><path d="M12 9.6v11.4"/><path d="M12 9.6C10.4 6.4 8.6 5 7.4 6.2c-1.2 1.2.2 3 4.6 3.4Z"/><path d="M12 9.6c1.6-3.2 3.4-4.6 4.6-3.4 1.2 1.2-.2 3-4.6 3.4Z"/>',
+  candy: '<circle cx="12" cy="12" r="3.6"/><path d="M8.6 10 5 7.6v8.8L8.6 14M15.4 10 19 7.6v8.8L15.4 14"/>',
+  pill: '<rect x="3.6" y="9" width="16.8" height="6" rx="3" transform="rotate(-40 12 12)"/><path d="M9.4 9.4l5.2 5.2"/>',
+  cart: '<circle cx="9.6" cy="19.4" r="1.5"/><circle cx="17" cy="19.4" r="1.5"/><path d="M3.4 4.4h2.4l2.4 10.6h10l2-7.4H7"/>',
+  water: '<path d="M12 3.4c3.2 3.6 5.4 6.2 5.4 9.2A5.4 5.4 0 0 1 6.6 12.6c0-3 2.2-5.6 5.4-9.2Z"/><path d="M9.8 13.4a2.2 2.2 0 0 0 2.2 2.2"/>',
+  tea: '<path d="M5.4 8.4h9.2v5.4a3.6 3.6 0 0 1-3.6 3.6H9a3.6 3.6 0 0 1-3.6-3.6V8.4Z"/><path d="M14.6 9.6h1.6a1.8 1.8 0 0 1 0 3.6h-1.6"/><path d="M4.6 20.4h12"/>',
+  meat: '<path d="M14.6 4.6a5 5 0 0 1 3.4 8.4l-5.6 5.6a4.4 4.4 0 0 1-6.2-6.2l5.6-5.6a5 5 0 0 1 2.8-2.2Z"/><circle cx="10.4" cy="13.6" r="1.6"/>',
+  veg: '<path d="M12 20.4c-4.2 0-6.8-3-6.8-6.6 0-3.8 3-7.4 6.8-7.4s6.8 3.6 6.8 7.4c0 3.6-2.6 6.6-6.8 6.6Z"/><path d="M12 6.4V3.6"/>'
 };
+const EXP_ICON_PICK = ['cart','veg','fruit','meat','bread','sandwich','egg','milk','yogurt','sweet','candy','seeds','water','tea','cafe','soap','pill','car','gift','home','bolt','phone','fuel','wrench','bag','receipt'];
+function iconPickHTML(cur){
+  return `<div class="field"><label>الأيقونة</label>
+    <div class="ipick">${EXP_ICON_PICK.map(k => `<button type="button" class="ipick-b ${cur===k?'on':''}" data-act="pickExpIcon" data-k="${k}" aria-label="${k}">${expIconSvg(k,18)}</button>`).join('')}</div>
+    <input type="hidden" data-mk="icon" value="${esc(cur||'')}">
+  </div>`;
+}
 function expIconKey(name, fallback){
   const n = String(name || '').trim();
   const rules = [
@@ -802,7 +822,18 @@ function expIconKey(name, fallback){
     [/صيان|إصلاح|اصلاح|ورشة|ميكانيك|زيت/, 'wrench'],
     [/إيجار|ايجار|سكن/, 'home'],
     [/كهرب|فاتورة/, 'bolt'],
-    [/موبايل|تليفون|شحن|نت/, 'phone']
+    [/موبايل|تليفون|شحن|نت|زين|فودافون|اتصالات|أورنج|اورنج/, 'phone'],
+    [/مسحوق|صابون|منظف|كلور|معجون|شامبو/, 'soap'],
+    [/كافي|كافيه|قهوة|كوفي|استراحة/, 'cafe'],
+    [/خروج|نزهة|فسحة|مواصلات|تاكسي|توصيل|بنزين العربية/, 'car'],
+    [/زيارة|عزومة|عزيمة|هدية|هدايا|مناسبة/, 'gift'],
+    [/كندة|بونبون|شيبسي|سناكس|مكسرات/, 'candy'],
+    [/علاج|دوا|دواء|دكتور|صيدلية|روشتة|تحاليل/, 'pill'],
+    [/مشتريات البيت|بقالة|سوبر ماركت|سوبرماركت|هايبر|جملة/, 'cart'],
+    [/مياه|مياه الشرب|مياه معدنية/, 'water'],
+    [/شاي|شاى/, 'tea'],
+    [/لحمة|لحم|فراخ|دجاج|سمك|كفتة/, 'meat'],
+    [/خضار|خضرة|طماطم|بطاطس|بصل/, 'veg']
   ];
   for (let i = 0; i < rules.length; i++) if (rules[i][0].test(n)) return rules[i][1];
   return fallback || 'receipt';
@@ -878,41 +909,16 @@ function expensesHTML(){
         </div>` : ''}
       </div>
       <div class="card">
-        ${varOnly.length ? '' : '<div class="empty">مفيش مصاريف متغيرة</div>'}
-        ${varOnly.slice().sort((a,b)=> a.date < b.date ? 1 : -1).map(v => {
-          const subs = Array.isArray(v.items) ? v.items : [];
-          const total = varItemsTotal(v);
-          const open = S.openVar.indexOf(v.id) >= 0;
-          return `<div>
-            <div class="item" data-act="toggleVar" data-id="${v.id}">
-              <span class="row-ic">${expIconSvg(expIconKey(v.name))}</span>
-              <div class="stack" style="flex:1">
-                <div class="t">${esc(v.name)}${subs.length ? ` <span class="pill tiny-pill">${subs.length} بند</span>` : ''}</div>
-                ${subs.length ? `<div class="s">${subs.length} بند فرعي</div>` : ''}
-              </div>
-              <b class="num" style="color:${total?'var(--red)':'var(--muted)'}">${total ? money(total) : '—'}</b>
-              <span class="chev ${open?'on':''}">▾</span>
-              <button class="iact sm" data-act="editVar" data-id="${v.id}" aria-label="تعديل">${IC_EDIT}</button>
-            </div>
-            ${open ? `<div class="subs">
-              ${subs.map(s => `<div class="sub" data-act="editSub" data-id="${v.id}" data-sid="${s.id}">
-                <span class="sub-name">${esc(s.name)}</span>
-                <b class="num">${money(s.amount)}</b>
-                <button class="iact sm" data-act="editSub" data-id="${v.id}" data-sid="${s.id}" aria-label="تعديل">${IC_EDIT}</button>
-              </div>`).join('')}
-              <div class="sub-sum">
-                <span class="sub-name">مبلغ البند</span><b class="num">${money(Number(v.amount)||0)}</b>
-              </div>
-              <div class="sub-sum" style="border-bottom:0">
-                <span class="sub-name"><b>الإجمالي</b></span><b class="num" style="color:var(--red)">${money(total)}</b>
-              </div>
-              <div class="sub-actions">
-                <button class="btn sm soft" data-act="addSub" data-id="${v.id}">+ بند</button>
-                <button class="btn sm ghost" data-act="editVar" data-id="${v.id}">تعديل البند</button>
-              </div>
-            </div>` : ''}
-          </div>`;
-        }).join('')}
+        ${varOnly.length ? `<div class="pgrid">${varOnly.slice().sort((a,b)=> (a.date||'') < (b.date||'') ? 1 : -1).map(v => {
+          const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
+          const cnt = purchCount(v);
+          return `<button class="pg-tile" data-act="purchSheet" data-id="${v.id}">
+            <span class="pg-ic">${expIconSvg(v.icon || expIconKey(v.name), 22)}</span>
+            <span class="pg-n">${esc(v.name)}</span>
+            <b class="num pg-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
+            ${cnt > 1 ? `<em class="pg-c">${cnt} مرات</em>` : ''}
+          </button>`;
+        }).join('')}</div>` : '<div class="empty">مفيش مصاريف متغيرة</div>'}
         <div class="hr-soft"></div>
         <div class="between"><b>إجمالي المتغير</b><b class="num">${money(vr)} ج.م</b></div>
       </div>
@@ -1850,6 +1856,30 @@ function itemPaidMonth(k){
   return maintPaymentsIn().filter(p => p.key === k).reduce((a,p) => a + (Number(p.amount) || 0), 0);
 }
 function grpOfItem(it){ return (it && it.grp === 'oils') ? 'oils' : 'maint'; }
+/* آخر تاريخ لكل بند صيانة (قطعة، يوم صيانة، أو دفعة) — عشان الترتيب يبقى بالأحدث */
+function maintLastDate(k){
+  let best = '';
+  const cu = maintCustom().filter(x => x.k === k)[0];
+  ((cu && Array.isArray(cu.parts)) ? cu.parts : []).forEach(p => {
+    const d = (p && typeof p === 'object') ? p.date : '';
+    if (d && d > best) best = d;
+  });
+  const ch = (DB.settings.maintChange || {})[k] || '';
+  if (ch > best) best = ch;
+  const lb = (DB.settings.maintLaborDate || {})[k] || '';
+  if (lb > best) best = lb;
+  (DB.maintenance || []).forEach(m => { if (m && m.k === k && m.date && m.date > best) best = m.date; });
+  return best;
+}
+function sortMaintNewest(list){
+  return list.slice().sort((a, b) => {
+    const da = maintLastDate(a.k), db = maintLastDate(b.k);
+    if (!da && !db) return 0;
+    if (!da) return 1;
+    if (!db) return -1;
+    return da < db ? 1 : da > db ? -1 : 0;
+  });
+}
 /* صفوف الملخص لشهر معين: كل بند مرة واحدة باسمه ومبلغه */
 function maintRowsFor(from, to){
   const est = maintEstimateFor(from, to);
@@ -2113,7 +2143,7 @@ function viewMaint(){
       </div>`;
   };
   const groupBlock = g => {
-    const kids = items.filter(i => grpOfItem(i) === g.k);
+    const kids = sortMaintNewest(items.filter(i => grpOfItem(i) === g.k));   /* الأحدث فوق */
     /* قسم الصيانة بيظهر دايماً حتى لو مفيش بنود ولا كم — الزيوت بس اللي بتختفي لو مفيش بنود */
     if (!kids.length && g.k !== 'maint') return '';
     const kmv2 = Number(mc.km) || 0;
@@ -2480,10 +2510,12 @@ document.addEventListener('click', e => {
     const subs = Array.isArray(v0.items) ? v0.items.length : 0;
     return modal(v0.purch ? 'تعديل مشتريات' : 'تعديل مصروف', `
       <div class="field"><label>البيان</label><input class="input" data-mk="name" value="${esc(v0.name)}"></div>
-      <div class="field" style="margin-bottom:0"><label>${subs ? 'مبلغ البند' : 'المبلغ'}</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(v0.amount)}"></div>`,
+      <div class="field"><label>${subs ? 'مبلغ البند' : 'المبلغ'}</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(v0.amount)}"></div>
+      ${iconPickHTML(v0.icon || expIconKey(v0.name))}`,
       v => { if (!v.name) { toast('اكتب البيان'); return false; }
         v0.name = v.name;
         v0.amount = Number(v.amount)||0;
+        if (v.icon) v0.icon = v.icon;
         v0.date = todayISO();
         saveDB(); toast('تم التعديل ✓'); render(); },
       'حفظ',
@@ -2607,11 +2639,18 @@ document.addEventListener('click', e => {
       v => { if (!v.name) { toast('اكتب البيان'); return false; }
         DB.variable.push({ id:uid('v'), date: todayISO(), name:v.name, amount:Number(v.amount)||0, purch:true });
         saveDB(); toast('تمت الإضافة ✓'); render(); });
+  if (act === 'pickExpIcon') {
+    const w = el.closest('.sheet'); if (!w) return;
+    w.querySelectorAll('.ipick-b').forEach(b => b.classList.toggle('on', b === el));
+    const hid = w.querySelector('[data-mk="icon"]'); if (hid) hid.value = el.dataset.k;
+    return;
+  }
   if (act === 'addVar') return modal('مصروف متغير', `
       <div class="field"><label>البيان</label><input class="input" data-mk="name"></div>
-      <div class="field" style="margin-bottom:0"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount"></div>`,
+      <div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount"></div>
+      ${iconPickHTML('')}`,
       v => { if (!v.name) { toast('اكتب البيان'); return false; }
-        DB.variable.push({ id:uid('v'), date: todayISO(), name:v.name, amount:Number(v.amount)||0 });
+        DB.variable.push({ id:uid('v'), date: todayISO(), name:v.name, amount:Number(v.amount)||0, icon:(v.icon||expIconKey(v.name)) });
         saveDB(); toast('تمت الإضافة ✓'); render(); });
   if (act === 'odoSet') return odoSheet();
   if (act === 'maintEvery') return maintEverySheet();

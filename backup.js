@@ -443,7 +443,7 @@ function viewBackup(){
       <div class="muted tiny" style="margin-bottom:8px">لقطات سريعة للسجلات</div>
       ${snaps.length ? snaps.slice(0,5).map((s,i) => `
         <div class="item">
-          <div class="avatar" style="background:#EEF2F5;color:#5A6B75">↺</div>
+          <div class="avatar gray">↺</div>
           <div class="stack" style="flex:1">
             <div class="t" style="font-size:15px">${new Date(s.at).toLocaleString('ar-EG',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div>
             <div class="s">${esc(s.reason)}</div>
