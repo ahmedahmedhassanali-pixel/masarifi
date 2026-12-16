@@ -2188,7 +2188,7 @@ function viewMaint(){
     return `<div class="mcard ${cls}${cardOpen(it.k) ? '' : ' collapsed'}">
         <div class="mc-head" data-act="toggleCard" data-k="${it.k}">
           <div class="mc-nmwrap"><div class="mc-nm"><span class="mc-ic">${itemIcon(it.k)}</span>${esc(itemName(it.k))}</div>${partsLine(it.k)}</div>
-          <b class="num sub-pr">${hdrKm}</b>
+          <span class="mc-lbl">المتبقي</span><b class="num sub-pr">${hdrKm}</b>
           <div class="mc-acts">
             <span class="mc-chev">${IC_CHEV}</span>
             <button class="iact" data-act="editMaintItem" data-k="${it.k}" aria-label="تعديل">${IC_EDIT}</button>
@@ -2265,7 +2265,7 @@ function viewMaint(){
         </div>`;
       }).join('');
       return `<div class="mcard none${cardOpen(g.k) ? '' : ' collapsed'}">
-          <div class="mc-head" data-act="toggleCard" data-k="${g.k}"><div class="mc-nm"><span class="mc-ic">${IC_WRENCH}</span>${esc(g.name)}</div><b class="num sub-pr">${effShown < 0 ? '\u2212' + money(-effShown) : money(effShown)}</b><div class="mc-acts"><span class="mc-chev">${IC_CHEV}</span></div></div>
+          <div class="mc-head" data-act="toggleCard" data-k="${g.k}"><div class="mc-nm"><span class="mc-ic">${IC_WRENCH}</span>${esc(g.name)}</div><span class="mc-lbl">المتبقي</span><b class="num sub-pr">${effShown < 0 ? '\u2212' + money(-effShown) : money(effShown)}</b><div class="mc-acts"><span class="mc-chev">${IC_CHEV}</span></div></div>
           <div class="mc-body">
           <div class="mc-money mc-money-top">
             <div class="mm-r kpi hero"><span>الإجمالي</span><b class="num">${money(Math.round(sum * 100) / 100)}</b></div>
