@@ -692,7 +692,34 @@ function monthClosedSheet(rng){
   document.getElementById('app').appendChild(wrap);
   sheetHistoryPush();
 }
+function daySheet(date){
+  const d = DB.days.find(x => x.date === date);
+  if (!d) return;
+  const rec = { date:d.date, start:d.start, end:d.end, uber:d.uber, gasPaid:d.gasPaid };
+  return modal('تعديل يوم ' + dmy(rec.date), `
+    <div class="date-row"><span class="lbl">التاريخ</span>${dateFieldHTML('', rec.date, 'data-mk="date"')}</div>
+    <div class="grid2">
+      <div class="field"><label>بداية اليوم (كم)</label><input class="input" type="text" inputmode="numeric" value="${fmtOdo(rec.start)}" data-mk="start" placeholder="0"></div>
+      <div class="field"><label>نهاية اليوم (كم)</label><input class="input" type="text" inputmode="numeric" value="${fmtOdo(rec.end)}" data-mk="end" placeholder="0"></div>
+    </div>
+    <div class="grid2">
+      <div class="field" style="margin-bottom:0"><label>إجمالي أوبر</label><input class="input" type="text" inputmode="decimal" value="${rec.uber}" data-mk="uber" placeholder="0"></div>
+      <div class="field" style="margin-bottom:0"><label>غاز وبنزين مدفوع</label><input class="input" type="text" inputmode="decimal" value="${rec.gasPaid}" data-mk="gasPaid" placeholder="0"></div>
+    </div>`,
+    v => {
+      const st = numv(v.start), en = numv(v.end);
+      if (v.start === '' || v.end === '' || !(en > st)) { toast('كمّل بداية ونهاية اليوم'); return false; }
+      const target = v.date || rec.date;
+      const i = DB.days.findIndex(x => x.date === rec.date);
+      if (i < 0) return;
+      DB.days[i] = Object.assign({}, DB.days[i], { date: target, start: st, end: en, uber: numv(v.uber) || 0, gasPaid: numv(v.gasPaid) || 0 });
+      saveDB(); render(); toast('اتحفظ ✓');
+    }, 'حفظ',
+    () => { confirmSheet('احذف يوم ' + dmy(rec.date) + '؟', () => { DB.days = DB.days.filter(x => x.date !== rec.date); saveDB(); render(); toast('اتشال'); }); });
+}
 function viewToday(){
+  /* بعد نص الليل: الكارت اللي فوق يبدأ يوم جديد فاضي */
+  if (S.draft && S.draft.date && S.draft.date < todayISO() && !DB.days.some(x => x.date === todayISO())) S.draft = blankDay();
   if (!S.draft) S.draft = blankDay();
   const d = S.draft;
   const c2 = calcDay(S.draft);
@@ -2593,12 +2620,7 @@ document.addEventListener('click', e => {
     render();
   });
   if (act === 'editDay') {
-    const d = DB.days.find(x => x.date === el.dataset.date);
-    if (!d) return;
-    S.draft = { date:d.date, start:d.start, end:d.end, uber:d.uber, gasPaid:d.gasPaid, _startTouched:true };
-    closeLog();
-    if (location.hash === '#/today') render(); else go('#/today');
-    return;
+    return daySheet(el.dataset.date);
   }
   if (act === 'addFixed') return modal('بند ثابت جديد', `
       <div class="field"><label>البند</label><input class="input" data-mk="name"></div>
