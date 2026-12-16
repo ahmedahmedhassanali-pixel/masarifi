@@ -941,14 +941,29 @@ function expensesHTML(){
         <div class="between"><b>إجمالي الثابت</b><b class="num">${money(fx)} ج.م</b></div>
       </div>
       <button class="btn soft" data-act="addFixed">+ بند ثابت جديد</button>` : S.seg === 'var' ? `
+      ${purchRows.length ? `<div class="card purch-inline">
+        <div class="purch-inline-h">
+          <span class="pi-ic">${IC_CART}</span>
+          <b>المشتريات</b>
+          <em>${purchRows.length} بند</em>
+          <b class="num pi-tot">${money(purchTotal)} ج.م</b>
+        </div>
+        <div class="purch-inline-list">
+          ${purchRows.slice().sort((a,b)=> (a.date||'') < (b.date||'') ? 1 : -1).map(v => {
+            const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
+            const cnt = purchCount(v);
+            return `<div class="pi-row" data-act="purchSheet" data-id="${v.id}">
+              <span class="pi-row-ic">${expIconSvg(v.icon || expIconKey(v.name, 'bag'), 18)}</span>
+              <span class="pi-nm">${esc(v.name)}${cnt > 1 ? ` <i class="pi-c">${cnt} مرات</i>` : ''}</span>
+              <b class="num pi-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
+              <button class="pi-del" data-act="delVar" data-id="${v.id}" data-purch="1" aria-label="مسح">✕</button>
+            </div>`;
+          }).join('')}
+        </div>
+        <button class="btn sm soft pi-add" data-act="addPurch">+ بند مشتريات</button>
+      </div>` : ''}
       <div class="card">
         ${varRows.length ? `<div class="pgrid">
-          ${purchRows.length ? `<button class="pg-tile pg-folder" data-act="purchFolder">
-            <span class="pg-ic">${IC_CART}</span>
-            <span class="pg-n">المشتريات</span>
-            <b class="num pg-v${purchTotal ? '' : ' z'}">${purchTotal ? money(purchTotal) : '\u2014'}</b>
-            <em class="pg-c">${purchRows.length} بند</em>
-          </button>` : ''}
           ${varOnly.slice().sort((a,b)=> (a.date||'') < (b.date||'') ? 1 : -1).map(v => {
           const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
           const cnt = purchCount(v);
@@ -964,7 +979,6 @@ function expensesHTML(){
       </div>
       <div class="row2">
         <button class="btn soft" data-act="addVar">+ مصروف متغير</button>
-        <button class="btn soft" data-act="addPurch">+ بند مشتريات</button>
       </div>` : ''}`;
 }
 function viewExpenses(){

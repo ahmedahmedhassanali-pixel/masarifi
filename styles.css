@@ -1582,3 +1582,19 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .sheet-x:active{background:#20262A}
 .theme-k .sheet-x{color:#93A5AD}
 .theme-k .sheet-x:active{background:#20262A}
+/* المشتريات: بنود فرعية فوق بعض جوه بند واحد */
+.purch-inline{margin-bottom:12px;padding:12px 12px 10px}
+.purch-inline-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.purch-inline-h .pi-ic{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:11px;background:#16302A;color:#3FCE97;flex:0 0 34px}
+.purch-inline-h b{font-size:15px;font-weight:800}
+.purch-inline-h em{font-style:normal;font-size:11.5px;font-weight:700;color:#8FA0A8;background:#161A1D;border-radius:9px;padding:2px 8px}
+.purch-inline-h .pi-tot{margin-inline-start:auto;font-size:15px;font-weight:800;color:#3FCE97}
+.pi-row{display:flex;align-items:center;gap:8px;padding:9px 6px;border-bottom:1px solid #1D2327;cursor:pointer}
+.pi-row:last-child{border-bottom:0}
+.pi-row-ic{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:10px;background:#161A1D;color:#9FB0B8;flex:0 0 30px}
+.pi-nm{flex:1;min-width:0;font-size:13.5px;font-weight:700;color:#E9EEF0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pi-c{font-style:normal;font-size:10.5px;font-weight:700;color:#8FA0A8;background:#161A1D;border-radius:8px;padding:1px 6px;margin-inline-start:4px}
+.pi-v{font-size:14px;font-weight:800;color:#3FCE97;flex:0 0 auto}
+.pi-v.z{color:#6B7A82}
+.pi-del{border:0;background:transparent;color:#7C8B93;font-size:13px;width:22px;height:22px;flex:0 0 22px;line-height:1;padding:0}
+.pi-add{margin-top:8px}
