@@ -370,9 +370,6 @@ function logRowsHTML(all){
       const c = calcDay(d);
       return `<div class="day-row" data-act="editDay" data-date="${d.date}">
         <div class="d"><b class="num">${dmy(d.date)}</b><span>${dayName(d.date)}</span></div>
-        <button class="pen" data-act="editDay" data-date="${d.date}" aria-label="تعديل">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
-        </button>
         <div class="b">
           <div class="t"><b class="num">${money(c.km)}</b> كم <i>·</i> أوبر <b class="num">${money(d.uber)}</b></div>
           <div class="s">العداد <span class="odo" dir="ltr"><b class="num">${money(d.start)}</b> → <b class="num">${money(d.end)}</b></span></div>
@@ -712,6 +709,10 @@ function daySheet(date){
       const i = DB.days.findIndex(x => x.date === rec.date);
       if (i < 0) return;
       DB.days[i] = Object.assign({}, DB.days[i], { date: target, start: st, end: en, uber: numv(v.uber) || 0, gasPaid: numv(v.gasPaid) || 0 });
+      /* لو اللي اتعدل هو يوم النهاردة نفسه: بار اليوم يفضل مطابق — غير كده ملموسش */
+      if (target === todayISO() && S.draft && S.draft.date === target) {
+        S.draft = { date: target, start: st, end: en, uber: numv(v.uber) || 0, gasPaid: numv(v.gasPaid) || 0, _startTouched: true };
+      }
       saveDB(); render(); toast('اتحفظ ✓');
     }, 'حفظ',
     () => { confirmSheet('احذف يوم ' + dmy(rec.date) + '؟', () => { DB.days = DB.days.filter(x => x.date !== rec.date); saveDB(); render(); toast('اتشال'); }); });
