@@ -947,6 +947,7 @@ function expensesHTML(){
           <b>المشتريات</b>
           <em>${purchRows.length} بند</em>
           <b class="num pi-tot">${money(purchTotal)} ج.م</b>
+          <button class="pi-plus" data-act="addPurch" aria-label="إضافة مبلغ">+</button>
         </div>
         <div class="purch-inline-list">
           ${purchRows.slice().sort((a,b)=> (a.date||'') < (b.date||'') ? 1 : -1).map(v => {
@@ -959,7 +960,6 @@ function expensesHTML(){
             </div>`;
           }).join('')}
         </div>
-        <button class="btn sm soft pi-add" data-act="addPurch">+ بند مشتريات</button>
       </div>` : ''}
       <div class="card">
         ${varRows.length ? `<div class="pgrid">

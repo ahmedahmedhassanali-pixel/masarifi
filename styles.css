@@ -1602,3 +1602,4 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .pi-v{margin-inline-end:auto;font-size:15px}
 .pi-row .pi-c{margin-inline-start:8px}
 .pi-del{margin-inline-start:8px}
+.pi-plus{flex:0 0 auto;width:30px;height:30px;border-radius:10px;border:1px solid #2B3136;background:#161A1D;color:#3FCE97;font-size:18px;line-height:1;font-weight:700;display:grid;place-items:center;padding:0;margin-inline-start:8px}
