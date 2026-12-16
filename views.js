@@ -953,9 +953,8 @@ function expensesHTML(){
             const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
             const cnt = purchCount(v);
             return `<div class="pi-row" data-act="purchSheet" data-id="${v.id}">
-              <span class="pi-row-ic">${expIconSvg(v.icon || expIconKey(v.name, 'bag'), 18)}</span>
-              <span class="pi-nm">${esc(v.name)}${cnt > 1 ? ` <i class="pi-c">${cnt} مرات</i>` : ''}</span>
               <b class="num pi-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
+              ${cnt > 1 ? `<i class="pi-c">${cnt} مرات</i>` : ''}
               <button class="pi-del" data-act="delVar" data-id="${v.id}" data-purch="1" aria-label="مسح">✕</button>
             </div>`;
           }).join('')}
@@ -2695,10 +2694,10 @@ document.addEventListener('click', e => {
     });
   }
   if (act === 'addPurch') return modal('بند مشتريات', `
-      <div class="field"><label>البيان</label><input class="input" data-mk="name"></div>
-      <div class="field" style="margin-bottom:0"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount"></div>`,
-      v => { if (!v.name) { toast('اكتب البيان'); return false; }
-        DB.variable.push({ id:uid('v'), date: todayISO(), name:v.name, amount:Number(v.amount)||0, purch:true });
+      <div class="field" style="margin-bottom:0"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" placeholder="0"></div>`,
+      v => { const amt = Number(v.amount) || 0;
+        if (!amt) { toast('اكتب المبلغ'); return false; }
+        DB.variable.push({ id:uid('v'), date: todayISO(), name:'مشتريات', amount:amt, purch:true });
         saveDB(); toast('تمت الإضافة ✓'); render(); });
   if (act === 'pickExpIcon') {
     const w = el.closest('.sheet'); if (!w) return;

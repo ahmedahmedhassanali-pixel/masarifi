@@ -1598,3 +1598,7 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .pi-v.z{color:#6B7A82}
 .pi-del{border:0;background:transparent;color:#7C8B93;font-size:13px;width:22px;height:22px;flex:0 0 22px;line-height:1;padding:0}
 .pi-add{margin-top:8px}
+.pi-row{padding:11px 8px}
+.pi-v{margin-inline-end:auto;font-size:15px}
+.pi-row .pi-c{margin-inline-start:8px}
+.pi-del{margin-inline-start:8px}
