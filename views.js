@@ -279,6 +279,8 @@ function render(){
   const tabRoute = route;
   document.querySelectorAll('.drawer-item[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === tabRoute));
   const bbHome = document.querySelector('.bb-home'); if (bbHome) bbHome.classList.toggle('on', tabRoute === 'result');
+  const bbTab = (tabRoute === 'log' ? 'today' : tabRoute);
+  document.querySelectorAll('.bb-btn[data-bbtab]').forEach(b => b.classList.toggle('on', b.dataset.bbtab === bbTab));
   const map = { today:viewDay, expenses:viewExpenses, maint:viewMaint,
                 result:viewResult, rates:viewRates, debts:viewDebts, backup:viewBackup,
                 contacts:viewContacts, fuel:viewFuel };

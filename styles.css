@@ -209,8 +209,7 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 .bb-btn svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .bb-btn:active{transform:translateY(1px)}
 .bottombar[hidden]{display:none}
-.bb-btn.primary{background:linear-gradient(135deg,#136F54,#0E5741);color:#fff;border-color:transparent;
-  box-shadow:0 4px 14px rgba(19,111,84,.28)}
+.bb-btn.on{background:var(--green-lt);border-color:var(--green);color:var(--green-dk)}
 
 
 /* ---------- شيت إضافة مصروف: اختيار سريع من البنود ---------- */
