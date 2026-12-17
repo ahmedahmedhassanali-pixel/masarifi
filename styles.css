@@ -1924,3 +1924,9 @@ input.from-photo{border-color:#31C296}
 .theme-k .log-sheet .day-row .b .s,.theme-k .log-sheet .day-row .b .s b{color:#D9E3E7}
 .theme-k .log-sheet .day-row .p.pos{background:#14342A;color:#3AD19E}
 .theme-k .log-sheet .day-row .p.neg{background:#3A1F1C;color:#F0725F}
+
+/* تفويلة واحدة في كارت اليوم */
+.fsl-one{flex-direction:column;align-items:center;gap:2px;width:100%}
+.fsl-one i{font-style:normal;font-size:11.5px;font-weight:700;opacity:.9}
+.fsl-one b{font-size:18px}
+.fl-day-h b{font-weight:800}
