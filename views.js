@@ -429,7 +429,7 @@ function logRowsHTML(all){
           <div class="t"><b class="num">${money(c.km)}</b> كم <i>·</i> أوبر <b class="num">${money(d.uber)}</b></div>
           <div class="s">العداد <span class="odo" dir="ltr"><b class="num">${money(d.start)}</b> → <b class="num">${money(d.end)}</b></span></div>
           <div class="s">زيوت وصيانة <b class="num">${money(c.maintTotal)}</b></div>
-          <div class="s">بنزين وغاز بعد الخصم <b class="num">${money(c.fuelCost)}</b></div>
+          <div class="s">المتبقي من البنزين <b class="num">${money(c.fuelLeft)}</b></div>
         </div>
         <div class="p ${c.profit>=0?'pos':'neg'}"><span class="num">${money(c.profit)}</span></div>
       </div>`;
