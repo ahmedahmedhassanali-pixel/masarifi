@@ -2478,7 +2478,7 @@ function viewMaint(){
 
 /* ================= النتيجة ================= */
 /* نسختين لصفحة النتيجة: ١ = كل بند في كارت لوحده · ٢ = كارت ملخص واحد متدرج */
-const RES_VARIANT = ((new URLSearchParams(location.search)).get('res') === '1') ? 1 : 2;
+const RES_VARIANT = (function(){ const v = (new URLSearchParams(location.search)).get('res'); return v === '1' ? 1 : (v === '3' ? 3 : 2); })();
 function viewResult(){
   const per = periodGet();
   const r = reportRange(per.from, per.to), t = r.t;
@@ -2491,15 +2491,37 @@ function viewResult(){
   const rowFixed = `<button class="res-row res-row-btn" data-act="openExpSeg" data-seg="fixed"><span>المصاريف الثابتة</span><b class="num">${money(r.fixed)}</b></button>`;
   const rowVar = `<button class="res-row res-row-btn" data-act="openExpSeg" data-seg="var"><span>المصاريف المتغيرة</span><b class="num">${money(r.variable)}</b></button>`;
   const rowDiff = `<div class="res-row res-diff ${diffCls}"><span>الفرق</span><b class="num ${diffCls}">${money(r.diff)}</b></div>`;
+  const expTotal = (Number(r.fixed) || 0) + (Number(r.variable) || 0);
+  const pctF = expTotal > 0 ? Math.round((Number(r.fixed) || 0) / expTotal * 100) : 0;
+  const pctV = expTotal > 0 ? 100 - pctF : 0;
+  const mixBar = `
+      <div class="res-mix">
+        <div class="res-mix-bar"><i class="fx" style="width:${pctF}%"></i><i class="vr" style="width:${pctV}%"></i></div>
+        <div class="res-mix-lg"><span><i class="fx"></i>الثابتة <bdi>${pctF}%</bdi></span><span><i class="vr"></i>المتغيرة <bdi>${pctV}%</bdi></span></div>
+      </div>`;
   const summary = RES_VARIANT === 1
     ? `<div class="card res-one">${rowFixed}</div>
        <div class="card res-one">${rowVar}</div>
        <div class="card res-one">${rowDiff}</div>`
+    : RES_VARIANT === 3
+    ? `<div class="res-sum res-flow">
+        <div class="res-flow-h">من الربح للفرق</div>
+        ${rowFixed}
+        ${rowVar}
+        ${mixBar}
+        <div class="res-sep"></div>
+        <div class="res-row res-total"><span>المجموع</span><b class="num">${money(expTotal)}</b></div>
+        <div class="res-sep"></div>
+        ${rowDiff}
+      </div>`
     : `<div class="res-sum">${rowFixed}<div class="res-sep"></div>${rowVar}<div class="res-sep"></div>${rowDiff}</div>`;
-  viewEl.innerHTML = `
-    ${hero}
-    ${summary}
-    <div class="res-sum">
+  const details = RES_VARIANT === 3
+    ? `<div class="res-sum res-strip">
+        <div class="res-line"><span>أيام العمل</span><b class="num">${t.days}</b><em>·</em><span>الكيلومترات</span><b class="num">${money(t.km)}</b><em>·</em><span>ج.م/كم</span><b class="num">${money(t.perKm)}</b></div>
+        <div class="res-sep"></div>
+        <div class="res-line"><span>متوسط الربح/يوم</span><b class="num">${money(t.avgProfit)}</b><em>·</em><span>متوسط الكيلومترات/يوم</span><b class="num">${money(t.avgKm)} كم</b></div>
+      </div>`
+    : `<div class="res-sum">
       <div class="res-rates uber-rates">
         <div><span>أيام العمل</span><b class="num">${t.days}</b></div>
         <div><span>الكيلومترات</span><b class="num">${money(t.km)}</b></div>
@@ -2510,9 +2532,14 @@ function viewResult(){
         <div><span>متوسط الربح/يوم</span><b class="num">${money(t.avgProfit)}</b></div>
         <div><span>متوسط الكيلومترات/يوم</span><b class="num">${money(t.avgKm)} كم</b></div>
       </div>
-    </div>
-
-    <div class="res-info">
+    </div>`;
+  const info = RES_VARIANT === 3
+    ? `<div class="res-mini">
+        <a class="res-link" href="#/rates"><span>معدلات التكلفة</span><b class="num">صيانة ${DB.settings.maint} · فتيس ${DB.settings.gear} · ماتور ${DB.settings.oil}</b><i>‹</i></a>
+        <div class="res-sep"></div>
+        <a class="res-link" href="#/debts"><span>الديون</span><b class="num">${money(debtsTotal())} ج.م</b><i>‹</i></a>
+      </div>`
+    : `<div class="res-info">
       <div class="res-info-h"><span>معدلات التكلفة للكيلو</span><a class="tag" href="#/rates">تعديل</a></div>
       <div class="res-rates">
         <div><span>صيانة</span><b class="num">${DB.settings.maint}</b></div>
@@ -2522,6 +2549,11 @@ function viewResult(){
       <div class="res-sep"></div>
       <a class="res-link" href="#/debts"><span>الديون</span><b class="num">${money(debtsTotal())} ج.م</b><i>‹</i></a>
     </div>`;
+  viewEl.innerHTML = `
+    ${hero}
+    ${summary}
+    ${details}
+    ${info}`;
 }
 
 /* ================= البنزين والغاز (سجل التفويلات) ================= */
