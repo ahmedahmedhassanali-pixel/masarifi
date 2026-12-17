@@ -8,10 +8,11 @@ const TITLES = { today:'أوبر', log:'أوبر', expenses:'المصاريف', 
 
 function go(h){
   if (location.hash === h) { render(); return; }
-  try { history.replaceState(null, '', h); render(); }
+  /* كل شاشة بتاخد خطوة حقيقية في الهيستوري — فالرجوع بيرجّعك للشاشة اللي جيت منها */
+  try { history.pushState(null, '', h); render(); }
   catch(e){ location.hash = h; }
 }
-/* أي لينك جوه التطبيق بيتنقل من غير ما يزوّد خطوة في الهيستوري */
+/* اللينكات الداخلية بتتنقل بنفس الطريقة */
 document.addEventListener('click', function(e){
   const a = e.target && e.target.closest ? e.target.closest('a[href^="#/"]') : null;
   if (!a || a.target === '_blank' || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
@@ -62,7 +63,10 @@ function atRoot(){
 }
 function armBack(){ if (BACK_ARMED) return; try { history.pushState({ back:1 }, ''); BACK_ARMED = true; } catch(e){} }
 function dropBackArm(){ if (!BACK_ARMED) return; BACK_ARMED = false; SELF_POP++; try { history.back(); } catch(e){} }
-function syncBackGuard(){ if (!atRoot()) armBack(); }
+function syncBackGuard(){
+  /* خطوة الهيستوري المحجوزة بقت للشيتات والدرج بس — الشاشات بقت بخطوات حقيقية */
+  if (!document.querySelector('#app .drawer-wrap:not(#drawer)') && drawer.hidden) BACK_ARMED = false;
+}
 function sheetHistoryPush(){ armBack(); }
 function sheetHistoryPop(){ dropBackArm(); }
 function closeModal(fromBack){
@@ -91,15 +95,13 @@ function closeTopSheet(){
   return true;
 }
 window.addEventListener('popstate', function(){
-  if (SELF_POP > 0) { SELF_POP--; syncBackGuard(); return; }
+  if (SELF_POP > 0) { SELF_POP--; return; }
   BACK_ARMED = false;
-  if (document.querySelector('#app .drawer-wrap:not(#drawer)')) { closeTopSheet(); syncBackGuard(); return; }
-  if (!drawer.hidden) { closeDrawer(true); syncBackGuard(); return; }
-  if (S.seg && routeNow() === 'expenses') { S.seg = null; render(); syncBackGuard(); return; }
-  if (routeNow() !== 'result') {
-    try { history.replaceState(null, '', '#/result'); } catch(e){}
-    render(); syncBackGuard(); return;
-  }
+  if (document.querySelector('#app .drawer-wrap:not(#drawer)')) { closeTopSheet(); return; }
+  if (!drawer.hidden) { closeDrawer(true); return; }
+  if (S.seg && routeNow() === 'expenses') S.seg = null;
+  /* الهيستوري رجّع اللينك للشاشة اللي قبلها — نرسمها زي ما هي */
+  render();
 });
 function modal(title, html, onSave, saveLabel, onDelete){
   const prev = document.getElementById('modalWrap');
@@ -1000,34 +1002,13 @@ function expensesHTML(){
     </div>
 
     <div class="exp-sec-h">المتغيرة</div>
-    ${purchRows.length ? `<div class="card purch-inline${S.purchOpen ? '' : ' pclosed'}">
-      <div class="purch-inline-h" data-act="togglePurch">
-        <span class="pi-ic">${IC_CART}</span>
-        <b>المشتريات</b>
-        <em>${purchRows.length} بند</em>
-        <b class="num pi-tot">${money(purchTotal)} ج.م</b>
-        <button class="pi-plus" data-act="addPurch" aria-label="إضافة مبلغ">+</button>
-        <span class="mc-chev${S.purchOpen ? ' on' : ''}">${IC_CHEV}</span>
-      </div>
-      ${S.purchOpen ? `<div class="purch-inline-list">
-        ${purchRows.slice().sort((a,b)=> (a.date||'') < (b.date||'') ? 1 : -1).map(v => {
-          const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
-          const cnt = purchCount(v);
-          return `<div class="pi-row" data-act="purchSheet" data-id="${v.id}">
-            <b class="num pi-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
-            ${cnt > 1 ? `<i class="pi-c">${cnt} مرات</i>` : ''}
-            <button class="pi-del" data-act="delVar" data-id="${v.id}" data-purch="1" aria-label="مسح">✕</button>
-          </div>`;
-        }).join('')}
-      </div>` : ''}
-    </div>` : ''}
     <div class="card">
       ${varRows.length ? `<div class="pgrid">
-        ${varOnly.slice().sort(varByOrd).map(v => {
+        ${varRows.slice().sort(varByOrd).map(v => {
         const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
         const cnt = purchCount(v);
         return `<button class="pg-tile" data-act="purchSheet" data-id="${v.id}">
-          <span class="pg-ic">${expIconSvg(v.icon || expIconKey(v.name), 22)}</span>
+          <span class="pg-ic">${expIconSvg(v.icon || expIconKey(v.name, v.purch ? 'cart' : 'receipt'), 22)}</span>
           <span class="pg-n">${esc(v.name)}</span>
           <b class="num pg-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
           ${cnt > 1 ? `<em class="pg-c">${cnt} مرات</em>` : ''}
@@ -3515,7 +3496,21 @@ function boot(){
   /* تسجيل الservice worker بقى في index.html عشان يبدأ فورًا */
   /* أي تغيير في الهاش من برّه (لينك مباشر/اختبار) بيعيد ضبط خطوة الرجوع */
   window.addEventListener('hashchange', function(){ BACK_ARMED = false; render(); });
+  /* الرئيسية هي النتيجة: أي شاشة قديمة محفوظة في اللينك من آخر مرة تتشال وقت الفتح */
+  try { if (location.hash && location.hash !== '#/result') history.replaceState(null, '', '#/result'); } catch(e){}
   render();
+  /* رجوع للتطبيق بعد غياب طويل = فتحة جديدة على النتيجة (من غير ما نلمس شيت مفتوح) */
+  let _hidAt = 0;
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden) { _hidAt = Date.now(); return; }
+    if (!_hidAt || Date.now() - _hidAt < 30 * 60 * 1000) return;
+    _hidAt = 0;
+    if (!drawer.hidden) return;
+    if (document.querySelector('#app .drawer-wrap:not(#drawer)')) return;
+    if (routeNow() === 'result') return;
+    try { history.replaceState(null, '', '#/result'); } catch(e){}
+    render(); syncBackGuard();
+  });
   new MutationObserver(syncSheetLock).observe(document.getElementById('app'), { childList: true });
   new MutationObserver(syncSheetLock).observe(drawer, { attributes: true, attributeFilter: ['hidden'] });
   syncSheetLock();
