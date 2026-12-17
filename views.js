@@ -2696,8 +2696,6 @@ function fuelModal(kind, fill, isoIn){
       <div class="field"><label>غاز ١ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="gas1" value="${g1 ? esc(g1.amount) : ''}" placeholder="0"></div>
       <div class="field"><label>غاز ٢ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="gas2" value="${g2 ? esc(g2.amount) : ''}" placeholder="0"></div>
       <div class="field"><label>قراءة العداد (كم)</label><input class="input" type="text" inputmode="numeric" data-mk="odo" value="${esc(odoVal)}" placeholder="0">
-        <div class="cam-row"><button type="button" class="btn sm ghost" data-act="fuelCam">📷 صوّر العداد</button></div>
-        <div class="cam-out" id="fuelCamOut" hidden></div>
       </div>
       <div class="fprev" id="fuelPreview"><div class="fprev-r"><span>إجمالي التفويلة</span><b class="num" id="fuelTot">${money((g1 ? Number(g1.amount) || 0 : 0) + (g2 ? Number(g2.amount) || 0 : 0))} ج.م</b></div></div>
       <div class="fhint" style="margin:2px 4px 0">التفويلة بتتسجل بتاريخ واحد — غاز ١ وغاز ٢ والإجمالي بيتخصم من إجمالي البنزين والغاز.</div>`,
@@ -2735,52 +2733,6 @@ function fuelModal(kind, fill, isoIn){
         });
         saveDB(); render(); toast('اتمسحت');
       } : null);
-}
-/* قراءة العداد من صورة: بنصغّر الصورة، نشغّل القارئ المحلي، ونحط الرقم في الخانة للمراجعة */
-function fuelCamRead(file){
-  const out = document.getElementById('fuelCamOut');
-  const odoEl = document.querySelector('#modalWrap [data-mk="odo"]');
-  if (!file || !out) return;
-  out.hidden = false;
-  out.innerHTML = '<div class="cam-msg">بقرا الرقم من الصورة…</div>';
-  const img = new Image();
-  const url = URL.createObjectURL(file);
-  img.onload = function(){
-    try {
-      const maxW = 1000;
-      const sc = Math.min(1, maxW / img.width);
-      const w = Math.max(1, Math.round(img.width * sc));
-      const h = Math.max(1, Math.round(img.height * sc));
-      const cv = document.createElement('canvas');
-      cv.width = w; cv.height = h;
-      const cx = cv.getContext('2d');
-      cx.drawImage(img, 0, 0, w, h);
-      const data = cx.getImageData(0, 0, w, h);
-      const res = (window.OCR7 && OCR7.readFromImageData) ? OCR7.readFromImageData(data) : { ok:false, text:'' };
-      const thumb = cv.toDataURL('image/jpeg', 0.7);
-      const digits = (res.text || '').replace(/\?/g, '');
-      let msg = '';
-      if (digits.length >= 3) {
-        if (odoEl) {
-          odoEl.value = digits;
-          odoEl.dispatchEvent(new Event('input', { bubbles: true }));
-          odoEl.classList.add('from-photo');
-        }
-        msg = res.ok
-          ? 'مقروء من الصورة: ' + digits + ' — راجعه وعدّله لو غلط'
-          : 'أقرب قراءة: ' + digits + ' — فيها أرقام مش واضحة، راجعها من الصورة';
-      } else {
-        msg = 'مقدرتش أقرا الرقم من الصورة — اكتبه من الصورة اللي تحت';
-      }
-      out.innerHTML = '<img class="cam-img" src="' + thumb + '" alt="صورة العداد"><div class="cam-msg">' + msg + '</div>';
-      paintFuelPreview();
-    } catch(e) {
-      out.innerHTML = '<div class="cam-msg">حصلت مشكلة في قراءة الصورة — اكتب الرقم بإيدك</div>';
-    }
-    try { URL.revokeObjectURL(url); } catch(e){}
-  };
-  img.onerror = function(){ out.innerHTML = '<div class="cam-msg">مش قادر أفتح الصورة</div>'; };
-  img.src = url;
 }
 function viewFuel(){
   const st = fuelStats();
@@ -2938,13 +2890,6 @@ document.addEventListener('input', e => {
   refreshToday();
 });
 
-document.addEventListener('change', function(e){
-  const el = e.target;
-  if (el && el.id === 'fuelCamFile' && el.files && el.files[0]) {
-    fuelCamRead(el.files[0]);
-    try { el.value = ''; } catch(err){}
-  }
-});
 document.addEventListener('input', function(e){
   if (e.target && e.target.closest && e.target.closest('#modalWrap') && document.getElementById('fuelPreview')) paintFuelPreview();
 });
@@ -3014,11 +2959,6 @@ document.addEventListener('click', e => {
     const mk = monthKeyNow(); const on = !fixedPaid(f, mk);
     setFixedPaid(f, mk, on); toast(on ? 'مدفوع ✓' : 'رجّعه لسه'); render();
     return fixedSheet(f.id);
-  }
-  if (act === 'fuelCam') {
-    const inp = document.getElementById('fuelCamFile');
-    if (inp) inp.click();
-    return;
   }
   if (act === 'fuelDay') {
     const iso = el.dataset.date || ((S.draft && S.draft.date) ? S.draft.date : todayISO());
