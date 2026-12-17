@@ -429,7 +429,7 @@ function logRowsHTML(all){
           <div class="t"><b class="num">${money(c.km)}</b> كم <i>·</i> أوبر <b class="num">${money(d.uber)}</b></div>
           <div class="s">العداد <span class="odo" dir="ltr"><b class="num">${money(d.start)}</b> → <b class="num">${money(d.end)}</b></span></div>
           <div class="s">زيوت وصيانة <b class="num">${money(c.maintTotal)}</b></div>
-          <div class="s">المتبقي من البنزين <b class="num">${money(c.fuelLeft)}</b></div>
+          <div class="s">${fuelLeftView(c.fuel, c.gasPaid).label} <b class="num">${money(fuelLeftView(c.fuel, c.gasPaid).value)}</b></div>
         </div>
         <div class="p ${c.profit>=0?'pos':'neg'}"><span class="num">${money(c.profit)}</span></div>
       </div>`;
@@ -788,7 +788,7 @@ function viewToday(){
         <div class="hc"><span>الفرق (كم)</span><b class="num" id="cKm">${money(c2.km)}</b></div>
         <div class="hc"><span>إجمالي أوبر</span><b class="num" id="cUber">${money(d.uber||0)}</b></div>
         <div class="hc"><span>بنزين وغاز</span><b class="num" id="cFuel">${money(c2.fuel)}</b></div>
-        <div class="hc"><span>المتبقي من البنزين</span><b class="num" id="cLeft">${money(c2.fuelLeft)}</b></div>
+        <div class="hc"><span id="cLeftL">${fuelLeftView(c2.fuel, c2.gasPaid).label}</span><b class="num" id="cLeft">${money(fuelLeftView(c2.fuel, c2.gasPaid).value)}</b></div>
         <div class="hc"><span>صيانة وزيوت</span><b class="num" id="cMaint">${money(c2.maintTotal)}</b></div>
         <div class="hc total"><span>إجمالي التكلفة</span><b class="num" id="cCost">${money(c2.cost)}</b></div>
       </div>
@@ -822,7 +822,9 @@ function refreshToday(){
   const d = S.draft, c = calcDay(d);
   const set = (id, v, color) => { const el = document.getElementById(id); if (!el) return; el.textContent = money(v); if (color) el.style.color = color; };
   set('cKm', c.km); set('cUber', Number(d.uber)||0); set('cFuel', c.fuel); set('cGas', c.gasPaid);
-  set('cLeft', c.fuelLeft); set('cMaint', c.maintTotal);
+  const lv = fuelLeftView(c.fuel, c.gasPaid);
+  set('cLeft', lv.value); set('cMaint', c.maintTotal);
+  const lvL = document.getElementById('cLeftL'); if (lvL) lvL.textContent = lv.label;
   set('cCost', c.cost); set('cProfit', c.profit, c.profit >= 0 ? 'var(--paid)' : 'var(--red)');
   const big = document.querySelector('.big-card .v .num');
   if (big) big.textContent = money(c.profit);
@@ -971,64 +973,67 @@ function expensesHTML(){
     <div class="exp-sum">
       <div class="exp-sum-top"><span class="exp-sum-l">إجمالي مصاريف الفترة</span><b class="num exp-sum-v">${money(fx+vr)} <span class="egp">ج.م</span></b></div>
       <div class="exp-mini">
-        <button class="exp-mini-r ${S.seg==='fixed'?'on':''}" data-act="seg" data-s="fixed"><span class="exp-mini-t">الثابتة</span><b class="num">${money(fx)}</b><em>${DB.fixed.length} بند</em></button>
-        <button class="exp-mini-r ${S.seg==='var'?'on':''}" data-act="seg" data-s="var"><span class="exp-mini-t">المتغيرة</span><b class="num">${money(vr)}</b><em>${DB.variable.length} بند</em></button>
+        <div class="exp-mini-r"><span class="exp-mini-t">المتغيرة</span><b class="num">${money(vr)}</b><em>${DB.variable.length} بند</em></div>
+        <div class="exp-mini-r"><span class="exp-mini-t">الثابتة</span><b class="num">${money(fx)}</b><em>${DB.fixed.length} بند</em></div>
       </div>
     </div>
-    ${S.seg === 'fixed' ? `
-      <div class="card">
-        ${DB.fixed.length ? `<div class="pgrid">${DB.fixed.map(f => {
-          const paid = fixedPaid(f, monthKeyNow());
-          return `<button class="pg-tile fx-tile${paid ? ' paid' : ''}" data-act="fixedSheet" data-id="${f.id}">
-            <span class="pg-ic fx-ic">${expIconSvg(f.icon || expIconKey(f.name), 22)}${paid ? '<i class="fx-chk"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></i>' : ''}</span>
-            <span class="pg-n">${esc(f.name)}</span>
-            <b class="num pg-v">${money(f.amount)}</b>
-            <em class="pg-c fx-st">${paid ? 'مدفوع' : 'لسه'}</em>
-          </button>`;
-        }).join('')}</div>` : '<div class="empty">مفيش بنود ثابتة</div>'}
-        <div class="hr-soft"></div>
-        <div class="between"><b>إجمالي الثابت</b><b class="num">${money(fx)} ج.م</b></div>
+
+    <div class="exp-sec-h">المتغيرة</div>
+    ${purchRows.length ? `<div class="card purch-inline${S.purchOpen ? '' : ' pclosed'}">
+      <div class="purch-inline-h" data-act="togglePurch">
+        <span class="pi-ic">${IC_CART}</span>
+        <b>المشتريات</b>
+        <em>${purchRows.length} بند</em>
+        <b class="num pi-tot">${money(purchTotal)} ج.م</b>
+        <button class="pi-plus" data-act="addPurch" aria-label="إضافة مبلغ">+</button>
+        <span class="mc-chev${S.purchOpen ? ' on' : ''}">${IC_CHEV}</span>
       </div>
-      <button class="btn soft" data-act="addFixed">+ بند ثابت جديد</button>` : S.seg === 'var' ? `
-      ${purchRows.length ? `<div class="card purch-inline${S.purchOpen ? '' : ' pclosed'}">
-        <div class="purch-inline-h" data-act="togglePurch">
-          <span class="pi-ic">${IC_CART}</span>
-          <b>المشتريات</b>
-          <em>${purchRows.length} بند</em>
-          <b class="num pi-tot">${money(purchTotal)} ج.م</b>
-          <button class="pi-plus" data-act="addPurch" aria-label="إضافة مبلغ">+</button>
-          <span class="mc-chev${S.purchOpen ? ' on' : ''}">${IC_CHEV}</span>
-        </div>
-        ${S.purchOpen ? `<div class="purch-inline-list">
-          ${purchRows.slice().sort((a,b)=> (a.date||'') < (b.date||'') ? 1 : -1).map(v => {
-            const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
-            const cnt = purchCount(v);
-            return `<div class="pi-row" data-act="purchSheet" data-id="${v.id}">
-              <b class="num pi-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
-              ${cnt > 1 ? `<i class="pi-c">${cnt} مرات</i>` : ''}
-              <button class="pi-del" data-act="delVar" data-id="${v.id}" data-purch="1" aria-label="مسح">✕</button>
-            </div>`;
-          }).join('')}
-        </div>` : ''}
-      </div>` : ''}
-      <div class="card">
-        ${varRows.length ? `<div class="pgrid">
-          ${varOnly.slice().sort(varByOrd).map(v => {
+      ${S.purchOpen ? `<div class="purch-inline-list">
+        ${purchRows.slice().sort((a,b)=> (a.date||'') < (b.date||'') ? 1 : -1).map(v => {
           const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
           const cnt = purchCount(v);
-          return `<button class="pg-tile" data-act="purchSheet" data-id="${v.id}">
-            <span class="pg-ic">${expIconSvg(v.icon || expIconKey(v.name), 22)}</span>
-            <span class="pg-n">${esc(v.name)}</span>
-            <b class="num pg-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
-            ${cnt > 1 ? `<em class="pg-c">${cnt} مرات</em>` : ''}
-          </button>`;
-        }).join('')}</div>` : '<div class="empty">مفيش مصاريف متغيرة</div>'}
-        <div class="hr-soft"></div>
-        <div class="between"><b>إجمالي المتغير</b><b class="num">${money(vr)} ج.م</b></div>
-      </div>
-      <div class="row2">
-        <button class="btn soft" data-act="addVar">+ مصروف متغير</button>
-      </div>` : ''}`;
+          return `<div class="pi-row" data-act="purchSheet" data-id="${v.id}">
+            <b class="num pi-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
+            ${cnt > 1 ? `<i class="pi-c">${cnt} مرات</i>` : ''}
+            <button class="pi-del" data-act="delVar" data-id="${v.id}" data-purch="1" aria-label="مسح">✕</button>
+          </div>`;
+        }).join('')}
+      </div>` : ''}
+    </div>` : ''}
+    <div class="card">
+      ${varRows.length ? `<div class="pgrid">
+        ${varOnly.slice().sort(varByOrd).map(v => {
+        const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
+        const cnt = purchCount(v);
+        return `<button class="pg-tile" data-act="purchSheet" data-id="${v.id}">
+          <span class="pg-ic">${expIconSvg(v.icon || expIconKey(v.name), 22)}</span>
+          <span class="pg-n">${esc(v.name)}</span>
+          <b class="num pg-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
+          ${cnt > 1 ? `<em class="pg-c">${cnt} مرات</em>` : ''}
+        </button>`;
+      }).join('')}</div>` : '<div class="empty">مفيش مصاريف متغيرة</div>'}
+      <div class="hr-soft"></div>
+      <div class="between"><b>إجمالي المتغير</b><b class="num">${money(vr)} ج.م</b></div>
+    </div>
+    <div class="row2">
+      <button class="btn soft" data-act="addVar">+ مصروف متغير</button>
+    </div>
+
+    <div class="exp-sec-h">الثابتة</div>
+    <div class="card">
+      ${DB.fixed.length ? `<div class="pgrid">${DB.fixed.map(f => {
+        const paid = fixedPaid(f, monthKeyNow());
+        return `<button class="pg-tile fx-tile${paid ? ' paid' : ''}" data-act="fixedSheet" data-id="${f.id}">
+          <span class="pg-ic fx-ic">${expIconSvg(f.icon || expIconKey(f.name), 22)}${paid ? '<i class="fx-chk"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></i>' : ''}</span>
+          <span class="pg-n">${esc(f.name)}</span>
+          <b class="num pg-v">${money(f.amount)}</b>
+          <em class="pg-c fx-st">${paid ? 'مدفوع' : 'لسه'}</em>
+        </button>`;
+      }).join('')}</div>` : '<div class="empty">مفيش بنود ثابتة</div>'}
+      <div class="hr-soft"></div>
+      <div class="between"><b>إجمالي الثابت</b><b class="num">${money(fx)} ج.م</b></div>
+    </div>
+    <button class="btn soft" data-act="addFixed">+ بند ثابت جديد</button>`;
 }
 function viewExpenses(){
   const q = new URLSearchParams(location.search);
@@ -2443,6 +2448,8 @@ function fuelDayApply(iso, amount){
   const i = (DB.days || []).findIndex(d => d.date === iso);
   if (i >= 0) {
     DB.days[i].gasPaid = Math.max(0, (Number(DB.days[i].gasPaid) || 0) + amount);
+    /* لو نفس اليوم مفتوح في الكارت، نحدّثه هو كمان عشان مايتكتبش رقم قديم فوق الجديد */
+    if (S.draft && S.draft.date === iso) S.draft.gasPaid = DB.days[i].gasPaid;
     return 'day';
   }
   if (S.draft && (S.draft.date === iso || (!S.draft.date && iso === todayISO()))) {
@@ -2557,6 +2564,14 @@ function fuelModal(kind, fill, isoIn){
 }
 function viewFuel(){
   const st = fuelStats();
+  const byDay = {};
+  st.rows.forEach(r => {
+    const k = r.f.date || '';
+    if (!byDay[k]) byDay[k] = { date: k, total: 0, rows: [] };
+    byDay[k].total += r.amt;
+    byDay[k].rows.push(r);
+  });
+  const days = Object.keys(byDay).sort((a,b)=> a < b ? 1 : -1).map(k => byDay[k]);
   viewEl.innerHTML = `
     <div class="stats">
       ${statCard('إجمالي المدفوع', money(st.totalAmount))}
@@ -2565,15 +2580,20 @@ function viewFuel(){
       ${statCard('المعدل المضبوط', money(DB.settings.fuel), '', 'ج.م/كم')}
     </div>
     <div class="card">
-      <div class="between" style="margin-bottom:6px"><b>التفويلات</b><span class="muted small">${st.count} ${st.count === 1 ? 'تفويلة' : (st.count === 2 ? 'تفويلتين' : (st.count <= 10 ? 'تفويلات' : 'تفويلة'))}</span></div>
-      ${st.rows.length ? st.rows.slice().reverse().map(r => `
-        <div class="day-row fuel-row" data-act="editFuel" data-id="${r.f.id}">
-          <div class="d"><b class="num">${r.f.date ? dmy(r.f.date) : 'بدون تاريخ'}</b><span>${r.f.date ? dayName(r.f.date) : ''}</span></div>
-          <div class="b">
-            <div class="t">${fuelKindLabel(fuelKindOf(r.f))} <i>·</i> <b class="num">${money(r.amt)}</b> ج.م <i>·</i> عداد <b class="num">${money(r.odo)}</b></div>
-            <div class="s">${r.km == null ? 'أول تفويلة — مفيش كيلو محسوب' : 'كيلو من اللي قبلها <b class="num">' + money(r.km) + '</b>' + (r.perKm != null ? ' <i>·</i> ' + money(r.perKm) + ' ج.م/كم' : '')}</div>
-          </div>
-          <button class="del" data-act="delFuel" data-id="${r.f.id}" aria-label="حذف">✕</button>
+      <div class="between" style="margin-bottom:6px"><b>التفويلات</b><span class="muted small">${st.count} ${st.count === 1 ? 'تفويلة' : (st.count === 2 ? 'تفويلتين' : (st.count <= 10 ? 'تفويلات' : 'تفويلة'))} في ${days.length} ${days.length === 1 ? 'يوم' : 'أيام'}</span></div>
+      ${days.length ? days.map(d => `
+        <div class="fl-day">
+          <div class="fl-day-h"><b class="num">${d.date ? dmy(d.date) : 'بدون تاريخ'}</b><span>${d.date ? dayName(d.date) : ''}</span><em class="num">${money(d.total)} ج.م</em></div>
+          ${d.rows.slice().sort((a,b)=> FUEL_KINDS.map(x=>x.k).indexOf(fuelKindOf(a.f)) - FUEL_KINDS.map(x=>x.k).indexOf(fuelKindOf(b.f))).map(r => `
+            <div class="fl-row" data-act="editFuel" data-id="${r.f.id}">
+              <div class="fl-main">
+                <span class="fl-k">${fuelKindLabel(fuelKindOf(r.f))}</span>
+                <b class="num fl-a">${money(r.amt)}</b>
+                <span class="fl-o">عداد <b class="num">${money(r.odo)}</b></span>
+                <button class="del" data-act="delFuel" data-id="${r.f.id}" aria-label="حذف">✕</button>
+              </div>
+              <div class="fl-sub">${r.km == null ? 'أول تفويلة — مفيش كيلو محسوب' : 'كيلو من اللي قبلها <b class="num">' + money(r.km) + '</b>' + (r.perKm != null ? ' <i>·</i> ' + money(r.perKm) + ' ج.م/كم' : '')}</div>
+            </div>`).join('')}
         </div>`).join('') : '<div class="empty">لسه مفيش تفويلات</div>'}
     </div>
     <button class="btn" data-act="addFuel">+ تفويلة جديدة</button>`;

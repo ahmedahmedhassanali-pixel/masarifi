@@ -213,10 +213,15 @@ function calcDay(d){
   const fuelCost = (d.date < DB.settings.oldFuelUntil) ? Math.max(fuel, gasPaid) : fuel;
   const cost = fuelCost + maintTotal;
   const profit = (Number(d.uber) || 0) - cost;
-  /* المتبقي = اللي دفعه − اللي اتحرق فعلاً (كم × سعر الكيلو) — موجب يعني لسه في التنك، سالب يعني حرقه زيادة */
-  return { km, fuel, fuelCost, gear, oil, maint, maintTotal, gasPaid, fuelLeft: gasPaid - fuel, cost, profit };
+  /* المتبقي = تكلفة البنزين − اللي دفعه؛ لو الناتج سالب يبقى ده «رصيد في التنك» (دفع زيادة) */
+  return { km, fuel, fuelCost, gear, oil, maint, maintTotal, gasPaid, fuelLeft: fuel - gasPaid, cost, profit };
 }
 
+/* عرض المتبقي: موجب = لسه عليه، سالب = رصيد في التنك (بيتعرض بالموجب مع اسم تاني) */
+function fuelLeftView(fuel, gasPaid){
+  const v = (Number(fuel) || 0) - (Number(gasPaid) || 0);
+  return v < 0 ? { label:'رصيد في التنك', value: Math.abs(v) } : { label:'المتبقي من البنزين', value: v };
+}
 function dayTotals(days){
   const t = { km:0, uber:0, cost:0, profit:0, fuel:0, maintTotal:0, gasPaid:0, days:0 };
   days.forEach(d => {

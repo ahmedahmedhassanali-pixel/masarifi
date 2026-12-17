@@ -1651,3 +1651,24 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .fuel-line .fl-v{margin-inline-start:auto;font-size:18px;font-weight:900;color:#31C296;letter-spacing:-.2px}
 .fuel-line .cv{color:#31C296}
 .theme-k .fuel-line .fl-l{color:#D6E2E7}
+
+/* شاشة المصاريف: المتغيرة فوق والثابتة تحتها — الاتنين مفتوحين */
+.exp-sec-h{font-size:14px;font-weight:800;color:#D6E2E7;margin:14px 4px 8px}
+.exp-sec-h:first-of-type{margin-top:6px}
+
+/* سجل التفويلات مجمّع باليوم */
+.fl-day{border-top:1px solid #1D2327;padding:8px 0 4px}
+.fl-day:first-of-type{border-top:0}
+.fl-day-h{display:flex;align-items:center;gap:8px;padding:4px 2px 6px}
+.fl-day-h b{font-size:14px;color:#E9EEF0}
+.fl-day-h span{font-size:11.5px;color:#8FA0A8;font-weight:700}
+.fl-day-h em{margin-inline-start:auto;font-style:normal;font-weight:800;color:#31C296;font-size:14px}
+.fl-row{padding:8px 6px;border-radius:12px;background:#141A1D;margin-bottom:6px;cursor:pointer}
+.fl-main{display:flex;align-items:center;gap:8px}
+.fl-k{font-size:12px;font-weight:800;color:#31C296;background:#12312A;border-radius:8px;padding:2px 7px}
+.fl-a{font-size:14.5px;color:#E9EEF0}
+.fl-o{font-size:11.5px;color:#8FA0A8;margin-inline-start:auto}
+.fl-o b{color:#C7D3D9}
+.fl-row .del{border:0;background:transparent;color:#7C8B93;font-size:13px;width:22px;height:22px;line-height:1;padding:0;flex:0 0 22px}
+.fl-sub{font-size:11.5px;color:#8FA0A8;margin-top:3px}
+.fl-sub b{color:#C7D3D9}
