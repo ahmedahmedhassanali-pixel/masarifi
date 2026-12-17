@@ -1508,3 +1508,21 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 
 .day-hero .fsl-one b{font-size:34px}
 .day-hero .fsl-one i{line-height:1.25}
+
+/* التفويلة بقت زي باقي خانات الكارت: من غير صندوق ولا خلفية */
+.day-hero .fsl-one{background:transparent;border:0;border-top:1px solid rgba(255,255,255,.18);border-radius:0;
+  box-shadow:none;padding:12px 2px 2px;gap:2px;margin-top:2px}
+.day-hero .fsl-one .fsl-n{color:rgba(255,255,255,.86);font-size:12px;font-weight:600;letter-spacing:0}
+.day-hero .fsl-one b{color:#FFFFFF;font-size:21px;font-weight:800;letter-spacing:-.3px;line-height:1.15;margin:0}
+.day-hero .fsl-one i{border-top:0;padding-top:1px;margin-top:1px;font-size:12px;font-weight:600;
+  color:rgba(255,255,255,.78);letter-spacing:0;width:auto}
+
+.day-hero .fsl-one.on{background:transparent;border:0;border-top:1px solid rgba(255,255,255,.18);box-shadow:none}
+.day-hero .fsl-one.on b{color:#FFFFFF}
+.day-hero .fsl-one.on .fsl-n{color:rgba(255,255,255,.86)}
+
+/* مدخل سجل التفويلات من كارت أوبر */
+.fsl-more{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:9px;padding:8px 12px;
+  border-radius:10px;background:rgba(255,255,255,.10);color:rgba(255,255,255,.92);
+  font-size:12.5px;font-weight:800;text-decoration:none}
+.fsl-more em{font-style:normal;color:rgba(255,255,255,.75);font-size:16px;line-height:1}

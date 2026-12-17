@@ -914,6 +914,7 @@ function viewToday(){
           </button>`;
         })()}
       </div>
+      <a class="fsl-more" href="#/fuel"><span>كل التفويلات</span><em>‹</em></a>
     </div>
 
     <div class="card">
@@ -2799,6 +2800,7 @@ function viewFuel(){
   const order = { gas1: 0, gas2: 1, petrol: 2 };
   const days = Object.keys(byDay).sort((a,b)=> a < b ? 1 : -1).map(k => byDay[k]);
   viewEl.innerHTML = `
+    <a class="back" href="#/today">‹ رجوع لأوبر</a>
     <div class="stats one">
       ${statCard('إجمالي المدفوع', money(st.totalAmount))}
     </div>
