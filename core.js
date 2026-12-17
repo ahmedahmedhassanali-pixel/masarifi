@@ -450,6 +450,34 @@ function monthIdxNow(){
   return i;
 }
 function periodGet(){ const r = monthRange(monthIdxNow()); return { from: r.from, to: r.to || todayISO() }; }
+/* اسم الشهر بالعربي من تاريخ ISO */
+function monthLabel(iso){ const m = Number(String(iso || '').slice(5,7)); const y = String(iso || '').slice(0,4);
+  return (m >= 1 && m <= 12 ? AR_MONTHS[m-1] : '') + (y ? ' ' + y : ''); }
+/* أول يوم في الشهر الميلادي اللي فيه تاريخ معيّن */
+function monthStartOf(iso){ return String(iso || todayISO()).slice(0,8) + '01'; }
+/* الشهر الميلادي الحالي: لو دخلنا شهر جديد نضيف شهر شغل جديد ونقف عليه، والأرقام كلها تبدأ من صفر
+   القديم مايتلمسش — بيفضل في قايمة «الشهر» زي ما هو */
+function ensureCurMonth(){
+  const ms = workMonths();
+  const t = todayISO();
+  const last = ms[ms.length - 1];
+  if (!last) return false;
+  const lastKey = String(last.start || '').slice(0, 7);
+  const nowKey = String(t).slice(0, 7);
+  let added = false;
+  if (nowKey > lastKey) {
+    const st = nowKey + '-01';
+    if (!ms.some(m => String(m.start || '').slice(0, 7) === nowKey)) {
+      ms.push({ start: st, end: null });
+      DB.settings.months = ms;
+      added = true;
+    }
+    DB.settings.monthIdx = ms.length - 1;
+    saveDB({ noSnap: true });
+  }
+  if (DB.settings.monthIdx == null) DB.settings.monthIdx = ms.length - 1;
+  return added;
+}
 /* أول كل شهر داخل الفترة: البنود الثابتة بتتحسب مرة كل شهر يوم 1 */
 function monthFirsts(from, to){
   const out = [];

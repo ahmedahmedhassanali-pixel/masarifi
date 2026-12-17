@@ -266,6 +266,8 @@ function render(){
   pinUndatedPayments();
   pinUndatedVariable();
   varOrderOnce();
+  /* الشهر الميلادي هو حدود الحساب: أول ما الشهر يتغيّر نبدأ شهر جديد من صفر تلقائي */
+  try { if (ensureCurMonth()) setTimeout(() => toast('شهر جديد: ' + monthLabel(periodGet().from) + ' — الأرقام بدأت من صفر'), 700); } catch(e){}
   if (!location.hash) { try { history.replaceState(null, '', '#/result'); } catch(e){} }
   const h = location.hash || '#/result';
   const parts = h.replace(/^#\//,'').split('/');
@@ -944,7 +946,14 @@ function expPeriodTotal(){
   return ranged ? (fixedIn(per.from, per.to) + varIn(per.from, per.to)) : (fixedTotal() + varTotal());
 }
 function monthKeyNow(){ const p = periodGet(); const d = (p && p.from) ? p.from : todayISO(); return String(d).slice(0,7); }
-function fixedPaid(f, mk){ const list = Array.isArray(f.paidMonths) ? f.paidMonths : null; if (list) return list.indexOf(mk) >= 0; return !!f.paid && mk === monthKeyNow(); }
+function fixedPaid(f, mk){
+  const list = Array.isArray(f.paidMonths) ? f.paidMonths : null;
+  if (list) return list.indexOf(mk) >= 0;
+  /* بيانات قديمة من غير سجل شهور: «مدفوع» بتتحسب على شهر تاريخه بس — الشهر الجديد يبدأ غير مدفوع */
+  if (!f.paid) return false;
+  const d = String(f.paidDate || f.date || '').slice(0, 7);
+  return d ? d === mk : false;
+}
 function setFixedPaid(f, mk, on){
   if (!Array.isArray(f.paidMonths)) f.paidMonths = [];
   const i = f.paidMonths.indexOf(mk);
@@ -2477,15 +2486,15 @@ function viewMaint(){
 }
 
 /* ================= النتيجة ================= */
-/* نسختين لصفحة النتيجة: ١ = كل بند في كارت لوحده · ٢ = كارت ملخص واحد متدرج */
-const RES_VARIANT = (function(){ const v = (new URLSearchParams(location.search)).get('res'); return v === '1' ? 1 : (v === '3' ? 3 : 2); })();
+/* نسخ صفحة النتيجة: ١ = كل بند في كارت لوحده · ٢ = كارت ملخص واحد متدرج · ٣ (الافتراضي) = كارت واحد من الربح للفرق بشريط نسب */
+const RES_VARIANT = (function(){ const v = (new URLSearchParams(location.search)).get('res'); return v === '1' ? 1 : (v === '2' ? 2 : 3); })();
 function viewResult(){
   const per = periodGet();
   const r = reportRange(per.from, per.to), t = r.t;
   const diffCls = r.diff >= 0 ? 'pos' : 'neg';
   const hero = `
     <div class="res-hero res-hero-solo">
-      <div class="res-hero-l">صافي ربح أوبر</div>
+      <div class="res-hero-top"><div class="res-hero-l">صافي ربح أوبر</div><div class="res-hero-mo">${monthLabel(per.from)}</div></div>
       <div class="res-hero-v"><span class="num">${money(t.profit)}</span><i>ج.م</i></div>
     </div>`;
   const rowFixed = `<button class="res-row res-row-btn" data-act="openExpSeg" data-seg="fixed"><span>المصاريف الثابتة</span><b class="num">${money(r.fixed)}</b></button>`;
@@ -3549,8 +3558,8 @@ function boot(){
   new MutationObserver(syncSheetLock).observe(drawer, { attributes: true, attributeFilter: ['hidden'] });
   syncSheetLock();
   const q = new URLSearchParams(location.search);
-  /* شكل B هو المعتمد افتراضيًا — والباراميتر ?theme= بيفتح نسخ تانية للتجربة */
-  const th = q.get('theme') || 'k';   /* الأسود هو الافتراضي — ?theme=b يرجّع القديم */
+  /* الفاتح (شكل B) هو المعتمد افتراضيًا — والباراميتر ?theme= بيفتح نسخ تانية للتجربة */
+  const th = q.get('theme') || 'b';   /* الفاتح هو الافتراضي — ?theme=k يرجّع الأسود */
   if (th === 'k') { document.documentElement.classList.add('theme-b'); document.documentElement.classList.add('theme-k'); }
   else if (th === 'a' || th === 'b' || th === 'c' || th === 'd') document.documentElement.classList.add('theme-' + th);
   if (q.get('demo') === 'menu') drawer.hidden = false;

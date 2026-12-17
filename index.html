@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>مصاريفي وأوبر</title>
-<meta name="theme-color" content="#0B0D0E">
+<meta name="theme-color" content="#F4F7F6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="مصاريفي">
 <link rel="manifest" href="manifest.webmanifest?v=109">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=109">
 <link rel="stylesheet" href="styles.css">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="build" content="v211">
-<style>html{background:#0B0D0E}html.theme-a,html.theme-c,html.theme-d{background:#F4F7F6}</style>
+<meta name="build" content="v213">
+<style>html{background:#0B0D0E}html.theme-a,html.theme-b,html.theme-c,html.theme-d{background:#F4F7F6}</style>
 <script>
 /* الثيم يتحدد قبل أول رسم — مفيش وميض للون القديم */
 (function(){try{
-  var th=(new URLSearchParams(location.search)).get('theme')||'k';
+  var th=(new URLSearchParams(location.search)).get('theme')||'b';
   var de=document.documentElement;
   if(th==='k'){de.classList.add('theme-b');de.classList.add('theme-k');}
   else if(th==='a'||th==='b'||th==='c'||th==='d'){de.classList.add('theme-'+th);}
@@ -106,7 +106,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     <aside class="drawer">
       <div class="drawer-head">
         <div class="drawer-title">مصاريفي وأوبر</div>
-        <button class="drawer-ver" id="verBtn" type="button" title="تحديث">الإصدار 1 · <span id="verBuild">v211</span> · تحديث</button>
+        <button class="drawer-ver" id="verBtn" type="button" title="تحديث">الإصدار 1 · <span id="verBuild">v213</span> · تحديث</button>
         <div class="drawer-store" id="storeMeter"></div>
       </div>
       <button class="drawer-period" type="button" data-act="openMonths">

@@ -14,7 +14,7 @@
   --bg:#EDF1F5;
   --card:#FFFFFF;
   --ink:#12221C;
-  --muted:#6B7C86;
+  --muted:#5C6D77;
   --line:#E1E8ED;
   --paid-bg:#DFF3E6; --paid:#1B7A45;
   --profit-bg:#E7F6EC; --profit:#17824C;
@@ -333,6 +333,8 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 .res-hero-v .num{font-size:44px;font-weight:800;letter-spacing:-1.4px;line-height:1.06}
 .res-hero-v i{font-style:normal;font-size:16px;font-weight:700;opacity:.8}
 .res-hero-m{margin-top:12px;font-size:13.5px;font-weight:600;opacity:.86}
+.res-hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.res-hero-mo{font-size:11.5px;font-weight:800;background:rgba(255,255,255,.18);border-radius:999px;padding:3px 10px;color:#fff;white-space:nowrap}
 
 .res-sum{background:#fff;border-radius:22px;border:1px solid rgba(225,232,237,.7);
   box-shadow:var(--shadow);padding:6px 0;margin-bottom:14px}
@@ -817,7 +819,7 @@ body.sheet-lock{position:fixed;left:0;right:0;width:100%}
 .mcard.none .mc-line{margin:6px 0 10px}
 .mcard.soon .mc-big{color:#B26B00}
 .mcard.late .mc-big{color:var(--red)}
-.drawer-ver{font-size:12px;font-weight:700;color:#93A1A9;margin-top:2px;background:none;border:0;padding:2px 0;font-family:inherit;text-align:right}
+.drawer-ver{font-size:12px;font-weight:700;color:rgba(255,255,255,.92);margin-top:2px;background:none;border:0;padding:2px 0;font-family:inherit;text-align:right}
 /* فلتر الفترة في سجل الأيام */
 .range-row{display:flex;align-items:center;gap:8px;margin:2px 0 10px}
 .range-row .rg{flex:1;display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 10px}
@@ -834,9 +836,9 @@ html.sheet-open, body.sheet-open{overflow:hidden;overscroll-behavior:none}
 html.sheet-open body, body.sheet-open{height:100%}
 .drawer-bg{touch-action:none;overscroll-behavior:none}
 .sheet .log-body, .sheet .sheet-b{overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
-.drawer-store{font-size:11.5px;font-weight:700;color:#93A1A9;margin-top:4px}
-.drawer-store.warn{color:#B26B00}
-.drawer-store.bad{color:#C0554B}
+.drawer-store{font-size:11.5px;font-weight:700;color:rgba(255,255,255,.9);margin-top:4px}
+.drawer-store.warn{color:#FFE3A6}
+.drawer-store.bad{color:#FFD3CB}
 
 /* علامة + جنب اسم القسم في الصيانة والزيوت */
 .gadd{ border:0; background:var(--green-dk); color:#fff; width:24px; height:24px; border-radius:50%;
@@ -1494,6 +1496,8 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .theme-k .big-money{color:#E9EEF0}
 /* الثيم الأسود: القائمة الجانبية وسجل الأيام */
 .theme-k .drawer-item{background:transparent;color:#E9EEF0;border-color:#242A2E}
+.theme-k .drawer-period .dp-l{color:#C3D0D5}
+.theme-k .drawer-period .dp-v{color:#3AD19E}
 .theme-k .drawer-item:active{background:#1B2023}
 .theme-k .drawer-item.nav.on{background:#12241F;color:#31C296}
 .theme-k .drawer-item.nav.on em{color:#31C296}
@@ -1561,7 +1565,7 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .theme-k .tiny{font-size:12px;font-weight:700}
 .theme-k .pill{font-size:12px;font-weight:700}
 .theme-k .drawer-item{font-size:16px;font-weight:700}
-.theme-k .drawer-ver,.theme-k .drawer-store{font-size:12.5px;font-weight:700}
+.theme-k .drawer-ver,.theme-k .drawer-store{font-size:14px;font-weight:800}
 .theme-k .exp-sum-l{font-size:14px;font-weight:700}
 .theme-k .between b{font-weight:800}
 .theme-k .log-sheet .log-head em{background:#1B2226;color:#C3D0D5;font-weight:800}
@@ -1738,8 +1742,8 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .exp-mini-r em{order:2;flex:0 0 100%;margin-top:1px}
 /* مبدّل الشهر في الشريط الجانبي */
 .drawer-period{display:flex;align-items:center;gap:10px;width:100%;padding:14px 18px;border:0;border-bottom:1px solid #242A2E;background:transparent;color:#E9EEF0;font-size:15px;font-weight:700;text-align:right;cursor:pointer}
-.drawer-period .dp-l{color:#93A5AD;font-weight:700;flex:0 0 auto}
-.drawer-period .dp-v{flex:1;min-width:0;text-align:left;font-variant-numeric:tabular-nums;color:#31C296;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drawer-period .dp-l{color:var(--muted);font-weight:700;flex:0 0 auto}
+.drawer-period .dp-v{flex:1;min-width:0;text-align:left;font-variant-numeric:tabular-nums;color:var(--green-dk);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .drawer-period em{color:#B3C1C9;font-style:normal;font-size:20px;flex:0 0 auto}
 .drawer-period:active{background:#1B2023}
 .purch-inline.pclosed{padding-bottom:12px}
@@ -1811,3 +1815,44 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .cam-img{width:100%;border-radius:12px;display:block;max-height:220px;object-fit:contain;background:#0E1214}
 .cam-msg{font-size:12.5px;color:#93A5AD;margin-top:6px;line-height:1.5}
 input.from-photo{border-color:#31C296}
+
+/* ===== توحيد الثيم الفاتح (الافتراضي) — عناصر كانت متظبطة على الأسود ===== */
+.fl-day{border-top-color:var(--line)}
+.fl-day-h b,.fl-a,.fl-o b,.fl-sub b{color:var(--ink)}
+.fl-day-h span,.fl-o,.fl-sub{color:var(--muted)}
+.fl-day-h em{color:var(--green-dk)}
+.fl-row{background:#F7FAFB}
+.fl-k{color:var(--green-dk);background:var(--green-lt)}
+.exp-sec-h{color:var(--ink)}
+.pg-c{color:var(--muted)}
+.drawer-period{color:var(--ink);border-bottom-color:var(--line)}
+.purch-inline-h em,.pi-c{color:var(--muted);background:#F1F5F7}
+.purch-inline-h .pi-tot{color:var(--green-dk)}
+.pi-row{border-bottom-color:var(--line)}
+.pi-row-ic{background:#F1F5F7;color:#5C6D77}
+.pi-nm{color:var(--ink)}
+.pi-v{color:var(--green-dk)}
+.pi-v.z{color:#7E8D96}
+.fchip i{color:var(--muted);background:#F1F5F7}
+.fchip.on i{color:var(--green-dk);background:var(--green-lt)}
+.fprev{background:#F7FAFB;border-color:var(--line)}
+.fprev-r{color:var(--muted)}
+.fprev-r b{color:var(--ink)}
+.mc-lbl,.mcard.collapsed .mc-lbl{color:#EFF7F4}
+.day-screen .stat .k,.day-screen .stat .v .egp,.day-screen .day-row .b .s,
+.cal-dow span,.mlist .mhead span,.mlist .r.i .s,.mlist .r.i .e,.glab,
+.mcard .mc-money,.mcard .mc-at,.gsub,.brk-p,.sub-lbl{color:var(--muted)}
+.mcard.none .mc-big{color:#7E8D96}
+.remind .rt i{color:#7A5F00}
+.fx-tile.paid .fx-st{color:var(--paid);font-weight:800}
+.fx-tile .fx-st{color:var(--muted)}
+/* سطر التفويلة جوه كارت اليوم الأخضر */
+.fuel-line .fl-l{color:#F2FAF6}
+.fuel-line .fl-n{color:#EAFBF4;background:rgba(255,255,255,.18)}
+.fuel-line .fl-v,.fuel-line .cv{color:#FFFFFF}
+
+/* الأسود: كروت سجل التفويلة ترجع غامقة */
+.theme-k .fl-row{background:#141A1D}
+.theme-k .fl-day{border-top-color:#1D2327}
+.theme-k .fprev{background:#161A1D;border-color:#242B2F}
+.theme-k .pi-row-ic,.theme-k .fchip i,.theme-k .pi-c,.theme-k .purch-inline-h em{background:#161A1D}
