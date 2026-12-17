@@ -2,6 +2,16 @@
 const viewEl = document.getElementById('view');
 const S = { draft:null, seg:null, editingDay:null, openVar:[], perSide:null, calY:null, calM:null, logY:null, logM:null, logFrom:'', logTo:'' };
 
+/* نسختين للتنقل: ١ = ٥ تابات تحت + زرارين جوه الشاشة · ٢ = زرارين بس تحت والتنقل من المنيو */
+const NAV_VARIANT = ((new URLSearchParams(location.search)).get('nav') === '1') ? 1 : 2;
+function applyNavVariant(){
+  const bar2 = document.getElementById('bottombar');
+  const tabs5 = document.getElementById('tabs5');
+  const v2 = document.querySelectorAll('#drawer [data-v2]');
+  if (bar2) bar2.hidden = NAV_VARIANT !== 2;
+  if (tabs5) tabs5.hidden = NAV_VARIANT !== 1;
+  v2.forEach(el => { el.hidden = NAV_VARIANT !== 2; });
+}
 const TITLES = { today:'اليوم', log:'اليوم', expenses:'المصاريف', maint:'الصيانة والزيوت',
                  result:'النتيجة', rates:'معدلات التكلفة', debts:'الديون', backup:'نسخ احتياطي',
                  contacts:'الصنايعية وقطع الغيار', fuel:'البنزين والغاز' };
@@ -273,7 +283,9 @@ function render(){
   document.getElementById('barTitle').textContent = TITLES[route] || 'مصاريفي';
   viewEl.classList.toggle('day-screen', route === 'today' || route === 'log');
   const tabRoute = route;
-  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.route === '#/' + tabRoute));
+  applyNavVariant();
+  document.querySelectorAll('.tab[data-route]').forEach(t => t.classList.toggle('active', t.dataset.route === '#/' + tabRoute));
+  document.querySelectorAll('.drawer-item[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === tabRoute));
   const map = { today:viewDay, expenses:viewExpenses, maint:viewMaint,
                 result:viewResult, rates:viewRates, debts:viewDebts, backup:viewBackup,
                 contacts:viewContacts, fuel:viewFuel };
@@ -2365,15 +2377,16 @@ function viewMaint(){
 function viewResult(){
   const per = periodGet();
   const r = reportRange(per.from, per.to), t = r.t;
+  const diffCls = r.diff >= 0 ? 'pos' : 'neg';
   viewEl.innerHTML = `
-    <div class="big-card">
-      <div class="k">صافي ربح أوبر</div>
-      <div class="v"><span class="num">${money(t.profit)}</span> <span style="font-size:16px;opacity:.8">ج.م</span></div>
-      <div style="display:flex;gap:16px;margin-top:8px;font-size:13.5px;opacity:.9">
-        <span>${t.days} يوم عمل</span><span>${money(t.km)} كم</span><span>${money(t.perKm)} ج.م/كم</span>
-      </div>
+    <div class="res-hero">
+      <div class="res-hero-l">صافي ربح أوبر</div>
+      <div class="res-hero-v"><span class="num">${money(t.profit)}</span><i>ج.م</i></div>
+      <div class="res-hero-m"><span class="num">${t.days}</span> يوم عمل · <span class="num">${money(t.km)}</span> كم · <span class="num">${money(t.perKm)}</span> ج.م/كم</div>
     </div>
-    <div class="home-acts">
+
+
+    ${NAV_VARIANT === 1 ? `<div class="home-acts">
       <button class="home-act primary" data-act="goToday">
         <svg viewBox="0 0 24 24"><rect x="3.6" y="5.2" width="16.8" height="15.2" rx="2.6"/><path d="M3.6 10.2h16.8M8 3v3.4M16 3v3.4"/><path d="M9.4 15.1l2 2 3.6-3.6"/></svg>
         <span>تسجيل يوم</span>
@@ -2382,51 +2395,38 @@ function viewResult(){
         <svg viewBox="0 0 24 24"><path d="M6 3.4h12v17.2l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4V3.4Z"/><path d="M12 8.4v5M9.5 10.9h5"/></svg>
         <span>إضافة مصروف</span>
       </button>
-    </div>
-    <div class="big-card red">
-      <div class="k">إجمالي المصاريف</div>
-      <div class="v"><span class="num">${money(r.expenses)}</span> <span style="font-size:16px;opacity:.8">ج.م</span></div>
-      <div style="display:flex;gap:16px;margin-top:8px;font-size:13.5px;opacity:.9">
-        <button class="mini-chip" data-act="openExpSeg" data-seg="fixed">ثابتة ${money(r.fixed)} ‹</button><button class="mini-chip" data-act="openExpSeg" data-seg="var">متغيرة ${money(r.variable)} ‹</button>
+    </div>` : ''}
+    <div class="res-sum">
+      <div class="res-two">
+        <div><span>إجمالي أوبر</span><b class="num">${money(t.uber)}</b></div>
+        <div><span>إجمالي التكلفة</span><b class="num">${money(t.cost)}</b></div>
       </div>
-      <div class="tiny" style="margin-top:8px;opacity:.85">${r.months ? `الثابت ${r.months} مرة` : 'الثابت مش داخل الفترة'}${r.undated ? ` · ${r.undated} بند بدون تاريخ` : ''}</div>
-    </div>
-    <div class="card diff-card ${r.diff>=0?'pos':'neg'}">
-      <div class="between">
-        <div>
-          <div class="muted small" style="font-weight:700">الفرق</div>
-          <div class="big-money" style="color:${r.diff>=0?'var(--paid)':'var(--red)'}"><span class="num">${money(r.diff)}</span> <span class="egp">ج.م</span></div>
-        </div>
-        <div class="stack" style="align-items:flex-end">
-          <span class="muted tiny">ربح أوبر</span><b class="num" style="color:var(--paid)">${money(t.profit)}</b>
-          <span class="muted tiny">المصاريف</span><b class="num" style="color:var(--red)">${money(r.expenses)}</b>
-        </div>
+      <div class="res-sep"></div>
+      <div class="res-row"><span>إجمالي المصاريف</span><b class="num">${money(r.expenses)}</b></div>
+      <div class="res-sub">
+        <button class="res-chip" data-act="openExpSeg" data-seg="fixed">ثابتة ${money(r.fixed)}</button>
+        <button class="res-chip" data-act="openExpSeg" data-seg="var">متغيرة ${money(r.variable)}</button>
+        <em>${r.months ? `الثابت ${r.months} مرة` : 'الثابت مش داخل الفترة'}${r.undated ? ` · ${r.undated} بند بدون تاريخ` : ''}</em>
       </div>
-    </div>
-    <div class="stats">
-      ${statCard('إجمالي أوبر', money(t.uber))}
-      ${statCard('إجمالي التكلفة', money(t.cost), 'red')}
-      ${statCard('متوسط الربح/يوم', money(t.avgProfit), 'green')}
-      ${statCard('متوسط الكيلومترات/يوم', money(t.avgKm), '', 'كم')}
-    </div>
-    <div class="card" style="margin-top:12px">
-      <div class="between" style="margin-bottom:8px">
-        <div style="font-weight:700">معدلات التكلفة للكيلو</div>
-        <a class="tag" href="#/rates">تعديل</a>
-      </div>
-      <div class="calc">
-        <div class="row"><span class="k">بنزين وغاز</span><span class="v num">${DB.settings.fuel}</span></div>
-        <div class="row"><span class="k">صيانة</span><span class="v num">${DB.settings.maint}</span></div>
-        <div class="row"><span class="k">زيت فتيس</span><span class="v num">${DB.settings.gear}</span></div>
-        <div class="row"><span class="k">زيت ماتور</span><span class="v num">${DB.settings.oil}</span></div>
+      <div class="res-sep"></div>
+      <div class="res-row res-diff ${diffCls}"><span>الفرق</span><b class="num ${diffCls}">${money(r.diff)}</b></div>
+      <div class="res-sep"></div>
+      <div class="res-two">
+        <div><span>متوسط الربح/يوم</span><b class="num">${money(t.avgProfit)}</b></div>
+        <div><span>متوسط الكيلومترات/يوم</span><b class="num">${money(t.avgKm)} كم</b></div>
       </div>
     </div>
-    <div class="card">
-      <div class="between" style="margin-bottom:6px">
-        <div style="font-weight:700">الديون</div>
-        <a class="tag" href="#/debts">التفاصيل</a>
+
+    <div class="res-info">
+      <div class="res-info-h"><span>معدلات التكلفة للكيلو</span><a class="tag" href="#/rates">تعديل</a></div>
+      <div class="res-rates">
+        <div><span>بنزين</span><b class="num">${DB.settings.fuel}</b></div>
+        <div><span>صيانة</span><b class="num">${DB.settings.maint}</b></div>
+        <div><span>فتيس</span><b class="num">${DB.settings.gear}</b></div>
+        <div><span>ماتور</span><b class="num">${DB.settings.oil}</b></div>
       </div>
-      <div class="between"><span class="muted">إجمالي المتبقي</span><b class="num" style="color:var(--red)">${money(debtsTotal())} ج.م</b></div>
+      <div class="res-sep"></div>
+      <a class="res-link" href="#/debts"><span>الديون</span><b class="num">${money(debtsTotal())} ج.م</b><i>‹</i></a>
     </div>`;
 }
 
