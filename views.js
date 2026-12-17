@@ -276,6 +276,7 @@ function render(){
   viewEl.classList.toggle('day-screen', route === 'today' || route === 'log');
   const tabRoute = route;
   document.querySelectorAll('.drawer-item[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === tabRoute));
+  const bbHome = document.querySelector('.bb-home'); if (bbHome) bbHome.classList.toggle('on', tabRoute === 'result');
   const map = { today:viewDay, expenses:viewExpenses, maint:viewMaint,
                 result:viewResult, rates:viewRates, debts:viewDebts, backup:viewBackup,
                 contacts:viewContacts, fuel:viewFuel };
@@ -3189,6 +3190,7 @@ document.addEventListener('click', e => {
   }
   if (act === 'goToday') return go('#/today');
   if (act === 'goExpenses') return go('#/expenses');
+  if (act === 'goResult') return go('#/result');
   if (act === 'addVar') return expAddSheet();
   if (act === 'expPick') return expAddPick(el.dataset.kind, el.dataset.n, el.dataset.id || '');
   if (act === 'expNew') { S.expAdd = { step:3, name:'', icon:'', kind:'var', id:'' }; return renderExpAdd(); }

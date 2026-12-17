@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=109">
 <link rel="stylesheet" href="styles.css">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="build" content="v215">
+<meta name="build" content="v216">
 <style>html{background:#0B0D0E}html.theme-a,html.theme-b,html.theme-c,html.theme-d{background:#F4F7F6}</style>
 <script>
 /* الثيم يتحدد قبل أول رسم — مفيش وميض للون القديم */
@@ -95,6 +95,9 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
       <svg viewBox="0 0 24 24"><rect x="3.6" y="5.2" width="16.8" height="15.2" rx="2.6"/><path d="M3.6 10.2h16.8M8 3v3.4M16 3v3.4"/><path d="M9.4 15.1l2 2 3.6-3.6"/></svg>
       <span>تسجيل يوم</span>
     </button>
+    <button class="bb-home" type="button" data-act="goResult" aria-label="النتيجة" title="النتيجة">
+      <svg viewBox="0 0 24 24"><path d="M4 10.7 12 4l8 6.7V19.6a1.4 1.4 0 0 1-1.4 1.4h-4.2v-6.2H9.6V21H5.4A1.4 1.4 0 0 1 4 19.6V10.7Z"/></svg>
+    </button>
     <button class="bb-btn" type="button" data-act="goExpenses">
       <svg viewBox="0 0 24 24"><path d="M6 3.4h12v17.2l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4V3.4Z"/><path d="M9.2 8.6h5.6M9.2 12.2h5.6M9.2 15.8h3.4"/></svg>
       <span>مصاريف</span>
@@ -106,7 +109,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     <aside class="drawer">
       <div class="drawer-head">
         <div class="drawer-title">مصاريفي وأوبر</div>
-        <button class="drawer-ver" id="verBtn" type="button" title="تحديث">الإصدار 1 · <span id="verBuild">v215</span> · تحديث</button>
+        <button class="drawer-ver" id="verBtn" type="button" title="تحديث">الإصدار 1 · <span id="verBuild">v216</span> · تحديث</button>
         <div class="drawer-store" id="storeMeter"></div>
       </div>
       <button class="drawer-period" type="button" data-act="openMonths">
