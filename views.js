@@ -2568,22 +2568,7 @@ function fuelFills(){
   });
   return list;
 }
-/* مفيش عداد في التفويلة: الكيلو بين التفويلات بيتحسب من سجل الأيام (بداية/نهاية كل يوم)
-   بين أول تاريخ تفويلة وآخر تاريخ تفويلة. لو مفيش تاريخين مختلفين يبقى مش معروف (null). */
-function kmBetweenFills(){
-  const dates = (DB.fuel || []).map(f => String(f.date || '')).filter(Boolean).sort();
-  if (!dates.length) return null;
-  const from = dates[0], to = dates[dates.length - 1];
-  if (from === to) return null;
-  let km = 0;
-  (DB.days || []).forEach(d => {
-    const dd = String(d.date || '');
-    if (!dd || dd <= from || dd > to) return;
-    const s0 = Number(d.start) || 0, e0 = Number(d.end) || 0;
-    if (e0 > s0) km += e0 - s0;
-  });
-  return Math.round(km);
-}
+/* التفويلات: الإجمالي والبنود بس — الكيلومترات بقت يوم بيوم في سجل الأيام */
 function fuelStats(){
   const list = fuelFills();
   let totalAmount = 0;
@@ -2592,10 +2577,7 @@ function fuelStats(){
     totalAmount += amt;
     return { f, amt };
   });
-  const totalKm = kmBetweenFills();
-  const firstAmount = list.length ? (Number(list[0].amount) || 0) : 0;
-  const avg = (totalKm && totalKm > 0) ? (totalAmount - firstAmount) / totalKm : 0;
-  return { rows, totalAmount, totalKm, avg, count: list.length };
+  return { rows, totalAmount, count: list.length };
 }
 /* التفويلة بتتضاف أوتوماتيك على «غاز وبنزين مدفوع» بتاع نفس اليوم (ممكن بالسالب للتراجع) */
 function fuelDayApply(iso, amount){
@@ -2702,9 +2684,8 @@ function viewFuel(){
   const order = { gas1: 0, gas2: 1, petrol: 2 };
   const days = Object.keys(byDay).sort((a,b)=> a < b ? 1 : -1).map(k => byDay[k]);
   viewEl.innerHTML = `
-    <div class="stats">
+    <div class="stats one">
       ${statCard('إجمالي المدفوع', money(st.totalAmount))}
-      ${statCard('الكيلو بين التفويلات', st.totalKm == null ? '\u2014' : money(st.totalKm), '', st.totalKm == null ? '' : 'كم')}
     </div>
     <div class="card">
       <div class="between" style="margin-bottom:6px"><b>التفويلات</b><span class="muted small">${days.length} ${days.length === 1 ? 'تفويلة' : 'تفويلة'} في ${days.length === 1 ? 'يوم' : 'أيام'}</span></div>
