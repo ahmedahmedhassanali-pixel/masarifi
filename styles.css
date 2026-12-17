@@ -1636,3 +1636,18 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .fchip.on{border-color:#31C296;background:#12312A;color:#31C296}
 .fchip i{font-style:normal;font-size:11px;font-weight:700;color:#8FA0A8;background:#0F1416;border-radius:8px;padding:1px 6px}
 .fchip.on i{color:#31C296;background:#0C211C}
+
+/* معاينة التفويلة جوه الشاشة */
+.fprev{background:#161A1D;border:1px solid #242B2F;border-radius:14px;padding:10px 12px;margin:4px 0 10px}
+.fprev-r{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;font-size:13.5px;color:#93A5AD}
+.fprev-r b{color:#E9EEF0;font-size:14.5px}
+.fprev-r:first-child{padding-top:0}
+.fprev-r:last-child{padding-bottom:0}
+
+/* سطر التفويلة في كارت اليوم: رقم العداد واضح */
+.oline.fuel-line{gap:8px}
+.fuel-line .fl-l{font-weight:800;color:#D6E2E7;font-size:13px}
+.fuel-line .fl-n{font-size:11px;font-weight:800;color:#31C296;background:#12312A;border-radius:8px;padding:2px 7px}
+.fuel-line .fl-v{margin-inline-start:auto;font-size:18px;font-weight:900;color:#31C296;letter-spacing:-.2px}
+.fuel-line .cv{color:#31C296}
+.theme-k .fuel-line .fl-l{color:#D6E2E7}
