@@ -992,7 +992,20 @@ function expensesHTML(){
   const fx = ranged ? fixedIn(per.from, per.to) : fixedTotal();
   const vr = ranged ? varIn(per.from, per.to) : varTotal();
   /* كل بنود المتغيرة بتظهر دايمًا — اللي ملوش مبلغ في الشهر ده بيظهر «—» بدل ما يختفي */
-  const varRows = DB.variable.slice();
+  const varRows = DB.variable.slice().sort(varByOrd);
+  const purchRows = varRows.filter(v => v.purch);
+  const otherRows = varRows.filter(v => !v.purch);
+  const vAmt = v => (ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v));
+  const purchTotal = Math.round(purchRows.reduce((a, v) => a + vAmt(v), 0) * 100) / 100;
+  const varTile = v => {
+    const tv = vAmt(v), cnt = purchCount(v);
+    return `<button class="pg-tile" data-act="purchSheet" data-id="${v.id}">
+      <span class="pg-ic">${expIconSvg(v.icon || expIconKey(v.name, v.purch ? 'cart' : 'receipt'), 22)}</span>
+      <span class="pg-n">${esc(v.name)}</span>
+      <b class="num pg-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
+      ${cnt > 1 ? `<em class="pg-c">${cnt} مرات</em>` : ''}
+    </button>`;
+  };
   return `
     <div class="exp-sum">
       <div class="exp-sum-top"><span class="exp-sum-l">إجمالي مصاريف الفترة</span><b class="num exp-sum-v">${money(fx+vr)} <span class="egp">ج.م</span></b></div>
@@ -1003,18 +1016,18 @@ function expensesHTML(){
     </div>
 
     <div class="exp-sec-h">المتغيرة</div>
+    ${purchRows.length ? `<div class="card purch-group">
+      <div class="purch-group-h">
+        <span class="pgh-ic">${IC_CART}</span>
+        <b>المشتريات</b>
+        <em>${purchRows.length} بند</em>
+        <b class="num pgh-tot">${money(purchTotal)} ج.م</b>
+        <button class="pgh-add" data-act="addPurch" aria-label="بند مشتريات جديد">+</button>
+      </div>
+      <div class="pgrid">${purchRows.map(varTile).join('')}</div>
+    </div>` : ''}
     <div class="card">
-      ${varRows.length ? `<div class="pgrid">
-        ${varRows.slice().sort(varByOrd).map(v => {
-        const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
-        const cnt = purchCount(v);
-        return `<button class="pg-tile" data-act="purchSheet" data-id="${v.id}">
-          <span class="pg-ic">${expIconSvg(v.icon || expIconKey(v.name, v.purch ? 'cart' : 'receipt'), 22)}</span>
-          <span class="pg-n">${esc(v.name)}</span>
-          <b class="num pg-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
-          ${cnt > 1 ? `<em class="pg-c">${cnt} مرات</em>` : ''}
-        </button>`;
-      }).join('')}</div>` : '<div class="empty">مفيش مصاريف متغيرة</div>'}
+      ${otherRows.length ? `<div class="pgrid">${otherRows.map(varTile).join('')}</div>` : (purchRows.length ? '' : '<div class="empty">مفيش مصاريف متغيرة</div>')}
       <div class="hr-soft"></div>
       <div class="between"><b>إجمالي المتغير</b><b class="num">${money(vr)} ج.م</b></div>
     </div>
