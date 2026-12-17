@@ -1875,3 +1875,52 @@ input.from-photo{border-color:#31C296}
 .bb-home.on{background:var(--green-lt);border-color:var(--green);color:var(--green-dk)}
 .theme-k .bb-home{background:#15181A;border-color:#262B2F;color:#D3DEE2}
 .theme-k .bb-home.on{background:#16302A;border-color:#31C296;color:#31C296}
+
+/* ===== سجل الأيام: كل يوم كارت واضح بلون يدل على ربح/خسارة ===== */
+.log-sheet .day-row,.day-screen .day-row{
+  position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;padding:11px 12px;margin-bottom:8px;box-shadow:0 2px 8px rgba(16,42,34,.05)}
+.log-sheet .day-row:last-child,.day-screen .day-row:last-child{margin-bottom:0;border-bottom:1px solid var(--line)}
+.log-sheet .day-row::before,.day-screen .day-row::before{
+  content:'';position:absolute;top:0;bottom:0;right:0;width:5px;background:var(--line)}
+.log-sheet .day-row.pos-row::before,.day-screen .day-row.pos-row::before{background:var(--paid)}
+.log-sheet .day-row.neg-row::before,.day-screen .day-row.neg-row::before{background:var(--red)}
+.log-sheet .day-row.pos-row,.day-screen .day-row.pos-row{background:#F5FBF8;border-color:#D6EBE0}
+.log-sheet .day-row.neg-row,.day-screen .day-row.neg-row{background:#FEF6F5;border-color:#F4D8D4}
+.log-sheet .day-row .d,.day-screen .day-row .d{color:var(--muted)}
+.log-sheet .day-row .d b,.day-screen .day-row .d b{color:var(--ink);font-weight:800}
+.log-sheet .day-row .b .s,.day-screen .day-row .b .s{color:var(--muted)}
+.log-sheet .day-row .p.pos,.day-screen .day-row .p.pos{color:var(--paid)}
+.log-sheet .day-row .p.neg,.day-screen .day-row .p.neg{color:var(--red)}
+.theme-k .log-sheet .day-row,.theme-k .day-screen .day-row{background:#15181A;border-color:#262B2F}
+.theme-k .log-sheet .day-row.pos-row,.theme-k .day-screen .day-row.pos-row{background:#13241D;border-color:#1E3A2F}
+.theme-k .log-sheet .day-row.neg-row,.theme-k .day-screen .day-row.neg-row{background:#241A19;border-color:#3A2623}
+
+/* ===== v218: أيام السجل أوضح في الثيم الفاتح (theme-b الافتراضي) ===== */
+.theme-b .log-sheet .day-row{
+  position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);
+  border-radius:16px;padding:12px 14px;margin-bottom:10px;box-shadow:0 3px 10px rgba(16,42,34,.07)}
+.theme-b .log-sheet .day-row::before{content:'';position:absolute;top:0;bottom:0;right:0;width:5px;background:var(--line)}
+.theme-b .log-sheet .day-row.pos-row{background:#F4FBF7;border-color:#CFE8DA}
+.theme-b .log-sheet .day-row.pos-row::before{background:var(--paid)}
+.theme-b .log-sheet .day-row.neg-row{background:#FEF5F4;border-color:#F3D3CE}
+.theme-b .log-sheet .day-row.neg-row::before{background:var(--red)}
+.theme-b .log-sheet .day-row .d{background:rgba(255,255,255,.9);color:#5C6D77;font-weight:700}
+.theme-b .log-sheet .day-row .d b{color:#0E2B22;font-size:16px;font-weight:800}
+.theme-b .log-sheet .day-row .b .t{color:#12221C}
+.theme-b .log-sheet .day-row .b .t b{color:#12221C;font-weight:800}
+.theme-b .log-sheet .day-row .b .s{color:#4E5F69}
+.theme-b .log-sheet .day-row .b .s b{color:#12221C}
+.theme-b .log-sheet .day-row .p.pos{background:#DFF4E9;color:#0B6B49;font-weight:900}
+.theme-b .log-sheet .day-row .p.neg{background:#FBE3E0;color:#A22C22;font-weight:900}
+
+/* v218: نفس الوضوح في الثيم الأسود (بعد قواعد theme-b عشان تكسب) */
+.theme-k .log-sheet .day-row{background:#15181A;border-color:#262B2F;box-shadow:none}
+.theme-k .log-sheet .day-row.pos-row{background:#13241D;border-color:#1E3A2F}
+.theme-k .log-sheet .day-row.neg-row{background:#241A19;border-color:#3A2623}
+.theme-k .log-sheet .day-row .d{background:#1B2226;color:#D9E3E7}
+.theme-k .log-sheet .day-row .d b{color:#E9EEF0}
+.theme-k .log-sheet .day-row .b .t,.theme-k .log-sheet .day-row .b .t b{color:#E9EEF0}
+.theme-k .log-sheet .day-row .b .s,.theme-k .log-sheet .day-row .b .s b{color:#D9E3E7}
+.theme-k .log-sheet .day-row .p.pos{background:#14342A;color:#3AD19E}
+.theme-k .log-sheet .day-row .p.neg{background:#3A1F1C;color:#F0725F}

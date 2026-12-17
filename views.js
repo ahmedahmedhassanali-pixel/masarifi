@@ -427,7 +427,8 @@ function logRowsHTML(all){
     ${days.length ? '' : '<div class="empty">مفيش أيام</div>'}
     ${days.map(d => {
       const c = calcDay(d);
-      return `<div class="day-row" data-act="editDay" data-date="${d.date}">
+      const signCls = c.profit >= 0 ? 'pos-row' : 'neg-row';
+      return `<div class="day-row ${signCls}" data-act="editDay" data-date="${d.date}">
         <div class="d"><b class="num">${dmy(d.date)}</b><span>${dayName(d.date)}</span></div>
         <div class="b">
           <div class="t"><b class="num">${money(c.km)}</b> كم <i>·</i> أوبر <b class="num">${money(d.uber)}</b></div>
