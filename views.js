@@ -792,10 +792,18 @@ function viewToday(){
         <div class="hc"><span>صيانة وزيوت</span><b class="num" id="cMaint">${money(c2.maintTotal)}</b></div>
         <div class="hc total"><span>إجمالي التكلفة</span><b class="num" id="cCost">${money(c2.cost)}</b></div>
       </div>
+      <div class="fuel-slots">
+        ${FUEL_KINDS.map(k => {
+          const ex = fuelFind(S.draft.date || todayISO(), k.k);
+          return `<button class="fsl${ex ? ' on' : ''}" data-act="fuelSlot" data-k="${k.k}">
+            <span class="fsl-n">${k.t}</span>
+            <b class="num">${ex ? money(ex.amount) : '\u2014'}</b>
+          </button>`;
+        }).join('')}
+      </div>
     </div>
 
     <div class="card">
-      <div class="oline fuel-line" data-act="fuelNew" style="margin-bottom:12px"><span class="fl-l">التفويلة</span>${fuelTodayCount(S.draft.date || todayISO()) ? `<span class="fl-n">${fuelTodayCount(S.draft.date || todayISO())} من 3</span>` : ''}<b class="fl-v">${odoShown() ? money(odoShown()) : '\u2014'}</b> <span class="cv">\u203a</span></div>
       <div class="date-row">
         <span class="lbl">التاريخ</span>
         ${dateFieldHTML('', S.draft.date, 'data-k="date"')}
@@ -2799,6 +2807,10 @@ document.addEventListener('click', e => {
     const mk = monthKeyNow(); const on = !fixedPaid(f, mk);
     setFixedPaid(f, mk, on); toast(on ? 'مدفوع ✓' : 'رجّعه لسه'); render();
     return fixedSheet(f.id);
+  }
+  if (act === 'fuelSlot') {
+    const iso = (S.draft && S.draft.date) ? S.draft.date : todayISO();
+    return fuelModal(el.dataset.k, null, iso);
   }
   if (act === 'fuelNew' || act === 'addFuel') {
     const iso = (S.draft && S.draft.date) ? S.draft.date : todayISO();
