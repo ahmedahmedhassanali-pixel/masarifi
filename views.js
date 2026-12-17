@@ -430,7 +430,6 @@ function logRowsHTML(all){
           <div class="t"><b class="num">${money(c.km)}</b> كم <i>·</i> أوبر <b class="num">${money(d.uber)}</b></div>
           <div class="s">العداد <span class="odo" dir="ltr"><b class="num">${money(d.start)}</b> → <b class="num">${money(d.end)}</b></span></div>
           <div class="s">زيوت وصيانة <b class="num">${money(c.maintTotal)}</b></div>
-          <div class="s">${fuelLeftView(c.fuel, c.gasPaid).label} <b class="num">${money(fuelLeftView(c.fuel, c.gasPaid).value)}</b></div>
         </div>
         <div class="p ${c.profit>=0?'pos':'neg'}"><span class="num">${money(c.profit)}</span></div>
       </div>`;
@@ -788,8 +787,6 @@ function viewToday(){
       <div class="hero-grid">
         <div class="hc"><span>الفرق (كم)</span><b class="num" id="cKm">${money(c2.km)}</b></div>
         <div class="hc"><span>إجمالي أوبر</span><b class="num" id="cUber">${money(d.uber||0)}</b></div>
-        <div class="hc"><span>بنزين وغاز</span><b class="num" id="cFuel">${money(c2.fuel)}</b></div>
-        <div class="hc"><span id="cLeftL">${fuelLeftView(c2.fuel, c2.gasPaid).label}</span><b class="num" id="cLeft">${money(fuelLeftView(c2.fuel, c2.gasPaid).value)}</b></div>
         <div class="hc"><span>صيانة وزيوت</span><b class="num" id="cMaint">${money(c2.maintTotal)}</b></div>
         <div class="hc total"><span>إجمالي التكلفة</span><b class="num" id="cCost">${money(c2.cost)}</b></div>
       </div>
@@ -1045,18 +1042,30 @@ function expensesHTML(){
     <button class="btn soft" data-act="addFixed">+ بند ثابت جديد</button>`;
 }
 /* ================= إضافة مصروف: اختار من بنودك أو بند جديد ================= */
+/* البنزين والغاز ليهم مسارهم في التفويلة — مش بيظهروا في قايمة إضافة مصروف */
+function isFuelName(name){
+  const t = String(name || '').replace(/[\u064B-\u0652]/g, '').replace(/\s+/g, ' ').trim();
+  if (!t) return false;
+  if (t.indexOf('بنزين') >= 0) return true;
+  if (t.indexOf('غاز') >= 0) {
+    /* أنبوبة/غاز البيت مش بنزين العربية */
+    if (/بوتاجاز|أنبوبة|انبوبة|منزل|البيت|مطبخ/.test(t)) return false;
+    return true;
+  }
+  return false;
+}
 function expNameList(){
   const out = [], seen = {};
   (DB.variable || []).slice().sort(varByOrd).forEach(v => {
     if (!v || v.purch) return;
     const n = String(v.name || '').trim();
-    if (!n || seen[n]) return;
+    if (!n || seen[n] || isFuelName(n)) return;
     seen[n] = 1;
     out.push({ n, icon: v.icon || expIconKey(n), kind:'var' });
   });
   (DB.fixed || []).forEach(f => {
     const n = String(f.name || '').trim();
-    if (!n || seen[n]) return;
+    if (!n || seen[n] || isFuelName(n)) return;
     seen[n] = 1;
     out.push({ n, icon: f.icon || expIconKey(n), kind:'fix', id:f.id });
   });
@@ -2504,7 +2513,6 @@ function viewResult(){
     <div class="res-info">
       <div class="res-info-h"><span>معدلات التكلفة للكيلو</span><a class="tag" href="#/rates">تعديل</a></div>
       <div class="res-rates">
-        <div><span>بنزين</span><b class="num">${DB.settings.fuel}</b></div>
         <div><span>صيانة</span><b class="num">${DB.settings.maint}</b></div>
         <div><span>فتيس</span><b class="num">${DB.settings.gear}</b></div>
         <div><span>ماتور</span><b class="num">${DB.settings.oil}</b></div>
