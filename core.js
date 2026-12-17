@@ -80,6 +80,14 @@ function seedPurchOnce(){
 }
 
 /* مرة واحدة: ضيف «فينو» و«ساندوتشات» للمشتريات للمستخدمين اللي عندهم البنود القديمة */
+/* بنود كارت «المشتريات» — بالاسم (طلب أحمد) */
+const PURCH_NAMES = ['لبن','بيض','فينو','فاكهة','حاجة حلوة','زبادي','لب','ساندوتشات'];
+const PURCH_ALIAS = ['مشتريات','المشتريات'];
+function purchNameOf(v){ return String((v && v.name) || '').trim(); }
+function inPurchCard(v){
+  const n = purchNameOf(v);
+  return PURCH_NAMES.indexOf(n) >= 0 || PURCH_ALIAS.indexOf(n) >= 0;
+}
 function seedPurchOnce2(){
   if (!DB.settings) DB.settings = {};
   if (DB.settings.migPurch2 === 1) return false;
@@ -435,6 +443,43 @@ function workMonths(){
   DB.settings.months = ms;
   return ms;
 }
+/* تنضيف لمرة واحدة لسجل الشهور. المشكلة كانت:
+   - نفس الشهر بيتسجل أكتر من مرة (سطور مكررة)
+   - شهر مدته يوم أو يومين من محاولات اختيار بداية الشهر
+   - شهر «١ من الشهر الميلادي» بيتزود لوحده لما الشهر الميلادي يتغير، فيقص الشهر اللي بدأه بإيده
+   بنلم كل ده في شهر واحد صح، من غير ما نلمس أي يوم أو مبلغ أو بند. */
+function repairMonthsOnce(){
+  const KEY = 'monthsRepair1';
+  const ms0 = Array.isArray(DB.settings.months) ? DB.settings.months : [];
+  if (DB.settings[KEY] && ms0.length) return false;
+  const days = (a,b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
+  let ms = ms0.filter(m => m && /^\d{4}-\d{2}-\d{2}$/.test(String(m.start || '')));
+  let changed = false;
+  ms.sort((a,b)=> String(a.start) < String(b.start) ? -1 : 1);
+  /* ١) نفس البداية بالظبط = مكرر */
+  const seen = {};
+  ms = ms.filter(m => { if (seen[m.start]) { changed = true; return false; } seen[m.start] = 1; return true; });
+  /* ٢) شهر بيبدأ أول الشهر الميلادي واللي قبله بدأ قبله بأيام قليلة = شهر اتزود لوحده بالغلط */
+  for (let i = 1; i < ms.length; i++){
+    const prev = ms[i-1], m = ms[i];
+    if (String(m.start).slice(8,10) === '01' && days(prev.start, m.start) > 0 && days(prev.start, m.start) <= 7){
+      ms.splice(i,1); i--; changed = true;
+    }
+  }
+  /* ٣) شهر مدته ٣ أيام أو أقل مش الأخير = أثر محاولات، بيدخل في اللي بعده */
+  for (let i = 0; i < ms.length - 1; i++){
+    const nx = ms[i+1], sp = days(ms[i].start, nx.start);
+    if (sp > 0 && sp <= 3){ ms.splice(i,1); i--; changed = true; }
+  }
+  /* ٤) نهاية كل شهر = اليوم اللي قبل بداية اللي بعده، والأخير مفتوح */
+  ms.forEach((m,i) => { const e = ms[i+1] ? addDays(ms[i+1].start, -1) : null; if (m.end !== e) { m.end = e; changed = true; } });
+  if (!ms.length) return false;
+  DB.settings.months = ms;
+  if (DB.settings.monthIdx == null || DB.settings.monthIdx > ms.length - 1) DB.settings.monthIdx = ms.length - 1;
+  DB.settings[KEY] = 1;
+  saveDB({ noSnap: true });
+  return changed;
+}
 function monthRange(i){
   const ms = workMonths(); const m = ms[i];
   if (!m) return { from:null, to:null };
@@ -465,7 +510,9 @@ function ensureCurMonth(){
   const lastKey = String(last.start || '').slice(0, 7);
   const nowKey = String(t).slice(0, 7);
   let added = false;
-  if (nowKey > lastKey) {
+  /* بنزوّد شهر جديد لوحده بس لو الشهر الأخير بدايته أول الشهر الميلادي (يعني اتزود تلقائي).
+     لو بدايته بإيده (زي ٣٠ نوفمبر) منلمسش حاجة — هو اللي بيقفل الشهر ويبدأ اللي بعده. */
+  if (nowKey > lastKey && String(last.start || '').slice(8,10) === '01') {
     const st = nowKey + '-01';
     if (!ms.some(m => String(m.start || '').slice(0, 7) === nowKey)) {
       ms.push({ start: st, end: null });

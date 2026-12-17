@@ -103,7 +103,7 @@ window.addEventListener('popstate', function(){
   /* الهيستوري رجّع اللينك للشاشة اللي قبلها — نرسمها زي ما هي */
   render();
 });
-function modal(title, html, onSave, saveLabel, onDelete){
+function modal(title, html, onSave, saveLabel, onDelete, headBtn){
   const prev = document.getElementById('modalWrap');
   const prevPushed = !!(prev && prev._pushed);
   const hadSheet = dropModalDom();
@@ -112,7 +112,7 @@ function modal(title, html, onSave, saveLabel, onDelete){
   wrap.innerHTML = `
     <div class="drawer-bg"></div>
     <div class="sheet">
-      <div class="sheet-h"><span>${esc(title)}</span>${onDelete ? `<button class="sheet-trash" data-act="modalDelete" aria-label="مسح البند">${IC_TRASH}</button><button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button>` : ''}</div>
+      <div class="sheet-h"><span>${esc(title)}</span>${headBtn || ''}${onDelete ? `<button class="sheet-trash" data-act="modalDelete" aria-label="مسح البند">${IC_TRASH}</button>` : ''}<button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button></div>
       <div class="sheet-b">${html}</div>
       <div class="btn-row" style="margin-top:6px">
         <button class="btn" data-act="modalSave">${esc(saveLabel||'حفظ')}</button>
@@ -165,6 +165,55 @@ function purchFolder(){
     </div>
     <div style="margin-top:12px"><button class="btn sm soft" data-act="addPurch">+ بند مشتريات</button></div>`, null, 'تمام');
 }
+/* المشتريات كلها في أيقونة واحدة: بنودها كلها في شيت واحد */
+function purchItemsAll(){ return (DB.variable || []).filter(inPurchCard); }
+function purchHolderItem(){
+  const list = purchItemsAll();
+  return list.filter(v => purchNameOf(v) === 'مشتريات')[0] || list[0] || null;
+}
+function purchRowsAll(){
+  const out = [];
+  purchItemsAll().forEach(v => {
+    const amt = Number(v.amount) || 0;
+    if (amt) out.push({ vid: v.id, sid: '', amount: amt, date: v.date || '' });
+    (v.items || []).forEach(it => out.push({ vid: v.id, sid: it.id, amount: Number(it.amount) || 0, date: it.date || v.date || '' }));
+  });
+  return out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+}
+function purchGroupSheet(){
+  const per = periodGet();
+  const list = purchItemsAll().slice().sort(varByOrd);
+  const tot = Math.round(list.reduce((a, v) => a + varEntryIn(v, per.from, per.to), 0) * 100) / 100;
+  const rows = list.map(v => {
+    const amt = varEntryIn(v, per.from, per.to);
+    const cnt = purchCount(v) + (Number(v.amount) ? 1 : 0);
+    return `<div class="pg-row" data-act="purchSheet" data-id="${v.id}">
+      <span class="pg-d">${esc(purchNameOf(v))}${cnt > 1 ? ` <i class="pg-c">${cnt} مرات</i>` : ''}</span>
+      <b class="num${amt ? '' : ' pg-v z'}">${amt ? money(amt) : '\u2014'}</b>
+      <button class="iact sm del" data-act="delPurchGroupItem" data-vid="${v.id}" aria-label="حذف">${IC_TRASH}</button>
+    </div>`;
+  }).join('');
+  return modal('المشتريات', `
+    <div class="pg-sum"><span>إجمالي المشتريات</span><b class="num">${money(tot)} ج.م</b></div>
+    <div class="pg-list">${rows || '<div class="empty">لسه مفيش مشتريات مسجلة</div>'}</div>
+    <div class="field" style="margin:12px 0 0"><label>مبلغ جديد</label><input class="input" type="text" inputmode="decimal" data-mk="amount" placeholder="0"></div>
+    <div class="fhint" style="margin:2px 4px 0">المبلغ بيتسجل على «مشتريات» بتاريخ النهاردة. تدوس على أي بند تشوف مراته وتعدّل.</div>`,
+    v => {
+      const amt = Number(v.amount) || 0;
+      if (!amt) { toast('اكتب المبلغ'); return false; }
+      let h = purchHolderItem();
+      if (!h) {
+        h = { id: uid('v'), name: 'مشتريات', purch: true, amount: 0, ord: nextVarOrd(), date: todayISO(), items: [] };
+        DB.variable.push(h);
+      }
+      if (!Array.isArray(h.items)) h.items = [];
+      h.items.push({ id: uid('s'), name: purchNameOf(h) || 'مشتريات', amount: amt, date: todayISO() });
+      h.date = todayISO();
+      saveDB(); toast('تمت الإضافة ✓'); render();
+      setTimeout(() => purchGroupSheet(), 40);
+      return false;
+    }, 'أضف');
+}
 function purchSheet(id){
   const v0 = DB.variable.find(x => x.id === id);
   if (!v0) return;
@@ -177,7 +226,6 @@ function purchSheet(id){
   const tot = varEntryIn(v0, null, null);
   return modal((v0.purch ? 'مشتريات · ' : '') + v0.name, `
     <div class="pg-sum"><span>الإجمالي</span><b class="num">${money(tot)} ج.م</b></div>
-    <div style="margin:10px 0 2px"><button class="btn sm ghost" data-act="editVar" data-id="${v0.id}">تعديل البند (الاسم والأيقونة)</button></div>
     <div class="pg-list">
       ${rows.length ? rows.map(it => `<div class="pg-row">
         <span class="pg-d">${it.date ? dmy(it.date) : 'بدون تاريخ'}</span>
@@ -196,7 +244,8 @@ function purchSheet(id){
       setTimeout(() => purchSheet(v0.id), 40);
       return false;
     }, 'أضف',
-    () => { DB.variable = DB.variable.filter(x => x.id !== v0.id); saveDB(); toast('تم الحذف'); render(); });
+    () => { DB.variable = DB.variable.filter(x => x.id !== v0.id); saveDB(); toast('تم الحذف'); render(); },
+    `<button class="sheet-edit" data-act="editVar" data-id="${v0.id}" aria-label="تعديل الاسم والأيقونة">${IC_PENCIL}</button>`);
 }
 function modalValues(w){ const o = {};
   w.querySelectorAll('[data-mk]').forEach(el => {
@@ -346,32 +395,52 @@ function periodLabel(){
 }
 function openMonthsSheet(){
   const ms = workMonths();
-  saveDB({ noSnap:true });   /* أول شهر يتسجل من أول ما يفتح القايمة */
+  saveDB({ noSnap:true });
   const cur = monthIdxNow();
-  const rows = ms.map((m,i)=>{
-    const r = monthRange(i);
-    return `<div class="ev-list" data-act="pickMonth" data-i="${i}">
-      <div class="ev-n">${dmy(r.from)} \u2190 ${r.to ? dmy(r.to) : 'النهاردة'}</div>
-      <div class="ev-d">${i === cur ? 'الحالي' : ''}</div>
-      <div class="ev-c">${i === cur ? '\u2713' : '\u2039'}</div></div>`;
-  }).reverse().join('') || `<div class="empty">مفيش شهور مسجلة</div>`;
+  const r = monthRange(cur);
+  const m = ms[cur] || {};
+  const last = ms.length - 1;
+  const range = r.from ? (dmy(r.from) + ' \u2190 ' + (r.to ? dmy(r.to) : 'النهاردة')) : '\u2014';
   const hadSheetM = dropModalDom();
   const wrap = document.createElement('div');
   wrap.className = 'drawer-wrap'; wrap.id = 'modalWrap';
   wrap.innerHTML = `
     <div class="drawer-bg" data-act="closeModal"></div>
     <div class="sheet">
-      <div class="sheet-h">شهر شغلي</div>
+      <div class="sheet-h"><span>شهر شغلي</span><button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button></div>
       <div class="sheet-b">
-        <div class="field"><label>شهر شغلي بدأ يوم</label>
-          ${dateFieldHTML('', (ms[cur] && ms[cur].start) || todayISO(), 'data-monthstart')}</div>
-        <div class="glab" style="margin-top:16px">سجل الشهور</div>
-        <div class="ev-wrap">${rows}</div>
+        <div class="mon-row">
+          <button class="cal-nav" data-act="monthStep" data-d="-1" aria-label="الشهر اللي فات"${cur <= 0 ? ' disabled' : ''}>‹</button>
+          <div class="mon-mid">
+            <div class="mon-name">${monthLabel(r.from || m.start)}</div>
+            <div class="mon-range num">${range}</div>
+          </div>
+          <button class="cal-nav" data-act="monthStep" data-d="1" aria-label="الشهر اللي بعده"${cur >= last ? ' disabled' : ''}>›</button>
+          <button class="iact mon-edit" data-act="monthEdit" aria-label="تعديل بداية الشهر">${IC_PENCIL}</button>
+        </div>
+        <div style="display:none">${dateFieldHTML('', m.start || todayISO(), `data-monthstart data-mi="${cur}"`)}</div>
       </div>
     </div>`;
   document.getElementById('app').appendChild(wrap);
   syncSheetLock();
   if (!hadSheetM) sheetHistoryPush();
+}
+/* تغيير بداية شهر قديم (مقفول): لازم تفضل بين الشهر اللي قبله واللي بعده */
+function setMonthStart(i, start){
+  const ms = workMonths();
+  const m = ms[i];
+  if (!m) return;
+  if (start === m.start) { toast('الشهر بيبدأ من ' + dmy(start)); openMonthsSheet(); return; }
+  const prev = ms[i-1], next = ms[i+1];
+  if (prev && start <= prev.start) { toast('التاريخ لازم يكون بعد ' + dmy(prev.start)); openMonthsSheet(); return; }
+  if (next && start >= next.start) { toast('التاريخ لازم يكون قبل ' + dmy(next.start)); openMonthsSheet(); return; }
+  m.start = start;
+  ms.forEach((x,j) => { x.end = ms[j+1] ? addDays(ms[j+1].start, -1) : null; });
+  DB.settings.months = ms;
+  saveDB();
+  render();
+  toast('الشهر بقى من ' + dmy(start));
+  openMonthsSheet();
 }
 /* تغيير تاريخ بداية الشهر بيتطبق فورًا — من غير أي زرار */
 function applyMonthStart(start){
@@ -982,9 +1051,10 @@ function fixedSheet(id){
     <div class="pg-sum"><span>المبلغ الشهري</span><b class="num">${money(f.amount)} ج.م</b></div>
     <div class="pg-sum" style="margin-top:8px"><span>الشهر</span><b>${AR_MONTHS[Number(mk.slice(5,7))-1]} ${mk.slice(0,4)}</b></div>
     <div style="margin-top:12px"><button class="btn sm ${paid ? 'ghost' : 'soft'}" data-act="fixedPayToggle" data-id="${f.id}">${paid ? 'رجّعه لسه' : 'علّمه مدفوع ✓'}</button></div>
-    <div style="margin-top:10px"><button class="btn sm ghost" data-act="editFixed" data-id="${f.id}">تعديل البند (الاسم والأيقونة)</button></div>`,
+    `,
     null, 'تمام',
-    () => { confirmSheet('احذف بند ' + esc(f.name) + '؟', () => { DB.fixed = DB.fixed.filter(x => x.id !== f.id); saveDB(); render(); toast('اتشال'); }); });
+    () => { confirmSheet('احذف بند ' + esc(f.name) + '؟', () => { DB.fixed = DB.fixed.filter(x => x.id !== f.id); saveDB(); render(); toast('اتشال'); }); },
+    `<button class="sheet-edit" data-act="editFixed" data-id="${f.id}" aria-label="تعديل الاسم والأيقونة">${IC_PENCIL}</button>`);
 }
 function expensesHTML(){
   const per = periodGet();
@@ -993,8 +1063,8 @@ function expensesHTML(){
   const vr = ranged ? varIn(per.from, per.to) : varTotal();
   /* كل بنود المتغيرة بتظهر دايمًا — اللي ملوش مبلغ في الشهر ده بيظهر «—» بدل ما يختفي */
   const varRows = DB.variable.slice().sort(varByOrd);
-  const purchRows = varRows.filter(v => v.purch);
-  const otherRows = varRows.filter(v => !v.purch);
+  const purchRows = varRows.filter(inPurchCard);
+  const otherRows = varRows.filter(v => !inPurchCard(v));
   const vAmt = v => (ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v));
   const purchTotal = Math.round(purchRows.reduce((a, v) => a + vAmt(v), 0) * 100) / 100;
   const varTile = v => {
@@ -1016,18 +1086,16 @@ function expensesHTML(){
     </div>
 
     <div class="exp-sec-h">المتغيرة</div>
-    ${purchRows.length ? `<div class="card purch-group">
-      <div class="purch-group-h">
-        <span class="pgh-ic">${IC_CART}</span>
-        <b>المشتريات</b>
-        <em>${purchRows.length} بند</em>
-        <b class="num pgh-tot">${money(purchTotal)} ج.م</b>
-        <button class="pgh-add" data-act="addPurch" aria-label="بند مشتريات جديد">+</button>
-      </div>
-      <div class="pgrid">${purchRows.map(varTile).join('')}</div>
-    </div>` : ''}
     <div class="card">
-      ${otherRows.length ? `<div class="pgrid">${otherRows.map(varTile).join('')}</div>` : (purchRows.length ? '' : '<div class="empty">مفيش مصاريف متغيرة</div>')}
+      ${(purchRows.length || otherRows.length) ? `<div class="pgrid">
+        ${purchRows.length ? `<button class="pg-tile purch-tile" data-act="purchGroup">
+          <span class="pg-ic">${IC_CART}</span>
+          <span class="pg-n">مشتريات</span>
+          <b class="num pg-v${purchTotal ? '' : ' z'}">${purchTotal ? money(purchTotal) : '\u2014'}</b>
+          ${purchRows.length > 1 ? `<em class="pg-c">${purchRows.length} بنود</em>` : ''}
+        </button>` : ''}
+        ${otherRows.map(varTile).join('')}
+      </div>` : '<div class="empty">مفيش مصاريف متغيرة</div>'}
       <div class="hr-soft"></div>
       <div class="between"><b>إجمالي المتغير</b><b class="num">${money(vr)} ج.م</b></div>
     </div>
@@ -1428,7 +1496,7 @@ function viewContacts(){
       ${rows || '<div class="empty">مفيش أسماء</div>'}
     </div>`;
   };
-  viewEl.innerHTML = sec('mech', 'الصنايعية') + sec('parts', 'قطع الغيار');
+  viewEl.innerHTML = `<a class="back" href="#/maint">‹ رجوع للصيانة والزيوت</a>` + sec('mech', 'الصنايعية') + sec('parts', 'قطع الغيار');
 }
 /* دفتر تليفونات الموبايل: كروم أندرويد عنده Contact Picker، والأبلكيشن عنده الجسر الأصلي */
 function contactsPickerSupported(){
@@ -2298,6 +2366,7 @@ function itemIcon(k){
 const IC_CAL = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.2" width="17" height="15.3" rx="2.6"/><path d="M3.5 10.2h17M8 3v3.4M16 3v3.4"/></svg>';
 const IC_EDIT = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 const IC_CART = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.6L21.5 7H6"/></svg>';
+const IC_PENCIL = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 const IC_TRASH = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
 /* الكروت مقفولة افتراضياً: بندوس على الكارت يتفتح، وبندوس تاني يتقفل */
 function cardOpen(id){ return !!(S.openCards && S.openCards[id]); }
@@ -2487,6 +2556,7 @@ function viewMaint(){
     <div class="madd"><button class="gadd top" data-act="addMaintItem" type="button" aria-label="بند جديد">+</button></div>
     ${carryStrip}
     <div class="mcards">${MAINT_GROUPS.map(groupBlock).join('')}</div>
+    <a class="mcontacts" href="#/contacts"><span>الصنايعية وقطع الغيار</span><em>‹</em></a>
 `;
 }
 
@@ -2769,7 +2839,7 @@ document.addEventListener('change', e => {
     const iso = isoFromDMY(el.value);
     el.dataset.iso = iso || '';
     if (iso) el.value = dmy(iso); else if (el.value.trim()) el.value = el.dataset.iso ? dmy(el.dataset.iso) : '';
-    if (el.hasAttribute('data-monthstart')) { if (iso) applyMonthStart(iso); return; }
+    if (el.hasAttribute('data-monthstart')) { if (iso) { const mi = el.dataset.mi; if (mi != null && mi !== '' && Number(mi) < workMonths().length - 1) setMonthStart(Number(mi), iso); else applyMonthStart(iso); } return; }
     if (el.id === 'dsDate') {
       const sh = document.getElementById('dateSheet');
       const it = sh && sh._item;
@@ -3059,6 +3129,16 @@ document.addEventListener('click', e => {
   if (act === 'togglePurch') { S.purchOpen = !S.purchOpen; return render(); }
   if (act === 'purchFolder') return purchFolder();
   if (act === 'purchSheet') return purchSheet(el.dataset.id);
+  if (act === 'purchGroup') return purchGroupSheet();
+  if (act === 'delPurchGroupItem') {
+    const v0 = DB.variable.find(x => x.id === el.dataset.vid);
+    if (!v0) return;
+    const sum = varItemsTotal(v0);
+    return confirmSheet('احذف «' + esc(purchNameOf(v0)) + '»' + (sum ? ' (' + money(sum) + ')' : '') + '؟', () => {
+      DB.variable = DB.variable.filter(x => x.id !== v0.id); saveDB(); toast('اتمسح'); render();
+      setTimeout(() => purchGroupSheet(), 40);
+    });
+  }
   if (act === 'editPurchEntry') {
     const v0 = DB.variable.find(x => x.id === el.dataset.id);
     const s0 = v0 && (v0.items || []).find(x => x.id === el.dataset.sid);
@@ -3291,6 +3371,7 @@ document.addEventListener('click', e => {
     return openMonthsSheet();
   }
   if (act === 'goBackup') return go('#/backup');
+  if (act === 'verCheck') return verCheck(true);
   if (act === 'snoozeRemind') {
     /* «بعدين» = يختفي لليوم ده بس، ويرجع بكرة */
     try { localStorage.setItem('masarifi.remindSnooze', todayISO()); } catch(e){}
@@ -3300,6 +3381,19 @@ document.addEventListener('click', e => {
     const rng = { from: el.dataset.from, to: el.dataset.to };
     closeModal();
     return exportExcelNow(false, 'month', rng);
+  }
+  if (act === 'monthStep') {
+    const ms = workMonths();
+    const i = monthIdxNow() + (Number(el.dataset.d) || 0);
+    if (i < 0 || i > ms.length - 1) return;
+    DB.settings.monthIdx = i;
+    saveDB({ noSnap:true });
+    render();
+    return openMonthsSheet();
+  }
+  if (act === 'monthEdit') {
+    const inp = document.querySelector('#modalWrap .df-in[data-monthstart]');
+    return openDatePick(inp);
   }
   if (act === 'pickMonth') {
     DB.settings.monthIdx = Number(el.dataset.i) || 0;
@@ -3404,6 +3498,7 @@ function openDrawer(){
   drawer.style.display = 'block';
   drawer.classList.add('dopen');
   if (typeof paintStoreMeter === 'function') paintStoreMeter();
+  try { verCheck(false); } catch(e){}
   armBack();
   if (typeof syncSheetLock === 'function') syncSheetLock();
 }
@@ -3427,6 +3522,36 @@ drawer.addEventListener('click', e => {
   if (e.target.closest('a')) { closeDrawer(true); return; }
   if (e.target.closest('[data-close-drawer]')) closeDrawer();
 });
+
+/* فحص النسخة: بيقرا version.json من اللايف ويقارنه بالنسخة الشغالة */
+function setVerState(kind, txt){
+  const el = document.getElementById('verState');
+  if (!el) return;
+  el.textContent = txt;
+  el.className = kind === 'ok' ? 'vc-ok' : (kind === 'new' ? 'vc-new' : (kind === 'err' ? 'vc-err' : ''));
+}
+function verCheck(manual){
+  const cur = (document.querySelector('meta[name="build"]') || {}).content || '';
+  setVerState('', 'بيفحص…');
+  return fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+    .then(r => r.json())
+    .then(j => {
+      const live = (j && j.build) || '';
+      if (!live) { setVerState('err', 'معرفتش أتأكد'); return 'unknown'; }
+      if (live === cur) {
+        setVerState('ok', 'انت على آخر نسخة ' + cur);
+        if (manual) toast('انت على آخر نسخة ✓ ' + cur);
+        return 'same';
+      }
+      setVerState('new', 'في نسخة أحدث ' + live + ' — دوس تحديث');
+      if (manual) {
+        if (typeof window.masarifiCheckUpdate === 'function') window.masarifiCheckUpdate(true);
+        else { try { location.reload(); } catch(e){} }
+      }
+      return 'newer';
+    })
+    .catch(() => { setVerState('err', 'محتاج نت عشان أتأكد'); if (manual) toast('محتاج نت عشان أتأكد من النسخة'); return 'offline'; });
+}
 
 function storageUsedKB(){
   let n = 0;
@@ -3461,6 +3586,7 @@ function boot(){
       setTimeout(() => toast('رجّعت مبلغ «' + fixedUp[0].name + '»: ' + money(fixedUp[0].amount) + (when ? ' من نسخة ' + when : '')), 900);
     }
   } catch(e){}
+  try { repairMonthsOnce(); } catch(e){}
   /* تسجيل الservice worker بقى في index.html عشان يبدأ فورًا */
   /* أي تغيير في الهاش من برّه (لينك مباشر/اختبار) بيعيد ضبط خطوة الرجوع */
   window.addEventListener('hashchange', function(){ BACK_ARMED = false; render(); });

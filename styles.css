@@ -1444,3 +1444,32 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
   color:var(--green-dk);font-size:20px;font-weight:800;line-height:1;font-family:inherit;cursor:pointer;padding:0}
 .purch-group-h .pgh-add:active{background:#D3EBE1}
 .purch-group .pgrid{margin-bottom:2px}
+
+/* ===== v232: زرار النسخة في القايمة الجانبية ===== */
+.drawer-item.ver-check{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;font-family:inherit;cursor:pointer}
+.drawer-item.ver-check>span{flex:0 0 auto}
+.drawer-item.ver-check em{flex:1;text-align:left;font-style:normal;font-size:12.5px;font-weight:800;color:var(--muted)}
+.drawer-item.ver-check em.vc-ok{color:var(--paid)}
+.drawer-item.ver-check em.vc-new{color:#B7791F}
+.drawer-item.ver-check em.vc-err{color:var(--red)}
+/* قلم التعديل في هيدر الشيت — نفس مقاس الزبالة والـ✕ */
+.sheet-edit{flex:0 0 auto;display:grid;place-items:center;width:38px;height:38px;border:0;border-radius:12px;
+  background:var(--green-lt);color:var(--green-dk);cursor:pointer;padding:0}
+.sheet-edit:active{background:#D3EBE1}
+.sheet-x{width:38px;height:38px}
+.sheet-trash{width:38px;height:38px}
+
+/* الصنايعية وقطع الغيار بقت جوه شاشة الصيانة */
+.mcontacts{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0 8px;
+  padding:15px 16px;background:var(--card);border:1px solid var(--line);border-radius:16px;
+  font-weight:800;font-size:15.5px;color:var(--ink);text-decoration:none}
+.mcontacts em{font-style:normal;color:#8A9AA3;font-size:20px;line-height:1}
+
+/* شهر شغلي: شهر واحد بس + قلم تعديل + أسهم تنقّل */
+.mon-row{display:flex;align-items:center;gap:10px;padding:14px 14px;background:var(--card);
+  border:1px solid var(--line);border-radius:16px}
+.mon-row .cal-nav[disabled]{opacity:.35}
+.mon-mid{flex:1;text-align:center}
+.mon-name{font-weight:800;font-size:17px}
+.mon-range{font-size:13.5px;color:var(--muted);margin-top:3px;font-weight:700}
+.mon-edit{width:38px;height:38px;flex:0 0 38px}
