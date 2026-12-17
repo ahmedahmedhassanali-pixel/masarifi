@@ -2623,15 +2623,6 @@ function viewRates(){
       <div class="rate-row"><span>قبل تاريخ</span>${dateFieldHTML('', DB.settings.oldFuelUntil, 'data-r="oldFuelUntil"')}</div>
       <div class="rate-row"><span>السعر القديم (جنيه/كم)</span><input type="text" inputmode="decimal" value="${DB.settings.oldFuel}" data-r="oldFuel"></div>
     </div>
-    <div class="card">
-      <div class="between">
-        <div>
-          <div style="font-weight:700">صوت الحفظ</div>
-          <div class="muted tiny" style="margin-top:2px">نغمة قصيرة عند الحفظ</div>
-        </div>
-        <button class="switch ${soundOn() ? 'on' : ''}" data-act="toggleSound" aria-pressed="${soundOn()}"><i></i></button>
-      </div>
-    </div>
     <button class="btn" data-act="saveRates">حفظ المعدلات</button>`;
 }
 
@@ -2763,7 +2754,6 @@ document.addEventListener('click', e => {
     const savedDate = S.draft.date, savedEnd = numv(S.draft.end);
     const okSave = autosaveDay();
     if (okSave === false) return toast('مش قادر يحفظ — اعمل نسخة احتياطية');
-    playSaveSound();
     refreshExp();
     /* لسه النهاردة: البيانات تفضل قدامه على نفس التاريخ وتتعدل، مفيش نقل للسجل */
     if (savedDate >= todayISO()) {
@@ -3274,13 +3264,6 @@ document.addEventListener('click', e => {
   if (act === 'dpNext') { S.dpM++; if (S.dpM > 11) { S.dpM = 0; S.dpY++; } return paintDatePick(); }
   if (act === 'dpToday') return dpSet(todayISO());
   if (act === 'dpPick') return dpSet(el.dataset.date);
-  if (act === 'toggleSound') {
-    DB.settings.sound = !soundOn();
-    saveDB();
-    if (DB.settings.sound) playSaveSound();
-    render();
-    return;
-  }
   if (act === 'saveRates') {
     document.querySelectorAll('[data-r]').forEach(inp => {
       const k = inp.dataset.r;
