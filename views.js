@@ -2491,7 +2491,7 @@ function viewFuel(){
     <div class="stats">
       ${statCard('إجمالي المدفوع', money(st.totalAmount))}
       ${statCard('الكيلو بين التفويلات', money(st.totalKm), '', 'كم')}
-      ${statCard('متوسط جنيه/كم', st.totalKm ? money(st.avg) : '\u2014', 'green')}
+      ${statCard('متوسط جنيه/كم', st.totalKm ? money(st.avg) : '\u2014', 'green', st.totalKm ? 'ج.م/كم' : ' ')}
       ${statCard('المعدل المضبوط', money(DB.settings.fuel), '', 'ج.م/كم')}
     </div>
     <div class="card">
