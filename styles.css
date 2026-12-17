@@ -1492,3 +1492,19 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .day-hero .hero-grid{border-top:1px solid rgba(255,255,255,.18)}
 .day-hero .hc{border-bottom-color:rgba(255,255,255,.18)}
 .day-hero .hc:nth-child(odd){border-inline-end-color:rgba(255,255,255,.18)}
+
+/* التفويلة: صندوق أنضف والرقم أكبر */
+.day-hero .fsl-one{padding:14px 12px 12px;border-radius:16px;gap:3px;box-shadow:inset 0 1px 0 rgba(255,255,255,.10)}
+.day-hero .fsl-one .fsl-n{font-size:12.5px;font-weight:800;letter-spacing:.6px;color:rgba(255,255,255,.92);opacity:1}
+.day-hero .fsl-one b{font-size:30px;font-weight:900;letter-spacing:-1px;line-height:1.12;margin:1px 0 0}
+.day-hero .fsl-one i{width:100%;margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.20);
+  font-size:12px;font-weight:800;color:rgba(255,255,255,.90);letter-spacing:.1px}
+
+/* التفويلة: ضبط المسافات والألوان جوه الصندوق */
+.day-hero .fsl-one{padding:13px 12px 11px;background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.09))}
+.day-hero .fsl-one .fsl-n{color:#C9F6E3}
+.day-hero .fsl-one b{line-height:1.02;margin:0}
+.day-hero .fsl-one i{margin-top:6px;padding-top:6px;border-top-color:rgba(255,255,255,.22);color:rgba(255,255,255,.88)}
+
+.day-hero .fsl-one b{font-size:34px}
+.day-hero .fsl-one i{line-height:1.25}

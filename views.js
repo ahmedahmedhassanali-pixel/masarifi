@@ -73,10 +73,11 @@ function syncBackGuard(){
 }
 function sheetHistoryPush(){ armBack(); }
 function sheetHistoryPop(){ dropBackArm(); }
-function closeModal(fromBack){
+function closeModal(fromBack, restore){
   const m = document.getElementById('modalWrap');
   if (!m) { if (!fromBack) dropBackArm(); return; }
-  const snap = m._snap && m._snap.parent;
+  /* الرجوع للشيت اللي تحت بيحصل بس لما هو يدوس «إلغاء» أو ✕ — مش لما الكود بيقفل شيت عشان يفتح غيره */
+  const snap = restore ? (m._snap && m._snap.parent) : null;
   if (snap && !fromBack) {
     /* «إلغاء» بيرجّع الشيت اللي تحته — مبيخرجش من الشاشة */
     m.remove();
@@ -2947,7 +2948,7 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act;
-  if (act === 'closeModal') return closeModal();
+  if (act === 'closeModal') return closeModal(false, true);
   if (act === 'modalDelete') {
     const w = document.getElementById('modalWrap');
     const del = w && w._onDelete;
