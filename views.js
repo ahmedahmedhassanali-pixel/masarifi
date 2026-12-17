@@ -990,10 +990,8 @@ function expensesHTML(){
   const ranged = !!(per.from && per.to);   /* المصاريف بتتبع الشهر المختار في «اليوم» */
   const fx = ranged ? fixedIn(per.from, per.to) : fixedTotal();
   const vr = ranged ? varIn(per.from, per.to) : varTotal();
-  const varRows = ranged ? DB.variable.filter(x => !x.date || (x.date >= per.from && x.date <= per.to)) : DB.variable;
-  const purchRows = varRows.filter(v => v.purch);
-  const varOnly = varRows.filter(v => !v.purch);
-  const purchTotal = Math.round(purchRows.reduce((a,v)=> a + (ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v)), 0) * 100) / 100;
+  /* كل بنود المتغيرة بتظهر دايمًا — اللي ملوش مبلغ في الشهر ده بيظهر «—» بدل ما يختفي */
+  const varRows = DB.variable.slice();
   return `
     <div class="exp-sum">
       <div class="exp-sum-top"><span class="exp-sum-l">إجمالي مصاريف الفترة</span><b class="num exp-sum-v">${money(fx+vr)} <span class="egp">ج.م</span></b></div>
