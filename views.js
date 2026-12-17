@@ -296,11 +296,12 @@ function statCard(k, v, cls, suffix, cardCls){
 const IC_FIXED = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>';
 const IC_VAR = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6"/></svg>';
 /* خانة تاريخ بصيغة يوم/شهر/سنة + زرار تقويم */
+/* كل خانة تاريخ في التطبيق: بتتفتح تقويم بالضغط — مفيش كتابة بالكيبورد خالص */
 function dateFieldHTML(mk, iso, attrs){
   const v = iso ? dmy(iso) : '';
   const a = attrs ? ' ' + attrs : '';
-  return `<div class="dfield"><input class="input df-in" type="text" inputmode="numeric" autocomplete="off"
-    ${mk ? `data-mk="${mk}"` : ''}${a} value="${esc(v)}" data-iso="${esc(iso || '')}" placeholder="يوم/شهر/سنة">
+  return `<div class="dfield"><input class="input df-in" type="text" inputmode="none" autocomplete="off" readonly
+    data-act="pickDate" role="button" ${mk ? `data-mk="${mk}"` : ''}${a} value="${esc(v)}" data-iso="${esc(iso || '')}" placeholder="اختار التاريخ">
     <button type="button" class="df-btn" data-act="pickDate" aria-label="اختار من التقويم">${IC_CAL}</button></div>`;
 }
 function expCard(kind, label, amount, count, icon){
