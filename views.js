@@ -8,8 +8,12 @@ const TITLES = { today:'أوبر', log:'أوبر', expenses:'المصاريف', 
 
 function go(h){
   if (location.hash === h) { render(); return; }
-  /* كل شاشة بتاخد خطوة حقيقية في الهيستوري — فالرجوع بيرجّعك للشاشة اللي جيت منها */
-  try { history.pushState(null, '', h); render(); }
+  /* كل شاشة بتاخد خطوة حقيقية في الهيستوري — فالرجوع بيرجّعك للشاشة اللي جيت منها.
+     الرئيسية بتحل مكان الشاشة اللي جيت منها، فالرجوع من الرئيسية بيخرج من الأبلكيشن. */
+  try {
+    if (h === '#/result') { history.replaceState(null, '', h); render(); return; }
+    history.pushState(null, '', h); render();
+  }
   catch(e){ location.hash = h; }
 }
 /* اللينكات الداخلية بتتنقل بنفس الطريقة */
@@ -111,13 +115,6 @@ window.addEventListener('popstate', function(){
   if (document.querySelector('#app .drawer-wrap:not(#drawer)')) { closeTopSheet(); return; }
   if (!drawer.hidden) { closeDrawer(true); return; }
   if (S.seg && routeNow() === 'expenses') S.seg = null;
-  /* زرار الرجوع وهو في أوبر أو المصاريف نفسهم بيرجّعه للرئيسية (النتيجة) مش بيقفل الأبلكيشن */
-  const rNow = routeNow();
-  if (rNow === 'today' || rNow === 'expenses') {
-    try { history.replaceState(null, '', '#/result'); } catch(e){}
-    render();
-    return;
-  }
   /* الهيستوري رجّع اللينك للشاشة اللي قبلها — نرسمها زي ما هي */
   render();
 });
