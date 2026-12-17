@@ -2490,11 +2490,6 @@ function viewResult(){
 
 
     <div class="res-sum">
-      <div class="res-two">
-        <div><span>إجمالي أوبر</span><b class="num">${money(t.uber)}</b></div>
-        <div><span>إجمالي التكلفة</span><b class="num">${money(t.cost)}</b></div>
-      </div>
-      <div class="res-sep"></div>
       <div class="res-row"><span>إجمالي المصاريف</span><b class="num">${money(r.expenses)}</b></div>
       <div class="res-sub">
         <button class="res-chip" data-act="openExpSeg" data-seg="fixed">ثابتة ${money(r.fixed)}</button>
