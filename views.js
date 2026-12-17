@@ -229,6 +229,29 @@ function expCard(kind, label, amount, count, icon){
   </button>`;
 }
 
+/* ================= ترتيب ثابت لمربعات المتغيرة ================= */
+/* الترتيب كان بيتحرك مع وقت الدفع؛ بنثبّته مرة واحدة بالترتيب الظاهر دلوقتي، وبعد كده مبيتحركش */
+function varOrderOnce(){
+  if (!DB.settings) DB.settings = {};
+  if (DB.settings.migVarOrd === 1) return false;
+  const list = (DB.variable || []).slice();
+  const sorted = list.slice().sort((a,b)=> (a.date||'') < (b.date||'') ? 1 : -1);
+  sorted.forEach((v, i) => { if (v && v.ord == null) v.ord = i; });
+  DB.settings.migVarOrd = 1;
+  try { saveDB({ noSnap:true }); } catch(e){ try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch(e2){} }
+  return true;
+}
+function nextVarOrd(){
+  let m = -1;
+  (DB.variable || []).forEach(v => { if (v && typeof v.ord === 'number' && v.ord > m) m = v.ord; });
+  return m + 1;
+}
+function varByOrd(a, b){
+  const ao = (a && typeof a.ord === 'number') ? a.ord : 1e6;
+  const bo = (b && typeof b.ord === 'number') ? b.ord : 1e6;
+  return ao - bo;
+}
+
 /* ================= router ================= */
 let lastRoute = null;
 function render(){
@@ -242,6 +265,7 @@ function render(){
   removeBrakeOnce();
   pinUndatedPayments();
   pinUndatedVariable();
+  varOrderOnce();
   const h = location.hash || '#/today';
   const parts = h.replace(/^#\//,'').split('/');
   const route = parts[0] || 'today';
@@ -989,7 +1013,7 @@ function expensesHTML(){
       </div>` : ''}
       <div class="card">
         ${varRows.length ? `<div class="pgrid">
-          ${varOnly.slice().sort((a,b)=> (a.date||'') < (b.date||'') ? 1 : -1).map(v => {
+          ${varOnly.slice().sort(varByOrd).map(v => {
           const tv = ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v);
           const cnt = purchCount(v);
           return `<button class="pg-tile" data-act="purchSheet" data-id="${v.id}">
@@ -2723,7 +2747,7 @@ document.addEventListener('click', e => {
       <div class="field" style="margin-bottom:0"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" placeholder="0"></div>`,
       v => { const amt = Number(v.amount) || 0;
         if (!amt) { toast('اكتب المبلغ'); return false; }
-        DB.variable.push({ id:uid('v'), date: todayISO(), name:'مشتريات', amount:amt, purch:true });
+        DB.variable.push({ id:uid('v'), date: todayISO(), name:'مشتريات', amount:amt, purch:true, ord: nextVarOrd() });
         saveDB(); toast('تمت الإضافة ✓'); render(); });
   if (act === 'pickExpIcon') {
     const w = el.closest('.sheet'); if (!w) return;
@@ -2736,7 +2760,7 @@ document.addEventListener('click', e => {
       <div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount"></div>
       ${iconPickHTML('')}`,
       v => { if (!v.name) { toast('اكتب البيان'); return false; }
-        DB.variable.push({ id:uid('v'), date: todayISO(), name:v.name, amount:Number(v.amount)||0, icon:(v.icon||expIconKey(v.name)) });
+        DB.variable.push({ id:uid('v'), date: todayISO(), name:v.name, amount:Number(v.amount)||0, icon:(v.icon||expIconKey(v.name)), ord: nextVarOrd() });
         saveDB(); toast('تمت الإضافة ✓'); render(); });
   if (act === 'odoSet') return odoSheet();
   if (act === 'maintEvery') return maintEverySheet();
