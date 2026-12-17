@@ -1172,12 +1172,11 @@ function expAddSave(){
 function viewExpenses(){
   const q = new URLSearchParams(location.search);
   if (q.get('tab')) S.seg = q.get('tab');
-  /* علامة إضافة مصروف ثابتة جوه شاشة المصاريف — بتفتح نفس شيت الإضافة السريع */
-  viewEl.innerHTML = expensesHTML() + `
-    <button class="fab-add" type="button" data-act="addVar" aria-label="إضافة مصروف">
+  /* علامة إضافة مصروف في أعلى شاشة المصاريف — بتفتح نفس شيت الإضافة السريع */
+  viewEl.innerHTML = `
+    <button class="exp-add-main" type="button" data-act="addVar">
       <b>+</b><span>إضافة مصروف</span>
-    </button>
-    <div class="fab-gap"></div>`;
+    </button>` + expensesHTML();
 }
 
 /* ================= الصيانة ================= */
