@@ -1526,3 +1526,12 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
   border-radius:10px;background:rgba(255,255,255,.10);color:rgba(255,255,255,.92);
   font-size:12.5px;font-weight:800;text-decoration:none}
 .fsl-more em{font-style:normal;color:rgba(255,255,255,.75);font-size:16px;line-height:1}
+
+/* فلوس الغاز والبنزين */
+.fuel-credit .fc-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;font-weight:800}
+.fuel-credit .fc-r{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+.fuel-credit .fc-r b{color:var(--ink);font-weight:800}
+.fuel-credit .fc-r.hero{border-top:1.5px solid var(--line);font-size:15.5px;color:var(--ink);font-weight:800;padding-top:9px}
+.fuel-credit .fc-r.hero b{font-size:22px;color:var(--green)}
+.fuel-credit .fc-r.hero b.neg{color:var(--red)}
+.day-hero .fsl-left{display:block;margin-top:3px;font-size:12px;font-weight:800;color:#C9F6E3}

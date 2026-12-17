@@ -911,6 +911,7 @@ function viewToday(){
             <span class="fsl-n">تفويلة</span>
             <b class="num">${any ? money(tot) : '\u2014'}</b>
             <i>غاز ١ ${g1 ? money(g1.amount) : '\u2014'} · غاز ٢ ${g2 ? money(g2.amount) : '\u2014'}</i>
+            ${fuelCreditLeft() != null ? `<span class="fsl-left">متبقي الغاز ${money(fuelCreditLeft())}</span>` : ''}
           </button>`;
         })()}
       </div>
@@ -2685,6 +2686,20 @@ function fuelFills(){
   return list;
 }
 /* التفويلات: الإجمالي والبنود بس — الكيلومترات بقت يوم بيوم في سجل الأيام */
+/* فلوس الغاز والبنزين: المبلغ اللي دفعه، وكل تفويلة بتتخصم منه */
+function fuelPaidGet(){
+  const p = (DB.settings && DB.settings.fuelPaid) || null;
+  return (p && Number(p.amount) > 0) ? p : null;
+}
+function fuelSpentFrom(from){
+  return Math.round((DB.fuel || []).filter(f => !from || String(f.date || '') >= from)
+    .reduce((a, f) => a + (Number(f.amount) || 0), 0) * 100) / 100;
+}
+function fuelCreditLeft(){
+  const p = fuelPaidGet();
+  if (!p) return null;
+  return Math.round((Number(p.amount) - fuelSpentFrom(p.from)) * 100) / 100;
+}
 function fuelStats(){
   const list = fuelFills();
   let totalAmount = 0;
@@ -2799,8 +2814,17 @@ function viewFuel(){
   });
   const order = { gas1: 0, gas2: 1, petrol: 2 };
   const days = Object.keys(byDay).sort((a,b)=> a < b ? 1 : -1).map(k => byDay[k]);
+  const fp = fuelPaidGet(), fLeft = fuelCreditLeft(), fSpent = fp ? fuelSpentFrom(fp.from) : 0;
   viewEl.innerHTML = `
     <a class="back" href="#/today">‹ رجوع لأوبر</a>
+    <div class="card fuel-credit">
+      <div class="fc-top"><span>فلوس الغاز والبنزين</span><button class="mini-chip" data-act="setFuelPaid">${fp ? 'تعديل' : 'حدد المبلغ'}</button></div>
+      ${fp ? `
+        <div class="fc-r"><span>دفعت</span><b class="num">${money(fp.amount)} ج.م</b></div>
+        <div class="fc-r"><span>اتصرف على التفويلات${fp.from ? ' من ' + dmy(fp.from) : ''}</span><b class="num">${money(fSpent)} ج.م</b></div>
+        <div class="fc-r hero"><span>المتبقي</span><b class="num${fLeft < 0 ? ' neg' : ''}">${money(fLeft)} ج.م</b></div>`
+      : `<div class="fhint" style="margin:2px 2px 0">اكتب المبلغ اللي دفعته للغاز والبنزين، وكل تفويلة بتتخصم منه وتشوف الباقي.</div>`}
+    </div>
     <div class="stats one">
       ${statCard('إجمالي المدفوع', money(st.totalAmount))}
     </div>
@@ -3404,6 +3428,22 @@ document.addEventListener('click', e => {
   if (act === 'openMonths') {
     if (typeof drawer !== 'undefined' && drawer && !drawer.hidden) closeDrawer(true);
     return openMonthsSheet();
+  }
+  if (act === 'setFuelPaid') {
+    const p0 = fuelPaidGet() || {};
+    return modal('فلوس الغاز والبنزين', `
+      <div class="field"><label>المبلغ اللي دفعته (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="fpaid" value="${p0.amount ? esc(p0.amount) : ''}" placeholder="0"></div>
+      <div class="field"><label>بتحسب من يوم</label>${dateFieldHTML('', p0.from || todayISO(), 'data-mk="ffrom"')}</div>
+      <div class="fhint" style="margin:2px 4px 0">كل تفويلة من اليوم ده بتتخصم من المبلغ، وتشوف الباقي في شاشة البنزين والغاز وفي كارت أوبر.</div>`,
+      v => {
+        const amt = Number(String(v.fpaid || '').replace(/[^\d.]/g, '')) || 0;
+        const from = isoFromDMY(v.ffrom) || p0.from || todayISO();
+        if (!amt) { toast('اكتب المبلغ'); return false; }
+        DB.settings.fuelPaid = { amount: amt, from };
+        saveDB(); toast('اتحفظ ✓'); render();
+        if (routeNow() !== 'fuel') go('#/fuel');
+        return false;
+      }, 'احفظ');
   }
   if (act === 'goBackup') return go('#/backup');
   if (act === 'verCheck') return verCheck(true);
