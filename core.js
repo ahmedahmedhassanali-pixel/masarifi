@@ -213,7 +213,8 @@ function calcDay(d){
   const fuelCost = (d.date < DB.settings.oldFuelUntil) ? Math.max(fuel, gasPaid) : fuel;
   const cost = fuelCost + maintTotal;
   const profit = (Number(d.uber) || 0) - cost;
-  return { km, fuel, fuelCost, gear, oil, maint, maintTotal, gasPaid, fuelLeft: fuel - gasPaid, cost, profit };
+  /* المتبقي = اللي دفعه − اللي اتحرق فعلاً (كم × سعر الكيلو) — موجب يعني لسه في التنك، سالب يعني حرقه زيادة */
+  return { km, fuel, fuelCost, gear, oil, maint, maintTotal, gasPaid, fuelLeft: gasPaid - fuel, cost, profit };
 }
 
 function dayTotals(days){
