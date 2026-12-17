@@ -585,18 +585,39 @@ function todayISO(){ const d = new Date(); return `${d.getFullYear()}-${String(d
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 /* ---------- صوت الحفظ ---------- */
-const SOUND_SRC = 'masarifi-save.mp3?v=106';
-let _saveAudio = null;
+let _hornCtx = null, _hornLast = 0;
 function soundOn(){ return !(DB && DB.settings && DB.settings.sound === false); }
 function phoneIsSilent(){
   try { return !!(window.AndroidSave && AndroidSave.isSilent && AndroidSave.isSilent()); } catch(e){ return false; }
 }
+/* كلاكس عربية قصير — نغمة قصيرة مش عالية، ومش بيتكرر لو داس ورا بعض */
 function playSaveSound(){
   try {
     if (!soundOn() || phoneIsSilent()) return;
-    if (!_saveAudio) { _saveAudio = new Audio(SOUND_SRC); _saveAudio.preload = 'auto'; _saveAudio.volume = 0.9; }
-    try { _saveAudio.currentTime = 0; } catch(e){}
-    const p = _saveAudio.play();
-    if (p && p.catch) p.catch(() => {});
+    const now = Date.now();
+    if (now - _hornLast < 800) return;
+    _hornLast = now;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!_hornCtx) _hornCtx = new AC();
+    const ctx = _hornCtx;
+    if (ctx.state === 'suspended') { try { ctx.resume(); } catch(e){} }
+    const t0 = ctx.currentTime;
+    const out = ctx.createGain();
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 1700;
+    out.connect(lp); lp.connect(ctx.destination);
+    out.gain.setValueAtTime(0.0001, t0);
+    out.gain.exponentialRampToValueAtTime(0.13, t0 + 0.015);
+    out.gain.setValueAtTime(0.13, t0 + 0.19);
+    out.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+    [415, 523].forEach(function(f){
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f, t0);
+      o.connect(out);
+      o.start(t0);
+      o.stop(t0 + 0.3);
+    });
   } catch(e){}
 }
