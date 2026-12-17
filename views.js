@@ -3515,10 +3515,8 @@ function boot(){
   new MutationObserver(syncSheetLock).observe(drawer, { attributes: true, attributeFilter: ['hidden'] });
   syncSheetLock();
   const q = new URLSearchParams(location.search);
-  /* الفاتح (شكل B) هو المعتمد افتراضيًا — والباراميتر ?theme= بيفتح نسخ تانية للتجربة */
-  const th = q.get('theme') || 'b';   /* الفاتح هو الافتراضي — ?theme=k يرجّع الأسود */
-  if (th === 'k') { document.documentElement.classList.add('theme-b'); document.documentElement.classList.add('theme-k'); }
-  else if (th === 'a' || th === 'b' || th === 'c' || th === 'd') document.documentElement.classList.add('theme-' + th);
+  /* ثيم واحد بس: فاتح */
+  document.documentElement.classList.add('theme-b');
   if (q.get('demo') === 'menu') drawer.hidden = false;
   /* مفيش نسخ تلقائية: التنزيل بإيده، والتطبيق بس بيفكّره */
   try { localStorage.removeItem('masarifi.daily.v1'); } catch(e){}
