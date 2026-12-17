@@ -521,6 +521,16 @@ function logRangeHTML(){
       <label class="rg"><span>إلى</span>${dateFieldHTML('', S.logTo || '', 'data-logrange="to"')}</label>
     </div>`;
 }
+/* متبقي فلوس الغاز والبنزين لحد يوم معيّن */
+function fuelCreditAt(date){
+  const p = fuelPaidGet();
+  if (!p || !date || String(date) < p.from) return null;
+  const spent = (DB.fuel || []).filter(f => {
+    const d0 = String(f.date || '');
+    return d0 >= p.from && d0 <= String(date);
+  }).reduce((a, f) => a + (Number(f.amount) || 0), 0);
+  return Math.round((Number(p.amount) - spent) * 100) / 100;
+}
 function logRowsHTML(all){
   const days = all ? DB.days.slice().sort((a,b)=> a.date < b.date ? 1 : -1) : logDays();
   const t = dayTotals(days);
@@ -536,14 +546,20 @@ function logRowsHTML(all){
     ${days.map(d => {
       const c = calcDay(d);
       const signCls = c.profit >= 0 ? 'pos-row' : 'neg-row';
+      const fuelPaid = numv(d.gasPaid) || 0;
       return `<div class="day-row ${signCls}" data-act="editDay" data-date="${d.date}">
-        <div class="d"><b class="num">${dmy(d.date)}</b><span>${dayName(d.date)}</span></div>
-        <div class="b">
-          <div class="t"><b class="num">${money(c.km)}</b> كم <i>·</i> أوبر <b class="num">${money(d.uber)}</b></div>
-          <div class="s">العداد <span class="odo" dir="ltr"><b class="num">${money(d.start)}</b> → <b class="num">${money(d.end)}</b></span></div>
-          <div class="s">زيوت وصيانة <b class="num">${money(c.maintTotal)}</b></div>
+        <div class="dr-top">
+          <div class="d"><b class="num">${dmy(d.date)}</b><span>${dayName(d.date)}</span></div>
+          <div class="p ${c.profit>=0?'pos':'neg'}"><span class="num">${money(c.profit)}</span><i>ج.م</i></div>
         </div>
-        <div class="p ${c.profit>=0?'pos':'neg'}"><span class="num">${money(c.profit)}</span></div>
+        <div class="dr-grid">
+          <span>أوبر <b class="num">${money(d.uber)}</b></span>
+          <span>التكلفة <b class="num">${money(c.cost)}</b></span>
+          <span>التفويلة <b class="num">${fuelPaid ? money(fuelPaid) : '\u2014'}</b></span>
+          <span>الفرق <b class="num">${money(c.km)} كم</b></span>
+        </div>
+        <div class="dr-sub">العداد <span class="odo" dir="ltr"><b class="num">${money(d.start)}</b> → <b class="num">${money(d.end)}</b></span><i>·</i>زيوت وصيانة <b class="num">${money(c.maintTotal)}</b></div>
+        ${(fuelCreditAt(d.date) != null) ? `<div class="dr-left${fuelCreditAt(d.date) < 0 ? ' neg' : ''}"><span>متبقي الغاز والبنزين</span><b class="num">${money(fuelCreditAt(d.date))} ج.م</b></div>` : ''}
       </div>`;
     }).join('')}
     <div class="log-foot">
@@ -920,10 +936,7 @@ function viewToday(){
     </div>
 
     <div class="card">
-      <div class="date-row">
-        <span class="lbl">التاريخ</span>
-        ${dateFieldHTML('', S.draft.date, 'data-k="date"')}
-      </div>
+      ${(S.draft.date && S.draft.date !== todayISO()) ? `<div class="day-other"><span>بتعدّل يوم <b class="num">${dmy(S.draft.date)}</b></span><button class="mini-chip" data-act="dayToday">النهاردة</button></div>` : ''}
       <div class="grid2">
         <div class="field"><label>بداية اليوم (كم)</label>
           <input class="input" type="text" inputmode="numeric" value="${fmtOdo(S.draft.start)}" data-k="start" placeholder="0"></div>
@@ -3446,6 +3459,7 @@ document.addEventListener('click', e => {
         return false;
       }, 'احفظ');
   }
+  if (act === 'dayToday') { S.draft = blankDay(); render(); return; }
   if (act === 'goBackup') return go('#/backup');
   if (act === 'verCheck') return verCheck(true);
   if (act === 'snoozeRemind') {
