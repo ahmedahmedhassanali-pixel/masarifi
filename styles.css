@@ -1856,3 +1856,14 @@ input.from-photo{border-color:#31C296}
 .theme-k .fl-day{border-top-color:#1D2327}
 .theme-k .fprev{background:#161A1D;border-color:#242B2F}
 .theme-k .pi-row-ic,.theme-k .fchip i,.theme-k .pi-c,.theme-k .purch-inline-h em{background:#161A1D}
+
+/* علامة إضافة مصروف جوه شاشة المصاريف */
+.fab-add{position:fixed;bottom:calc(88px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  z-index:28;display:flex;align-items:center;gap:8px;border:0;border-radius:999px;
+  padding:12px 20px 12px 16px;background:linear-gradient(135deg,#136F54,#0E5741);color:#fff;
+  font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;
+  box-shadow:0 8px 22px rgba(19,111,84,.30)}
+.fab-add b{font-size:20px;line-height:1;font-weight:800;margin-top:-1px}
+.fab-add:active{transform:translateX(-50%) translateY(1px)}
+.theme-k .fab-add{background:linear-gradient(135deg,#1E9E77,#136F54)}
+.fab-gap{height:74px}

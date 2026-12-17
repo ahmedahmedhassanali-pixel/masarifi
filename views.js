@@ -1171,7 +1171,12 @@ function expAddSave(){
 function viewExpenses(){
   const q = new URLSearchParams(location.search);
   if (q.get('tab')) S.seg = q.get('tab');
-  viewEl.innerHTML = expensesHTML();
+  /* علامة إضافة مصروف ثابتة جوه شاشة المصاريف — بتفتح نفس شيت الإضافة السريع */
+  viewEl.innerHTML = expensesHTML() + `
+    <button class="fab-add" type="button" data-act="addVar" aria-label="إضافة مصروف">
+      <b>+</b><span>إضافة مصروف</span>
+    </button>
+    <div class="fab-gap"></div>`;
 }
 
 /* ================= الصيانة ================= */
@@ -3183,6 +3188,7 @@ document.addEventListener('click', e => {
     return;
   }
   if (act === 'goToday') return go('#/today');
+  if (act === 'goExpenses') return go('#/expenses');
   if (act === 'addVar') return expAddSheet();
   if (act === 'expPick') return expAddPick(el.dataset.kind, el.dataset.n, el.dataset.id || '');
   if (act === 'expNew') { S.expAdd = { step:3, name:'', icon:'', kind:'var', id:'' }; return renderExpAdd(); }
