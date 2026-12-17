@@ -230,6 +230,12 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 .theme-k .qa-sel{background:#14302A;color:#31C296}
 .theme-k .qa-h{color:#D9E3E7}
 
+/* ---------- تفاصيل أوبر في شاشة أوبر ---------- */
+.uber-det{margin-top:12px}
+.uber-det-h{font-size:14px;font-weight:800;color:var(--muted);padding:12px 18px 2px}
+.uber-rates{padding:6px 12px 12px}
+.theme-k .uber-det-h{color:#D9E3E7}
+
 /* ---------- drawer ---------- */
 .drawer-wrap{position:fixed;inset:0;z-index:900}
 .drawer-wrap.dopen{animation:dwIn .16s ease-out}

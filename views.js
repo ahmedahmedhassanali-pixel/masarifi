@@ -2,7 +2,7 @@
 const viewEl = document.getElementById('view');
 const S = { draft:null, seg:null, editingDay:null, openVar:[], perSide:null, calY:null, calM:null, logY:null, logM:null, logFrom:'', logTo:'' };
 
-const TITLES = { today:'اليوم', log:'اليوم', expenses:'المصاريف', maint:'الصيانة والزيوت',
+const TITLES = { today:'أوبر', log:'أوبر', expenses:'المصاريف', maint:'الصيانة والزيوت',
                  result:'النتيجة', rates:'معدلات التكلفة', debts:'الديون', backup:'نسخ احتياطي',
                  contacts:'الصنايعية وقطع الغيار', fuel:'البنزين والغاز' };
 
@@ -779,6 +779,7 @@ function viewToday(){
   const d = S.draft;
   const c2 = calcDay(S.draft);
   const per = periodGet();
+  const rr = reportRange(per.from, per.to);
   viewEl.innerHTML = `
     ${backupReminderHTML()}
     <div class="big-card day-hero">
@@ -821,6 +822,28 @@ function viewToday(){
       <button class="btn save-day" data-act="saveDay" style="margin-top:16px">حفظ اليوم</button>
     </div>
 
+    <div class="res-sum uber-det">
+      <div class="uber-det-h">تفاصيل أوبر</div>
+      <div class="res-rates uber-rates">
+        <div><span>أيام العمل</span><b class="num">${rr.t.days}</b></div>
+        <div><span>الكيلومترات</span><b class="num">${money(rr.t.km)}</b></div>
+        <div><span>ج.م/كم</span><b class="num">${money(rr.t.perKm)}</b></div>
+      </div>
+      <div class="res-sep"></div>
+      <div class="res-row"><span>إجمالي المصاريف</span><b class="num">${money(rr.expenses)}</b></div>
+      <div class="res-sub">
+        <button class="res-chip" data-act="openExpSeg" data-seg="fixed">ثابتة ${money(rr.fixed)}</button>
+        <button class="res-chip" data-act="openExpSeg" data-seg="var">متغيرة ${money(rr.variable)}</button>
+        <em>${rr.months ? `الثابت ${rr.months} مرة` : 'الثابت مش داخل الفترة'}${rr.undated ? ` · ${rr.undated} بند بدون تاريخ` : ''}</em>
+      </div>
+      <div class="res-sep"></div>
+      <div class="res-row res-diff ${rr.diff >= 0 ? 'pos' : 'neg'}"><span>الفرق</span><b class="num ${rr.diff >= 0 ? 'pos' : 'neg'}">${money(rr.diff)}</b></div>
+      <div class="res-sep"></div>
+      <div class="res-two">
+        <div><span>متوسط الربح/يوم</span><b class="num">${money(rr.t.avgProfit)}</b></div>
+        <div><span>متوسط الكيلومترات/يوم</span><b class="num">${money(rr.t.avgKm)} كم</b></div>
+      </div>
+    </div>
   `;
 }
 
@@ -2480,29 +2503,10 @@ function viewMaint(){
 function viewResult(){
   const per = periodGet();
   const r = reportRange(per.from, per.to), t = r.t;
-  const diffCls = r.diff >= 0 ? 'pos' : 'neg';
   viewEl.innerHTML = `
     <div class="res-hero">
       <div class="res-hero-l">صافي ربح أوبر</div>
       <div class="res-hero-v"><span class="num">${money(t.profit)}</span><i>ج.م</i></div>
-      <div class="res-hero-m"><span class="num">${t.days}</span> يوم عمل · <span class="num">${money(t.km)}</span> كم · <span class="num">${money(t.perKm)}</span> ج.م/كم</div>
-    </div>
-
-
-    <div class="res-sum">
-      <div class="res-row"><span>إجمالي المصاريف</span><b class="num">${money(r.expenses)}</b></div>
-      <div class="res-sub">
-        <button class="res-chip" data-act="openExpSeg" data-seg="fixed">ثابتة ${money(r.fixed)}</button>
-        <button class="res-chip" data-act="openExpSeg" data-seg="var">متغيرة ${money(r.variable)}</button>
-        <em>${r.months ? `الثابت ${r.months} مرة` : 'الثابت مش داخل الفترة'}${r.undated ? ` · ${r.undated} بند بدون تاريخ` : ''}</em>
-      </div>
-      <div class="res-sep"></div>
-      <div class="res-row res-diff ${diffCls}"><span>الفرق</span><b class="num ${diffCls}">${money(r.diff)}</b></div>
-      <div class="res-sep"></div>
-      <div class="res-two">
-        <div><span>متوسط الربح/يوم</span><b class="num">${money(t.avgProfit)}</b></div>
-        <div><span>متوسط الكيلومترات/يوم</span><b class="num">${money(t.avgKm)} كم</b></div>
-      </div>
     </div>
 
     <div class="res-info">
