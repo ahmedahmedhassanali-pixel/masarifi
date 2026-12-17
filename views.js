@@ -131,10 +131,10 @@ function modal(title, html, onSave, saveLabel, onDelete, headBtn){
     <div class="sheet">
       <div class="sheet-h"><span>${esc(title)}</span>${headBtn || ''}${onDelete ? `<button class="sheet-trash" data-act="modalDelete" aria-label="مسح البند">${IC_TRASH}</button>` : ''}<button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button></div>
       <div class="sheet-b">${html}</div>
-      <div class="btn-row" style="margin-top:6px">
+      ${(onSave === false) ? '' : `<div class="btn-row" style="margin-top:6px">
         <button class="btn" data-act="modalSave">${esc(saveLabel||'حفظ')}</button>
         <button class="btn ghost" data-act="closeModal">إلغاء</button>
-      </div>
+      </div>`}
     </div>`;
   document.getElementById('app').appendChild(wrap);
   wrap._onSave = onSave;
@@ -226,26 +226,14 @@ function purchGroupSheet(){
       <button class="iact sm del" data-act="delPurchGroupItem" data-vid="${v.id}" aria-label="حذف">${IC_TRASH}</button>
     </div>`;
   }).join('');
-  return modal('المشتريات', `
-    <div class="pg-sum"><span>إجمالي المشتريات</span><b class="num">${money(tot)} ج.م</b></div>
+  modal('المشتريات', `
+    <div class="pg-sum"><span>إجمالي المشتريات</span><b class="num" data-purch-sum>${money(tot)} ج.م</b></div>
     <div class="pg-list">${rows || '<div class="empty">لسه مفيش مشتريات مسجلة</div>'}</div>
-    <div class="field" style="margin:12px 0 0"><label>مبلغ جديد</label><input class="input" type="text" inputmode="decimal" data-mk="amount" placeholder="0"></div>
-    <div class="fhint" style="margin:2px 4px 0">المبلغ بيتسجل على «مشتريات» بتاريخ النهاردة. تدوس على أي بند تشوف مراته وتعدّل.</div>`,
-    v => {
-      const amt = Number(v.amount) || 0;
-      if (!amt) { toast('اكتب المبلغ'); return false; }
-      let h = purchHolderItem();
-      if (!h) {
-        h = { id: uid('v'), name: 'مشتريات', purch: true, amount: 0, ord: nextVarOrd(), date: todayISO(), items: [] };
-        DB.variable.push(h);
-      }
-      if (!Array.isArray(h.items)) h.items = [];
-      h.items.push({ id: uid('s'), name: purchNameOf(h) || 'مشتريات', amount: amt, date: todayISO() });
-      h.date = todayISO();
-      saveDB(); toast('تمت الإضافة ✓'); render();
-      setTimeout(() => purchGroupSheet(), 40);
-      return false;
-    }, 'أضف');
+    <div class="fhint" style="margin:2px 4px 0">تدوس على «+» تحط مبلغ جديد، وعلى أي بند تشوف مراته وتعدّل.</div>`,
+    false, '', null,
+    `<button class="sheet-add" data-act="addPurchAmount" aria-label="مبلغ جديد">+</button>`);
+  const mwG = document.getElementById('modalWrap');
+  if (mwG) mwG._baseTotal = tot;
 }
 function purchSheet(id){
   const v0 = DB.variable.find(x => x.id === id);
@@ -257,8 +245,8 @@ function purchSheet(id){
   }
   const rows = v0.items.slice().sort((a, b) => (a.date || '') < (b.date || '') ? 1 : -1);
   const tot = varEntryIn(v0, null, null);
-  return modal((v0.purch ? 'مشتريات · ' : '') + v0.name, `
-    <div class="pg-sum"><span>الإجمالي</span><b class="num">${money(tot)} ج.م</b></div>
+  modal((v0.purch ? 'مشتريات · ' : '') + v0.name, `
+    <div class="pg-sum"><span>الإجمالي</span><b class="num" data-purch-sum>${money(tot)} ج.م</b></div>
     <div class="pg-list">
       ${rows.length ? rows.map(it => `<div class="pg-row">
         <span class="pg-d">${it.date ? dmy(it.date) : 'بدون تاريخ'}</span>
@@ -267,18 +255,12 @@ function purchSheet(id){
         <button class="iact sm del" data-act="delPurchEntry" data-id="${v0.id}" data-sid="${it.id}" aria-label="حذف">${IC_TRASH}</button>
       </div>`).join('') : '<div class="empty">لسه مفيش مشتريات مسجلة</div>'}
     </div>
-    <div class="field" style="margin:12px 0 0"><label>مبلغ جديد</label><input class="input" type="text" inputmode="decimal" data-mk="amount" placeholder="0"></div>`,
-    v => {
-      const amt = Number(v.amount) || 0;
-      if (!amt) { toast('اكتب المبلغ'); return false; }
-      v0.items.push({ id: uid('s'), name: v0.name, amount: amt, date: todayISO() });
-      v0.date = todayISO();
-      saveDB(); toast('تمت الإضافة ✓'); render();
-      setTimeout(() => purchSheet(v0.id), 40);
-      return false;
-    }, 'أضف',
+    `,
+    false, '',
     () => { DB.variable = DB.variable.filter(x => x.id !== v0.id); saveDB(); toast('تم الحذف'); render(); },
-    `<button class="sheet-edit" data-act="editVar" data-id="${v0.id}" aria-label="تعديل الاسم والأيقونة">${IC_PENCIL}</button>`);
+    `<button class="sheet-add" data-act="addPurchAmount" data-id="${v0.id}" aria-label="مبلغ جديد">+</button><button class="sheet-edit" data-act="editVar" data-id="${v0.id}" aria-label="تعديل الاسم والأيقونة">${IC_PENCIL}</button>`);
+  const mw = document.getElementById('modalWrap');
+  if (mw) mw._baseTotal = tot;   /* أساس الإجمالي عشان الكتابة تتحسب على طول */
 }
 function modalValues(w){ const o = {};
   w.querySelectorAll('[data-mk]').forEach(el => {
@@ -2982,7 +2964,18 @@ document.addEventListener('input', e => {
 });
 
 document.addEventListener('input', function(e){
-  if (e.target && e.target.closest && e.target.closest('#modalWrap') && document.getElementById('fuelPreview')) paintFuelPreview();
+  const t0 = e.target;
+  if (!t0 || !t0.closest) return;
+  if (t0.closest('#modalWrap') && document.getElementById('fuelPreview')) paintFuelPreview();
+  /* المبلغ اللي بيكتبه في «مبلغ جديد» بيتحسب في الإجمالي فورًا — مش بعد ما يحفظ */
+  if (t0.dataset && t0.dataset.mk === 'amount' && t0.closest('#modalWrap')) {
+    const w = document.getElementById('modalWrap');
+    const el = w && w.querySelector('[data-purch-sum]');
+    if (el && w._baseTotal != null) {
+      const typed = Number(String(t0.value || '').replace(/[^\d.]/g, '')) || 0;
+      el.textContent = money(Math.round((w._baseTotal + typed) * 100) / 100) + ' ج.م';
+    }
+  }
 });
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
@@ -3203,13 +3196,37 @@ document.addEventListener('click', e => {
   if (act === 'purchFolder') return purchFolder();
   if (act === 'purchSheet') return purchSheet(el.dataset.id);
   if (act === 'purchGroup') return purchGroupSheet();
+  if (act === 'addPurchAmount') {
+    const vId = el.dataset.id || '';
+    const v0 = vId ? DB.variable.find(x => x.id === vId) : null;
+    return modal('مبلغ جديد', `
+      <div class="field"><label>المبلغ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="amount" placeholder="0" autofocus></div>`,
+      v => {
+        const amt = Number(String(v.amount || '').replace(/[^\d.]/g, '')) || 0;
+        if (!amt) { toast('اكتب المبلغ'); return false; }
+        if (v0) {
+          if (!Array.isArray(v0.items)) v0.items = [];
+          v0.items.push({ id: uid('s'), name: v0.name, amount: amt, date: todayISO() });
+          v0.date = todayISO();
+        } else {
+          let h = purchHolderItem();
+          if (!h) { h = { id: uid('v'), name: 'مشتريات', purch: true, amount: 0, ord: nextVarOrd(), date: todayISO(), items: [] }; DB.variable.push(h); }
+          if (!Array.isArray(h.items)) h.items = [];
+          h.items.push({ id: uid('s'), name: purchNameOf(h) || 'مشتريات', amount: amt, date: todayISO() });
+          h.date = todayISO();
+        }
+        saveDB(); toast('تمت الإضافة ✓'); render();
+        if (v0) purchSheet(v0.id); else purchGroupSheet();
+        return false;
+      }, 'أضف');
+  }
   if (act === 'delPurchGroupItem') {
     const v0 = DB.variable.find(x => x.id === el.dataset.vid);
     if (!v0) return;
     const sum = varItemsTotal(v0);
     return confirmSheet('احذف «' + esc(purchNameOf(v0)) + '»' + (sum ? ' (' + money(sum) + ')' : '') + '؟', () => {
       DB.variable = DB.variable.filter(x => x.id !== v0.id); saveDB(); toast('اتمسح'); render();
-      setTimeout(() => purchGroupSheet(), 40);
+      purchGroupSheet();
     });
   }
   if (act === 'editPurchEntry') {
