@@ -71,7 +71,18 @@ function sheetHistoryPush(){ armBack(); }
 function sheetHistoryPop(){ dropBackArm(); }
 function closeModal(fromBack){
   const m = document.getElementById('modalWrap');
-  if (m) m.remove();
+  if (!m) { if (!fromBack) dropBackArm(); return; }
+  const snap = m._snap && m._snap.parent;
+  if (snap && !fromBack) {
+    /* «إلغاء» بيرجّع الشيت اللي تحته — مبيخرجش من الشاشة */
+    m.remove();
+    if (snap.confirmYes) confirmSheet(snap.title, snap.confirmYes);
+    else modal(snap.title, snap.html, snap.onSave, snap.saveLabel, snap.onDelete, snap.headBtn);
+    const nw = document.getElementById('modalWrap');
+    if (nw) nw._snap = snap;
+    return;
+  }
+  m.remove();
   if (!fromBack) dropBackArm();
 }
 /* استبدال شاشة بشاشة: بنشيل القديمة من غير history.back() عشان الـpopstate ميقفلش الجديدة */
@@ -100,12 +111,20 @@ window.addEventListener('popstate', function(){
   if (document.querySelector('#app .drawer-wrap:not(#drawer)')) { closeTopSheet(); return; }
   if (!drawer.hidden) { closeDrawer(true); return; }
   if (S.seg && routeNow() === 'expenses') S.seg = null;
+  /* زرار الرجوع وهو في أوبر أو المصاريف نفسهم بيرجّعه للرئيسية (النتيجة) مش بيقفل الأبلكيشن */
+  const rNow = routeNow();
+  if (rNow === 'today' || rNow === 'expenses') {
+    try { history.replaceState(null, '', '#/result'); } catch(e){}
+    render();
+    return;
+  }
   /* الهيستوري رجّع اللينك للشاشة اللي قبلها — نرسمها زي ما هي */
   render();
 });
 function modal(title, html, onSave, saveLabel, onDelete, headBtn){
   const prev = document.getElementById('modalWrap');
   const prevPushed = !!(prev && prev._pushed);
+  const prevSnap = (prev && prev._snap) ? prev._snap : null;
   const hadSheet = dropModalDom();
   const wrap = document.createElement('div');
   wrap.className = 'drawer-wrap'; wrap.id = 'modalWrap';
@@ -124,9 +143,13 @@ function modal(title, html, onSave, saveLabel, onDelete, headBtn){
   wrap._onDelete = onDelete || null;
   wrap._title = String(title || '');
   wrap._pushed = hadSheet ? prevPushed : true;
+  /* الشيت اللي فتحناه فوق شيت تاني: بنحفظ اللي تحته عشان «إلغاء» يرجّعه مش يخرج برّه */
+  wrap._snap = { title: String(title || ''), html, onSave, saveLabel, onDelete, headBtn, parent: hadSheet ? prevSnap : null };
   if (!hadSheet) sheetHistoryPush();
 }
 function confirmSheet(title, yes){
+  const prev0 = document.getElementById('modalWrap');
+  const prevSnap0 = (prev0 && prev0._snap) ? prev0._snap : null;
   const hadSheet = dropModalDom();
   const wrap = document.createElement('div');
   wrap.className = 'drawer-wrap'; wrap.id = 'modalWrap';
@@ -141,6 +164,7 @@ function confirmSheet(title, yes){
     </div>`;
   document.getElementById('app').appendChild(wrap);
   wrap._onSave = () => { closeModal(); yes(); };
+  wrap._snap = { title: String(title || ''), html: wrap.innerHTML, confirmYes: yes, parent: hadSheet ? prevSnap0 : null };
   if (!hadSheet) sheetHistoryPush();
 }
 /* شيت المشتريات: كل مرة بتنزل لوحدها بتاريخها */
