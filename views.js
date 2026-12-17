@@ -2568,25 +2568,33 @@ function fuelFills(){
   });
   return list;
 }
-/* الكيلو = عداد التفويلة − عداد اللي قبلها؛ وجنيه/كم = المبلغ ÷ الكيلو */
+/* مفيش عداد في التفويلة: الكيلو بين التفويلات بيتحسب من سجل الأيام (بداية/نهاية كل يوم)
+   بين أول تاريخ تفويلة وآخر تاريخ تفويلة. لو مفيش تاريخين مختلفين يبقى مش معروف (null). */
+function kmBetweenFills(){
+  const dates = (DB.fuel || []).map(f => String(f.date || '')).filter(Boolean).sort();
+  if (!dates.length) return null;
+  const from = dates[0], to = dates[dates.length - 1];
+  if (from === to) return null;
+  let km = 0;
+  (DB.days || []).forEach(d => {
+    const dd = String(d.date || '');
+    if (!dd || dd <= from || dd > to) return;
+    const s0 = Number(d.start) || 0, e0 = Number(d.end) || 0;
+    if (e0 > s0) km += e0 - s0;
+  });
+  return Math.round(km);
+}
 function fuelStats(){
   const list = fuelFills();
-  let totalAmount = 0, totalKm = 0, prevOdo = null, firstAmount = 0;
+  let totalAmount = 0;
   const rows = list.map(f => {
     const amt = Number(f.amount) || 0;
-    const odo = Number(f.odo) || 0;
     totalAmount += amt;
-    let km = null, perKm = null;
-    if (prevOdo != null) {
-      km = odo - prevOdo;
-      if (km > 0) { perKm = amt / km; totalKm += km; }
-    } else {
-      firstAmount = amt;
-    }
-    prevOdo = odo;
-    return { f, amt, odo, km, perKm };
+    return { f, amt };
   });
-  const avg = totalKm > 0 ? (totalAmount - firstAmount) / totalKm : 0;
+  const totalKm = kmBetweenFills();
+  const firstAmount = list.length ? (Number(list[0].amount) || 0) : 0;
+  const avg = (totalKm && totalKm > 0) ? (totalAmount - firstAmount) / totalKm : 0;
   return { rows, totalAmount, totalKm, avg, count: list.length };
 }
 /* التفويلة بتتضاف أوتوماتيك على «غاز وبنزين مدفوع» بتاع نفس اليوم (ممكن بالسالب للتراجع) */
@@ -2605,12 +2613,6 @@ function fuelDayApply(iso, amount){
     return 'draft';
   }
   return 'none';
-}
-/* آخر قراءة عداد معروفة: من السجل أو من عدّاد العربية أو من آخر تفويلة */
-function odoShown(){
-  let m = Math.max(odoFromLog() || 0, carOdo() || 0);
-  (DB.fuel || []).forEach(f => { const o = Number(f.odo) || 0; if (o > m) m = o; });
-  return m;
 }
 /* ٣ خانات لكل يوم: غاز ١ · غاز ٢ · بنزين — كلها اختيارية */
 const FUEL_KINDS = [{ k:'gas1', t:'غاز ١' }, { k:'gas2', t:'غاز ٢' }];
@@ -2636,30 +2638,6 @@ function fuelChipsHTML(iso, kindNow){
     return `<button class="fchip${x.k === kindNow ? ' on' : ''}" data-act="fuelKind" data-k="${x.k}" data-date="${iso}">${x.t}${ex ? `<i>${money(ex.amount)}</i>` : ''}</button>`;
   }).join('');
 }
-/* حساب معاينة التفويلة قبل ما تتسجل: الكيلو من اللي قبلها · جنيه/كم · المتوسط الجديد */
-function fuelPreviewData(iso, kind, amt, odo, skipId){
-  const list = (DB.fuel || []).filter(f => f.id !== skipId && !((f.date || '') === iso && fuelKindOf(f) === kind))
-    .map(f => ({ date: f.date || '', odo: Number(f.odo) || 0, amount: Number(f.amount) || 0 }));
-  const cur = { date: iso || '', odo: Number(odo) || 0, amount: Number(amt) || 0 };
-  const before = list.filter(x => (x.date < cur.date) || (x.date === cur.date && x.odo < cur.odo))
-    .sort((a,b)=> a.date === b.date ? a.odo - b.odo : (a.date < b.date ? -1 : 1));
-  const prev = before.length ? before[before.length - 1] : null;
-  const km = (prev && cur.odo > 0) ? (cur.odo - prev.odo) : null;
-  const perKm = (km && km > 0 && cur.amount) ? cur.amount / km : null;
-  const all = list.concat([cur]).sort((a,b)=> a.date === b.date ? a.odo - b.odo : (a.date < b.date ? -1 : 1));
-  let totalKm = 0, totalAmt = 0;
-  for (let i = 1; i < all.length; i++) {
-    const d = all[i].odo - all[i - 1].odo;
-    if (d > 0) { totalKm += d; totalAmt += all[i].amount; }
-  }
-  return { km, perKm, avg: totalKm > 0 ? (totalAmt / totalKm) : null };
-}
-function fuelPreviewHTML(iso, kind, amt, odo, skipId){
-  const p = fuelPreviewData(iso, kind, amt, odo, skipId);
-  return `<div class="fprev-r"><span>كيلو من آخر تفويلة</span><b class="num">${p.km == null ? '\u2014' : money(p.km) + ' كم'}</b></div>
-    <div class="fprev-r"><span>جنيه/كم للتفويلة دي</span><b class="num">${p.perKm == null ? '\u2014' : money(p.perKm)}</b></div>
-    <div class="fprev-r"><span>المتوسط الجديد</span><b class="num">${p.avg == null ? '\u2014' : money(p.avg) + ' ج.م/كم'}</b></div>`;
-}
 function paintFuelPreview(){
   const box = document.getElementById('fuelPreview');
   if (!box) return;
@@ -2672,22 +2650,17 @@ function paintFuelPreview(){
 function fuelModal(kind, fill, isoIn){
   const iso = fill ? (fill.date || todayISO()) : (isoIn || ((S.draft && S.draft.date) ? S.draft.date : todayISO()));
   const g1 = fuelFind(iso, 'gas1'), g2 = fuelFind(iso, 'gas2');
-  const odoVal = (g2 && g2.odo) || (g1 && g1.odo) || '';
   const existingAny = !!(g1 || g2);
   return modal(existingAny ? 'تعديل التفويلة' : 'تفويلة جديدة', `
       <div class="field"><label>التاريخ</label>${dateFieldHTML('date', iso, 'readonly data-act="pickDate"')}</div>
       <div class="field"><label>غاز ١ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="gas1" value="${g1 ? esc(g1.amount) : ''}" placeholder="0"></div>
       <div class="field"><label>غاز ٢ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="gas2" value="${g2 ? esc(g2.amount) : ''}" placeholder="0"></div>
-      <div class="field"><label>قراءة العداد (كم)</label><input class="input" type="text" inputmode="numeric" data-mk="odo" value="${esc(odoVal)}" placeholder="0">
-      </div>
       <div class="fprev" id="fuelPreview"><div class="fprev-r"><span>إجمالي التفويلة</span><b class="num" id="fuelTot">${money((g1 ? Number(g1.amount) || 0 : 0) + (g2 ? Number(g2.amount) || 0 : 0))} ج.م</b></div></div>
       <div class="fhint" style="margin:2px 4px 0">التفويلة بتتسجل بتاريخ واحد — غاز ١ وغاز ٢ والإجمالي بيتخصم من إجمالي البنزين والغاز.</div>`,
       v => {
         const date = v.date || todayISO();
-        const odo = Number(v.odo) || 0;
         const amt1 = Number(v.gas1) || 0, amt2 = Number(v.gas2) || 0;
         if (!amt1 && !amt2) { toast('اكتب مبلغ التفويلة'); return false; }
-        if (!odo) { toast('اكتب قراءة العداد'); return false; }
         const oldDate = fill ? (fill.date || '') : '';
         /* لو التاريخ اتغيّر: نشيل القديم الأول */
         if (oldDate && oldDate !== date) {
@@ -2699,10 +2672,10 @@ function fuelModal(kind, fill, isoIn){
         const put = (k, amt) => {
           const ex = fuelFind(date, k);
           if (ex) {
-            if (amt > 0) { fuelDayApply(date, amt - (Number(ex.amount) || 0)); ex.amount = amt; ex.odo = odo || ex.odo; ex.kind = k; }
+            if (amt > 0) { fuelDayApply(date, amt - (Number(ex.amount) || 0)); ex.amount = amt; ex.kind = k; }
             else { fuelDayApply(date, -(Number(ex.amount) || 0)); DB.fuel = (DB.fuel || []).filter(x => x.id !== ex.id); }
           } else if (amt > 0) {
-            DB.fuel.push({ id: uid('fl'), amount: amt, odo: odo, date: date, kind: k });
+            DB.fuel.push({ id: uid('fl'), amount: amt, date: date, kind: k });
             fuelDayApply(date, amt);
           }
         };
@@ -2731,7 +2704,7 @@ function viewFuel(){
   viewEl.innerHTML = `
     <div class="stats">
       ${statCard('إجمالي المدفوع', money(st.totalAmount))}
-      ${statCard('الكيلو بين التفويلات', money(st.totalKm), '', 'كم')}
+      ${statCard('الكيلو بين التفويلات', st.totalKm == null ? '\u2014' : money(st.totalKm), '', st.totalKm == null ? '' : 'كم')}
     </div>
     <div class="card">
       <div class="between" style="margin-bottom:6px"><b>التفويلات</b><span class="muted small">${days.length} ${days.length === 1 ? 'تفويلة' : 'تفويلة'} في ${days.length === 1 ? 'يوم' : 'أيام'}</span></div>
@@ -2743,7 +2716,6 @@ function viewFuel(){
               <div class="fl-main">
                 <span class="fl-k">${fuelKindLabel(fuelKindOf(r.f))}</span>
                 <b class="num fl-a">${money(r.amt)}</b>
-                <span class="fl-o">عداد <b class="num">${money(r.odo)}</b></span>
                 <button class="del" data-act="delFuel" data-id="${r.f.id}" aria-label="حذف">✕</button>
               </div>
             </div>`).join('')}
