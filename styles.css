@@ -1629,3 +1629,10 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .fuel-row{cursor:pointer;align-items:center}
 .fuel-row .b .t{font-size:14.5px}
 .fuel-row .del{border:0;background:transparent;color:#7C8B93;font-size:14px;width:24px;height:24px;flex:0 0 24px;line-height:1;padding:0}
+
+/* خانات التفويلة: غاز ١ · غاز ٢ · بنزين */
+.fchips{display:flex;gap:8px;margin:0 0 12px}
+.fchip{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 6px;border:1px solid #2B3136;background:#161A1D;color:#C7D3D9;border-radius:12px;font-size:13.5px;font-weight:800;font-family:inherit}
+.fchip.on{border-color:#31C296;background:#12312A;color:#31C296}
+.fchip i{font-style:normal;font-size:11px;font-weight:700;color:#8FA0A8;background:#0F1416;border-radius:8px;padding:1px 6px}
+.fchip.on i{color:#31C296;background:#0C211C}

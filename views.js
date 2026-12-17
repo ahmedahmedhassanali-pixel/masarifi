@@ -795,7 +795,7 @@ function viewToday(){
     </div>
 
     <div class="card">
-      <div class="oline" data-act="fuelNew" style="margin-bottom:12px">التفويلة <b>${odoShown() ? money(odoShown()) : '\u2014'}</b> <span class="cv">\u203a</span></div>
+      <div class="oline" data-act="fuelNew" style="margin-bottom:12px">التفويلة${fuelTodayCount(S.draft.date || todayISO()) ? ` <span class="muted tiny">${fuelTodayCount(S.draft.date || todayISO())} من 3</span>` : ''} <b>${odoShown() ? money(odoShown()) : '\u2014'}</b> <span class="cv">\u203a</span></div>
       <div class="date-row">
         <span class="lbl">التاريخ</span>
         ${dateFieldHTML('', S.draft.date, 'data-k="date"')}
@@ -2438,12 +2438,6 @@ function fuelStats(){
   return { rows, totalAmount, totalKm, avg, count: list.length };
 }
 /* التفويلة بتتضاف أوتوماتيك على «غاز وبنزين مدفوع» بتاع نفس اليوم (ممكن بالسالب للتراجع) */
-/* آخر قراءة عداد معروفة: من السجل أو من عدّاد العربية أو من آخر تفويلة */
-function odoShown(){
-  let m = Math.max(odoFromLog() || 0, carOdo() || 0);
-  (DB.fuel || []).forEach(f => { const o = Number(f.odo) || 0; if (o > m) m = o; });
-  return m;
-}
 function fuelDayApply(iso, amount){
   if (!iso || !amount) return 'none';
   const i = (DB.days || []).findIndex(d => d.date === iso);
@@ -2458,27 +2452,64 @@ function fuelDayApply(iso, amount){
   }
   return 'none';
 }
-function fuelModal(fill){
+/* آخر قراءة عداد معروفة: من السجل أو من عدّاد العربية أو من آخر تفويلة */
+function odoShown(){
+  let m = Math.max(odoFromLog() || 0, carOdo() || 0);
+  (DB.fuel || []).forEach(f => { const o = Number(f.odo) || 0; if (o > m) m = o; });
+  return m;
+}
+/* ٣ خانات لكل يوم: غاز ١ · غاز ٢ · بنزين — كلها اختيارية */
+const FUEL_KINDS = [{ k:'gas1', t:'غاز ١' }, { k:'gas2', t:'غاز ٢' }, { k:'petrol', t:'بنزين' }];
+function fuelKindLabel(k){
+  const f = FUEL_KINDS.filter(x => x.k === (k || 'gas1'))[0];
+  return f ? f.t : 'غاز ١';
+}
+function fuelKindOf(f){ return f && f.kind ? f.kind : 'gas1'; }
+function fuelFind(date, kind){
+  return (DB.fuel || []).filter(f => (f.date || '') === date && fuelKindOf(f) === kind)[0] || null;
+}
+function fuelTodayCount(iso){
+  return (DB.fuel || []).filter(f => (f.date || '') === iso).length;
+}
+function fuelFirstEmptyKind(iso){
+  const empty = FUEL_KINDS.filter(x => !fuelFind(iso, x.k))[0];
+  return empty ? empty.k : 'petrol';
+}
+function fuelChipsHTML(iso, kindNow){
+  return FUEL_KINDS.map(x => {
+    const ex = fuelFind(iso, x.k);
+    return `<button class="fchip${x.k === kindNow ? ' on' : ''}" data-act="fuelKind" data-k="${x.k}" data-date="${iso}">${x.t}${ex ? `<i>${money(ex.amount)}</i>` : ''}</button>`;
+  }).join('');
+}
+function fuelModal(kind, fill, isoIn){
   const editing = !!fill;
-  const iso = editing ? (fill.date || todayISO()) : ((S.draft && S.draft.date) ? S.draft.date : todayISO());
-  return modal(editing ? 'تعديل تفويلة' : 'تفويلة', `
-      <div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${editing ? esc(fill.amount) : ''}" placeholder="0"></div>
-      <div class="field"><label>قراءة العداد (كم)</label><input class="input" type="text" inputmode="numeric" data-mk="odo" value="${editing ? esc(fill.odo) : ''}" placeholder="0"></div>
+  const kindNow = editing ? fuelKindOf(fill) : (kind || 'gas1');
+  const iso = editing ? (fill.date || todayISO()) : (isoIn || ((S.draft && S.draft.date) ? S.draft.date : todayISO()));
+  const existing = editing ? fill : fuelFind(iso, kindNow);
+  const amtVal = existing ? existing.amount : '';
+  const odoVal = existing ? existing.odo : '';
+  return modal(editing ? 'تعديل تفويلة' : 'التفويلة', `
+      <div id="fuelForm"><div class="fchips">${fuelChipsHTML(iso, kindNow)}</div></div>
+      <div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${existing ? esc(existing.amount) : ''}" placeholder="0"></div>
+      <div class="field"><label>قراءة العداد (كم)</label><input class="input" type="text" inputmode="numeric" data-mk="odo" value="${existing ? esc(existing.odo) : ''}" placeholder="0"></div>
       <div class="field"><label>التاريخ</label>${dateFieldHTML('date', iso)}</div>
-      <div class="fhint" style="margin:2px 4px 0">المبلغ بيتحسب أوتوماتيك في «غاز وبنزين مدفوع» لنفس اليوم</div>
+      <div class="fhint" style="margin:2px 4px 0">كل الخانات اختيارية — سجّل اللي حصل بس. المبلغ بيتحسب أوتوماتيك في «غاز وبنزين مدفوع» لنفس اليوم.</div>
       <div style="margin-top:12px"><button class="btn sm ghost" data-act="odoSet">ظبط عداد العربية</button></div>`,
       v => {
         const amt = Number(v.amount) || 0, odo = Number(v.odo) || 0;
         if (!amt) { toast('اكتب المبلغ'); return false; }
         if (!odo) { toast('اكتب قراءة العداد'); return false; }
         const date = v.date || todayISO();
+        const target = editing ? fill : fuelFind(date, kindNow);
         if (editing) {
-          if (fill.date !== date) fuelDayApply(fill.date, -fill.amount);
-          const base = (fill.date === date) ? -fill.amount : 0;
-          fill.amount = amt; fill.odo = odo; fill.date = date;
-          fuelDayApply(date, base + amt);
+          if (fill.date !== date) { fuelDayApply(fill.date, -fill.amount); fuelDayApply(date, amt); }
+          else { fuelDayApply(date, amt - (Number(fill.amount) || 0)); }
+          fill.amount = amt; fill.odo = odo; fill.date = date; fill.kind = kindNow;
+        } else if (target) {
+          fuelDayApply(date, amt - (Number(target.amount) || 0));
+          target.amount = amt; target.odo = odo; target.kind = kindNow;
         } else {
-          DB.fuel.push({ id:uid('fl'), amount:amt, odo:odo, date:date });
+          DB.fuel.push({ id:uid('fl'), amount:amt, odo:odo, date:date, kind:kindNow });
           fuelDayApply(date, amt);
         }
         saveDB(); render(); toast('اتسجلت ✓');
@@ -2500,7 +2531,7 @@ function viewFuel(){
         <div class="day-row fuel-row" data-act="editFuel" data-id="${r.f.id}">
           <div class="d"><b class="num">${r.f.date ? dmy(r.f.date) : 'بدون تاريخ'}</b><span>${r.f.date ? dayName(r.f.date) : ''}</span></div>
           <div class="b">
-            <div class="t"><b class="num">${money(r.amt)}</b> ج.م <i>·</i> عداد <b class="num">${money(r.odo)}</b></div>
+            <div class="t">${fuelKindLabel(fuelKindOf(r.f))} <i>·</i> <b class="num">${money(r.amt)}</b> ج.م <i>·</i> عداد <b class="num">${money(r.odo)}</b></div>
             <div class="s">${r.km == null ? 'أول تفويلة — مفيش كيلو محسوب' : 'كيلو من اللي قبلها <b class="num">' + money(r.km) + '</b>' + (r.perKm != null ? ' <i>·</i> ' + money(r.perKm) + ' ج.م/كم' : '')}</div>
           </div>
           <button class="del" data-act="delFuel" data-id="${r.f.id}" aria-label="حذف">✕</button>
@@ -2575,6 +2606,13 @@ document.addEventListener('change', e => {
       const sh = document.getElementById('dateSheet');
       const it = sh && sh._item;
       if (it && iso) { it.date = iso; saveDB(); toast('اتحفظ ✓'); }
+      return;
+    }
+    if (el.dataset.mk === 'date' && document.querySelector('#fuelForm .fchips')) {
+      const chips = document.querySelector('#fuelForm .fchips');
+      const on = document.querySelector('#fuelForm .fchip.on');
+      const k = on ? on.dataset.k : 'gas1';
+      if (iso) chips.innerHTML = fuelChipsHTML(iso, k);
       return;
     }
     if (el.hasAttribute('data-logrange')) {
@@ -2700,11 +2738,15 @@ document.addEventListener('click', e => {
     setFixedPaid(f, mk, on); toast(on ? 'مدفوع ✓' : 'رجّعه لسه'); render();
     return fixedSheet(f.id);
   }
-  if (act === 'fuelNew' || act === 'addFuel') return fuelModal(null);
+  if (act === 'fuelNew' || act === 'addFuel') {
+    const iso = (S.draft && S.draft.date) ? S.draft.date : todayISO();
+    return fuelModal(fuelFirstEmptyKind(iso), null, iso);
+  }
+  if (act === 'fuelKind') return fuelModal(el.dataset.k, null, el.dataset.date);
   if (act === 'editFuel') {
     const f = (DB.fuel || []).find(x => x.id === el.dataset.id);
     if (!f) return;
-    return fuelModal(f);
+    return fuelModal(fuelKindOf(f), f);
   }
   if (act === 'delFuel') return confirmSheet('احذف التفويلة؟', () => {
     const f = (DB.fuel || []).find(x => x.id === el.dataset.id);
