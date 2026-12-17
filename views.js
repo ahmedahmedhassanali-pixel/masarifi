@@ -779,7 +779,6 @@ function viewToday(){
   const d = S.draft;
   const c2 = calcDay(S.draft);
   const per = periodGet();
-  const rr = reportRange(per.from, per.to);
   viewEl.innerHTML = `
     ${backupReminderHTML()}
     <div class="big-card day-hero">
@@ -822,28 +821,6 @@ function viewToday(){
       <button class="btn save-day" data-act="saveDay" style="margin-top:16px">حفظ اليوم</button>
     </div>
 
-    <div class="res-sum uber-det">
-      <div class="uber-det-h">تفاصيل أوبر</div>
-      <div class="res-rates uber-rates">
-        <div><span>أيام العمل</span><b class="num">${rr.t.days}</b></div>
-        <div><span>الكيلومترات</span><b class="num">${money(rr.t.km)}</b></div>
-        <div><span>ج.م/كم</span><b class="num">${money(rr.t.perKm)}</b></div>
-      </div>
-      <div class="res-sep"></div>
-      <div class="res-row"><span>إجمالي المصاريف</span><b class="num">${money(rr.expenses)}</b></div>
-      <div class="res-sub">
-        <button class="res-chip" data-act="openExpSeg" data-seg="fixed">ثابتة ${money(rr.fixed)}</button>
-        <button class="res-chip" data-act="openExpSeg" data-seg="var">متغيرة ${money(rr.variable)}</button>
-        <em>${rr.months ? `الثابت ${rr.months} مرة` : 'الثابت مش داخل الفترة'}${rr.undated ? ` · ${rr.undated} بند بدون تاريخ` : ''}</em>
-      </div>
-      <div class="res-sep"></div>
-      <div class="res-row res-diff ${rr.diff >= 0 ? 'pos' : 'neg'}"><span>الفرق</span><b class="num ${rr.diff >= 0 ? 'pos' : 'neg'}">${money(rr.diff)}</b></div>
-      <div class="res-sep"></div>
-      <div class="res-two">
-        <div><span>متوسط الربح/يوم</span><b class="num">${money(rr.t.avgProfit)}</b></div>
-        <div><span>متوسط الكيلومترات/يوم</span><b class="num">${money(rr.t.avgKm)} كم</b></div>
-      </div>
-    </div>
   `;
 }
 
@@ -2500,13 +2477,39 @@ function viewMaint(){
 }
 
 /* ================= النتيجة ================= */
+/* نسختين لصفحة النتيجة: ١ = كل بند في كارت لوحده · ٢ = كارت ملخص واحد متدرج */
+const RES_VARIANT = ((new URLSearchParams(location.search)).get('res') === '1') ? 1 : 2;
 function viewResult(){
   const per = periodGet();
   const r = reportRange(per.from, per.to), t = r.t;
-  viewEl.innerHTML = `
-    <div class="res-hero">
+  const diffCls = r.diff >= 0 ? 'pos' : 'neg';
+  const hero = `
+    <div class="res-hero res-hero-solo">
       <div class="res-hero-l">صافي ربح أوبر</div>
       <div class="res-hero-v"><span class="num">${money(t.profit)}</span><i>ج.م</i></div>
+    </div>`;
+  const rowFixed = `<button class="res-row res-row-btn" data-act="openExpSeg" data-seg="fixed"><span>المصاريف الثابتة</span><b class="num">${money(r.fixed)}</b></button>`;
+  const rowVar = `<button class="res-row res-row-btn" data-act="openExpSeg" data-seg="var"><span>المصاريف المتغيرة</span><b class="num">${money(r.variable)}</b></button>`;
+  const rowDiff = `<div class="res-row res-diff ${diffCls}"><span>الفرق</span><b class="num ${diffCls}">${money(r.diff)}</b></div>`;
+  const summary = RES_VARIANT === 1
+    ? `<div class="card res-one">${rowFixed}</div>
+       <div class="card res-one">${rowVar}</div>
+       <div class="card res-one">${rowDiff}</div>`
+    : `<div class="res-sum">${rowFixed}<div class="res-sep"></div>${rowVar}<div class="res-sep"></div>${rowDiff}</div>`;
+  viewEl.innerHTML = `
+    ${hero}
+    ${summary}
+    <div class="res-sum">
+      <div class="res-rates uber-rates">
+        <div><span>أيام العمل</span><b class="num">${t.days}</b></div>
+        <div><span>الكيلومترات</span><b class="num">${money(t.km)}</b></div>
+        <div><span>ج.م/كم</span><b class="num">${money(t.perKm)}</b></div>
+      </div>
+      <div class="res-sep"></div>
+      <div class="res-two">
+        <div><span>متوسط الربح/يوم</span><b class="num">${money(t.avgProfit)}</b></div>
+        <div><span>متوسط الكيلومترات/يوم</span><b class="num">${money(t.avgKm)} كم</b></div>
+      </div>
     </div>
 
     <div class="res-info">

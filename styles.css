@@ -325,6 +325,7 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 .big-card{border-radius:20px;padding:16px;margin-bottom:12px;color:#fff;background:linear-gradient(135deg,#136F54,#0E5741);
   box-shadow:0 6px 18px rgba(19,111,84,.28)}
 /* ================= شاشة النتيجة: هيراركية أهدى وكروت أقل ================= */
+.res-hero-solo{padding:26px 22px 26px;margin-bottom:14px}
 .res-hero{border-radius:22px;padding:22px 20px 20px;margin-bottom:14px;color:#fff;
   background:linear-gradient(135deg,#136F54,#0E5741);box-shadow:0 10px 26px rgba(19,111,84,.22)}
 .res-hero-l{font-size:14px;font-weight:700;opacity:.82}
@@ -341,6 +342,11 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 .res-row>b.pos{color:var(--paid)}
 .res-row>b.neg{color:var(--red)}
 .res-sep{height:1px;background:var(--line);margin:3px 18px}
+.res-row-btn{width:100%;border:0;background:transparent;font-family:inherit;cursor:pointer;text-align:right;color:inherit}
+.res-row-btn:active{background:rgba(19,111,84,.06)}
+.theme-k .res-row-btn:active{background:#1B2023}
+.res-one{background:#fff;border-radius:18px;border:1px solid rgba(225,232,237,.7);box-shadow:var(--shadow);padding:2px 0;margin-bottom:10px}
+.theme-k .res-one{background:#15181A;border-color:#262B2F}
 .res-sub{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 18px 13px;margin-top:-5px}
 .res-chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:5px 11px;
   font-family:inherit;font-size:12.5px;font-weight:700;color:#5B6E77;cursor:pointer}
