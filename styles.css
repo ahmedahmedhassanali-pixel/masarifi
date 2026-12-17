@@ -208,43 +208,10 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
   font-size:16px;font-weight:800;cursor:pointer;box-shadow:none}
 .bb-btn svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .bb-btn:active{transform:translateY(1px)}
-.bottombar[hidden],.tabs[hidden]{display:none}
+.bottombar[hidden]{display:none}
 .bb-btn.primary{background:linear-gradient(135deg,#136F54,#0E5741);color:#fff;border-color:transparent;
   box-shadow:0 4px 14px rgba(19,111,84,.28)}
 
-.tabs{
-  position:fixed;bottom:0;left:0;right:0;z-index:30;
-  max-width:480px;margin:0 auto;
-  display:grid;grid-template-columns:repeat(5,1fr);
-  background:#fff;border-top:1px solid var(--line);
-  padding:6px 4px calc(6px + env(safe-area-inset-bottom));
-  box-shadow:0 -2px 12px rgba(16,42,34,.07)
-}
-.tab{
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  color:#8A9AA3;font-size:11px;font-weight:700;padding:4px 0;border-radius:12px;
-  background:transparent;border:0;font-family:inherit;cursor:pointer
-}
-.tab svg{width:21px;height:21px;stroke-width:1.8}
-.tab.active{color:var(--green)}
-.tab.active svg{stroke-width:2.2}
-/* زرارين جوه الرئيسية (نسخة ١) */
-.home-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
-.home-act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
-  min-height:78px;border:0;border-radius:18px;background:#fff;color:var(--green-dk);
-  font-family:inherit;font-size:16px;font-weight:800;cursor:pointer;padding:10px 6px;
-  box-shadow:var(--shadow);border:1.5px solid rgba(19,111,84,.14)}
-.home-act svg{width:27px;height:27px;stroke:var(--green);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.home-act:active{transform:translateY(1px)}
-.home-act.primary{background:linear-gradient(135deg,#136F54,#0E5741);color:#fff;border-color:transparent;
-  box-shadow:0 6px 16px rgba(19,111,84,.26)}
-.home-act.primary svg{stroke:#fff}
-.theme-k .tabs{background:#111416;border-top:1px solid #23282C;box-shadow:0 -2px 14px rgba(0,0,0,.5)}
-.theme-k .tab{color:#C9D5DA}
-.theme-k .tab.active{color:#31C296}
-.theme-k .home-act svg{stroke:#31C296}
-.theme-k .home-act.primary{background:linear-gradient(135deg,#1E9E77,#136F54);border-color:transparent;color:#fff}
-.theme-k .home-act.primary svg{stroke:#fff}
 
 /* ---------- drawer ---------- */
 .drawer-wrap{position:fixed;inset:0;z-index:900}

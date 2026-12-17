@@ -2,16 +2,6 @@
 const viewEl = document.getElementById('view');
 const S = { draft:null, seg:null, editingDay:null, openVar:[], perSide:null, calY:null, calM:null, logY:null, logM:null, logFrom:'', logTo:'' };
 
-/* نسختين للتنقل: ١ = ٥ تابات تحت + زرارين جوه الشاشة · ٢ = زرارين بس تحت والتنقل من المنيو */
-const NAV_VARIANT = ((new URLSearchParams(location.search)).get('nav') === '1') ? 1 : 2;
-function applyNavVariant(){
-  const bar2 = document.getElementById('bottombar');
-  const tabs5 = document.getElementById('tabs5');
-  const v2 = document.querySelectorAll('#drawer [data-v2]');
-  if (bar2) bar2.hidden = NAV_VARIANT !== 2;
-  if (tabs5) tabs5.hidden = NAV_VARIANT !== 1;
-  v2.forEach(el => { el.hidden = NAV_VARIANT !== 2; });
-}
 const TITLES = { today:'اليوم', log:'اليوم', expenses:'المصاريف', maint:'الصيانة والزيوت',
                  result:'النتيجة', rates:'معدلات التكلفة', debts:'الديون', backup:'نسخ احتياطي',
                  contacts:'الصنايعية وقطع الغيار', fuel:'البنزين والغاز' };
@@ -283,8 +273,6 @@ function render(){
   document.getElementById('barTitle').textContent = TITLES[route] || 'مصاريفي';
   viewEl.classList.toggle('day-screen', route === 'today' || route === 'log');
   const tabRoute = route;
-  applyNavVariant();
-  document.querySelectorAll('.tab[data-route]').forEach(t => t.classList.toggle('active', t.dataset.route === '#/' + tabRoute));
   document.querySelectorAll('.drawer-item[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === tabRoute));
   const map = { today:viewDay, expenses:viewExpenses, maint:viewMaint,
                 result:viewResult, rates:viewRates, debts:viewDebts, backup:viewBackup,
@@ -2386,16 +2374,6 @@ function viewResult(){
     </div>
 
 
-    ${NAV_VARIANT === 1 ? `<div class="home-acts">
-      <button class="home-act primary" data-act="goToday">
-        <svg viewBox="0 0 24 24"><rect x="3.6" y="5.2" width="16.8" height="15.2" rx="2.6"/><path d="M3.6 10.2h16.8M8 3v3.4M16 3v3.4"/><path d="M9.4 15.1l2 2 3.6-3.6"/></svg>
-        <span>تسجيل يوم</span>
-      </button>
-      <button class="home-act" data-act="addVar">
-        <svg viewBox="0 0 24 24"><path d="M6 3.4h12v17.2l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4V3.4Z"/><path d="M12 8.4v5M9.5 10.9h5"/></svg>
-        <span>إضافة مصروف</span>
-      </button>
-    </div>` : ''}
     <div class="res-sum">
       <div class="res-two">
         <div><span>إجمالي أوبر</span><b class="num">${money(t.uber)}</b></div>

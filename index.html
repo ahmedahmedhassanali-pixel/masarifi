@@ -90,7 +90,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
 
   <main id="view" class="screen"></main>
 
-  <div class="bottombar" id="bottombar" hidden>
+  <div class="bottombar" id="bottombar">
     <button class="bb-btn primary" type="button" data-act="goToday">
       <svg viewBox="0 0 24 24"><rect x="3.6" y="5.2" width="16.8" height="15.2" rx="2.6"/><path d="M3.6 10.2h16.8M8 3v3.4M16 3v3.4"/><path d="M9.4 15.1l2 2 3.6-3.6"/></svg>
       <span>تسجيل يوم</span>
@@ -100,28 +100,6 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
       <span>إضافة مصروف</span>
     </button>
   </div>
-  <nav class="tabs tabs5" id="tabs5" hidden>
-    <a class="tab" data-route="#/result" href="#/result">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/> <path d="M18 17V9"/> <path d="M13 17V5"/> <path d="M8 17v-3"/></svg>
-      <span>النتيجة</span>
-    </a>
-    <button class="tab" type="button" data-act="goToday">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.6" y="5.2" width="16.8" height="15.2" rx="2.6"/><path d="M3.6 10.2h16.8M8 3v3.4M16 3v3.4"/><path d="M9.4 15.1l2 2 3.6-3.6"/></svg>
-      <span>تسجيل يوم</span>
-    </button>
-    <button class="tab" type="button" data-act="addVar">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.4h12v17.2l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4V3.4Z"/><path d="M12 8.4v5M9.5 10.9h5"/></svg>
-      <span>إضافة مصروف</span>
-    </button>
-    <a class="tab" data-route="#/expenses" href="#/expenses">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.4h12v17.2l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4V3.4Z"/><path d="M9 8.4h6M9 12.4h6"/></svg>
-      <span>المصاريف</span>
-    </a>
-    <a class="tab" data-route="#/maint" href="#/maint">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-      <span>الصيانة</span>
-    </a>
-  </nav>
 
   <div class="drawer-wrap" id="drawer" hidden>
     <div class="drawer-bg" data-close-drawer></div>
@@ -136,11 +114,11 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
         <span class="dp-v" id="drawerPeriod">—</span>
         <em>‹</em>
       </button>
-      <a class="drawer-item nav" data-v2="1" href="#/result" data-nav="result"><span>النتيجة</span><em>‹</em></a>
-      <a class="drawer-item nav" data-v2="1" href="#/today" data-nav="today"><span>اليوم</span><em>‹</em></a>
-      <a class="drawer-item nav" data-v2="1" href="#/expenses" data-nav="expenses"><span>المصاريف</span><em>‹</em></a>
-      <a class="drawer-item nav" data-v2="1" href="#/maint" data-nav="maint"><span>الصيانة والزيوت</span><em>‹</em></a>
-      <div class="drawer-sep" data-v2="1"></div>
+      <a class="drawer-item nav" href="#/result" data-nav="result"><span>النتيجة</span><em>‹</em></a>
+      <a class="drawer-item nav" href="#/today" data-nav="today"><span>اليوم</span><em>‹</em></a>
+      <a class="drawer-item nav" href="#/expenses" data-nav="expenses"><span>المصاريف</span><em>‹</em></a>
+      <a class="drawer-item nav" href="#/maint" data-nav="maint"><span>الصيانة والزيوت</span><em>‹</em></a>
+      <div class="drawer-sep"></div>
       <a class="drawer-item" href="#/backup"><span>نسخة احتياطية و Excel</span><em>‹</em></a>
       <a class="drawer-item" href="#/fuel"><span>البنزين والغاز</span><em>‹</em></a>
       <a class="drawer-item" href="#/contacts"><span>الصنايعية وقطع الغيار</span><em>‹</em></a>
