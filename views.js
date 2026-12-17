@@ -180,15 +180,26 @@ function purchRowsAll(){
   });
   return out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
+/* آخر تاريخ دفع على بند مشتريات (أو تاريخ البند لو مفيش دفعات) */
+function purchLastDate(v){
+  if (!v) return '';
+  const ds = (Array.isArray(v.items) ? v.items : []).map(x => x && x.date).filter(Boolean);
+  if (v.date) ds.push(v.date);
+  ds.sort();
+  return ds.length ? ds[ds.length - 1] : '';
+}
 function purchGroupSheet(){
   const per = periodGet();
   const list = purchItemsAll().slice().sort(varByOrd);
   const tot = Math.round(list.reduce((a, v) => a + varEntryIn(v, per.from, per.to), 0) * 100) / 100;
   const rows = list.map(v => {
     const amt = varEntryIn(v, per.from, per.to);
-    const cnt = purchCount(v) + (Number(v.amount) ? 1 : 0);
+    const cnt = purchCount(v);
+    /* كل سطر لازم يبان مختلف: التاريخ أول حاجة، وبعده عدد المرات لو أكتر من مرة */
+    const dt = purchLastDate(v);
+    const sub = [dt ? dmy(dt) : '', cnt > 1 ? cnt + ' مرات' : ''].filter(Boolean).join(' \u00b7 ');
     return `<div class="pg-row" data-act="purchSheet" data-id="${v.id}">
-      <span class="pg-d">${esc(purchNameOf(v))}${cnt > 1 ? ` <i class="pg-c">${cnt} مرات</i>` : ''}</span>
+      <span class="pg-mid"><span class="pg-d">${esc(purchNameOf(v))}</span>${sub ? `<span class="pg-s num">${sub}</span>` : ''}</span>
       <b class="num${amt ? '' : ' pg-v z'}">${amt ? money(amt) : '\u2014'}</b>
       <button class="iact sm del" data-act="delPurchGroupItem" data-vid="${v.id}" aria-label="حذف">${IC_TRASH}</button>
     </div>`;
