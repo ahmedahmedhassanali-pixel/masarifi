@@ -19,7 +19,8 @@ function seedDB(){
     fixed: [],
     variable: [],
     maintenance: [],
-    debts: []
+    debts: [],
+    fuel: []
   };
 }
 
@@ -29,6 +30,7 @@ function loadDB(){
     const raw = localStorage.getItem(KEY);
     DB = raw ? JSON.parse(raw) : seedDB();
     if (!DB || !Array.isArray(DB.days)) DB = seedDB();
+    if (!Array.isArray(DB.fuel)) DB.fuel = [];
   } catch(e){ DB = seedDB(); }
   return DB;
 }

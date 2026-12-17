@@ -4,7 +4,7 @@ const S = { draft:null, seg:null, editingDay:null, openVar:[], perSide:null, cal
 
 const TITLES = { today:'اليوم', log:'اليوم', expenses:'المصاريف', maint:'الصيانة والزيوت',
                  result:'النتيجة', rates:'معدلات التكلفة', debts:'الديون', backup:'نسخ احتياطي',
-                 contacts:'الصنايعية وقطع الغيار' };
+                 contacts:'الصنايعية وقطع الغيار', fuel:'البنزين والغاز' };
 
 function go(h){
   if (location.hash === h) { render(); return; }
@@ -275,7 +275,7 @@ function render(){
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.route === '#/' + tabRoute));
   const map = { today:viewDay, expenses:viewExpenses, maint:viewMaint,
                 result:viewResult, rates:viewRates, debts:viewDebts, backup:viewBackup,
-                contacts:viewContacts };
+                contacts:viewContacts, fuel:viewFuel };
   if (typeof updateDrawerPeriod === 'function') updateDrawerPeriod();
   const entering = route !== lastRoute;
   lastRoute = route;
@@ -795,7 +795,7 @@ function viewToday(){
     </div>
 
     <div class="card">
-      <div class="oline" data-act="odoSet" style="margin-bottom:12px">عداد العربية <b>${Math.max(odoFromLog(), carOdo()) ? money(Math.max(odoFromLog(), carOdo())) : '\u2014'}</b> <span class="cv">\u203a</span></div>
+      <div class="oline" data-act="fuelNew" style="margin-bottom:12px">التفويلة <b>${odoShown() ? money(odoShown()) : '\u2014'}</b> <span class="cv">\u203a</span></div>
       <div class="date-row">
         <span class="lbl">التاريخ</span>
         ${dateFieldHTML('', S.draft.date, 'data-k="date"')}
@@ -2406,6 +2406,109 @@ function viewResult(){
     </div>`;
 }
 
+/* ================= البنزين والغاز (سجل التفويلات) ================= */
+function fuelFills(){
+  const list = (DB.fuel || []).slice();
+  list.sort((a,b)=>{
+    const da = String(a.date || ''), db2 = String(b.date || '');
+    if (da !== db2) return da < db2 ? -1 : 1;
+    return (Number(a.odo) || 0) - (Number(b.odo) || 0);
+  });
+  return list;
+}
+/* الكيلو = عداد التفويلة − عداد اللي قبلها؛ وجنيه/كم = المبلغ ÷ الكيلو */
+function fuelStats(){
+  const list = fuelFills();
+  let totalAmount = 0, totalKm = 0, prevOdo = null, firstAmount = 0;
+  const rows = list.map(f => {
+    const amt = Number(f.amount) || 0;
+    const odo = Number(f.odo) || 0;
+    totalAmount += amt;
+    let km = null, perKm = null;
+    if (prevOdo != null) {
+      km = odo - prevOdo;
+      if (km > 0) { perKm = amt / km; totalKm += km; }
+    } else {
+      firstAmount = amt;
+    }
+    prevOdo = odo;
+    return { f, amt, odo, km, perKm };
+  });
+  const avg = totalKm > 0 ? (totalAmount - firstAmount) / totalKm : 0;
+  return { rows, totalAmount, totalKm, avg, count: list.length };
+}
+/* التفويلة بتتضاف أوتوماتيك على «غاز وبنزين مدفوع» بتاع نفس اليوم (ممكن بالسالب للتراجع) */
+/* آخر قراءة عداد معروفة: من السجل أو من عدّاد العربية أو من آخر تفويلة */
+function odoShown(){
+  let m = Math.max(odoFromLog() || 0, carOdo() || 0);
+  (DB.fuel || []).forEach(f => { const o = Number(f.odo) || 0; if (o > m) m = o; });
+  return m;
+}
+function fuelDayApply(iso, amount){
+  if (!iso || !amount) return 'none';
+  const i = (DB.days || []).findIndex(d => d.date === iso);
+  if (i >= 0) {
+    DB.days[i].gasPaid = Math.max(0, (Number(DB.days[i].gasPaid) || 0) + amount);
+    return 'day';
+  }
+  if (S.draft && (S.draft.date === iso || (!S.draft.date && iso === todayISO()))) {
+    S.draft.gasPaid = Math.max(0, (Number(S.draft.gasPaid) || 0) + amount);
+    if (!S.draft.date) S.draft.date = iso;
+    return 'draft';
+  }
+  return 'none';
+}
+function fuelModal(fill){
+  const editing = !!fill;
+  const iso = editing ? (fill.date || todayISO()) : ((S.draft && S.draft.date) ? S.draft.date : todayISO());
+  return modal(editing ? 'تعديل تفويلة' : 'تفويلة', `
+      <div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${editing ? esc(fill.amount) : ''}" placeholder="0"></div>
+      <div class="field"><label>قراءة العداد (كم)</label><input class="input" type="text" inputmode="numeric" data-mk="odo" value="${editing ? esc(fill.odo) : ''}" placeholder="0"></div>
+      <div class="field"><label>التاريخ</label>${dateFieldHTML('date', iso)}</div>
+      <div class="fhint" style="margin:2px 4px 0">المبلغ بيتحسب أوتوماتيك في «غاز وبنزين مدفوع» لنفس اليوم</div>
+      <div style="margin-top:12px"><button class="btn sm ghost" data-act="odoSet">ظبط عداد العربية</button></div>`,
+      v => {
+        const amt = Number(v.amount) || 0, odo = Number(v.odo) || 0;
+        if (!amt) { toast('اكتب المبلغ'); return false; }
+        if (!odo) { toast('اكتب قراءة العداد'); return false; }
+        const date = v.date || todayISO();
+        if (editing) {
+          if (fill.date !== date) fuelDayApply(fill.date, -fill.amount);
+          const base = (fill.date === date) ? -fill.amount : 0;
+          fill.amount = amt; fill.odo = odo; fill.date = date;
+          fuelDayApply(date, base + amt);
+        } else {
+          DB.fuel.push({ id:uid('fl'), amount:amt, odo:odo, date:date });
+          fuelDayApply(date, amt);
+        }
+        saveDB(); render(); toast('اتسجلت ✓');
+      }, editing ? 'حفظ' : 'أضف',
+      editing ? () => { fuelDayApply(fill.date, -fill.amount); DB.fuel = (DB.fuel || []).filter(x => x.id !== fill.id); saveDB(); render(); toast('اتمسحت'); } : null);
+}
+function viewFuel(){
+  const st = fuelStats();
+  viewEl.innerHTML = `
+    <div class="stats">
+      ${statCard('إجمالي المدفوع', money(st.totalAmount))}
+      ${statCard('الكيلو بين التفويلات', money(st.totalKm), '', 'كم')}
+      ${statCard('متوسط جنيه/كم', st.totalKm ? money(st.avg) : '\u2014', 'green')}
+      ${statCard('المعدل المضبوط', money(DB.settings.fuel), '', 'ج.م/كم')}
+    </div>
+    <div class="card">
+      <div class="between" style="margin-bottom:6px"><b>التفويلات</b><span class="muted small">${st.count} ${st.count === 1 ? 'تفويلة' : (st.count === 2 ? 'تفويلتين' : (st.count <= 10 ? 'تفويلات' : 'تفويلة'))}</span></div>
+      ${st.rows.length ? st.rows.slice().reverse().map(r => `
+        <div class="day-row fuel-row" data-act="editFuel" data-id="${r.f.id}">
+          <div class="d"><b class="num">${r.f.date ? dmy(r.f.date) : 'بدون تاريخ'}</b><span>${r.f.date ? dayName(r.f.date) : ''}</span></div>
+          <div class="b">
+            <div class="t"><b class="num">${money(r.amt)}</b> ج.م <i>·</i> عداد <b class="num">${money(r.odo)}</b></div>
+            <div class="s">${r.km == null ? 'أول تفويلة — مفيش كيلو محسوب' : 'كيلو من اللي قبلها <b class="num">' + money(r.km) + '</b>' + (r.perKm != null ? ' <i>·</i> ' + money(r.perKm) + ' ج.م/كم' : '')}</div>
+          </div>
+          <button class="del" data-act="delFuel" data-id="${r.f.id}" aria-label="حذف">✕</button>
+        </div>`).join('') : '<div class="empty">لسه مفيش تفويلات</div>'}
+    </div>
+    <button class="btn" data-act="addFuel">+ تفويلة جديدة</button>`;
+}
+
 /* ================= المعدلات ================= */
 function viewRates(){
   viewEl.innerHTML = `
@@ -2597,6 +2700,17 @@ document.addEventListener('click', e => {
     setFixedPaid(f, mk, on); toast(on ? 'مدفوع ✓' : 'رجّعه لسه'); render();
     return fixedSheet(f.id);
   }
+  if (act === 'fuelNew' || act === 'addFuel') return fuelModal(null);
+  if (act === 'editFuel') {
+    const f = (DB.fuel || []).find(x => x.id === el.dataset.id);
+    if (!f) return;
+    return fuelModal(f);
+  }
+  if (act === 'delFuel') return confirmSheet('احذف التفويلة؟', () => {
+    const f = (DB.fuel || []).find(x => x.id === el.dataset.id);
+    if (f) fuelDayApply(f.date, -f.amount);
+    DB.fuel = (DB.fuel || []).filter(x => x.id !== el.dataset.id);
+    saveDB(); render(); toast('اتمسحت'); });
   if (act === 'addDebt') return modal('دين جديد', `
       <div class="field"><label>الاسم</label><input class="input" data-mk="name"></div>
       <div class="grid2"><div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount"></div>

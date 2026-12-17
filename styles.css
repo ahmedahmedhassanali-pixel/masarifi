@@ -1624,3 +1624,8 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .purch-inline-h .mc-chev.on{transform:rotate(180deg)}
 .purch-inline-h .mc-chev{width:20px;height:20px;background:transparent;border:0;padding:0;opacity:.9}
 .purch-inline-h .mc-chev svg{width:16px;height:16px}
+
+/* سجل البنزين والغاز */
+.fuel-row{cursor:pointer;align-items:center}
+.fuel-row .b .t{font-size:14.5px}
+.fuel-row .del{border:0;background:transparent;color:#7C8B93;font-size:14px;width:24px;height:24px;flex:0 0 24px;line-height:1;padding:0}
