@@ -1044,6 +1044,112 @@ function expensesHTML(){
     </div>
     <button class="btn soft" data-act="addFixed">+ بند ثابت جديد</button>`;
 }
+/* ================= إضافة مصروف: اختار من بنودك أو بند جديد ================= */
+function expNameList(){
+  const out = [], seen = {};
+  (DB.variable || []).slice().sort(varByOrd).forEach(v => {
+    if (!v || v.purch) return;
+    const n = String(v.name || '').trim();
+    if (!n || seen[n]) return;
+    seen[n] = 1;
+    out.push({ n, icon: v.icon || expIconKey(n), kind:'var' });
+  });
+  (DB.fixed || []).forEach(f => {
+    const n = String(f.name || '').trim();
+    if (!n || seen[n]) return;
+    seen[n] = 1;
+    out.push({ n, icon: f.icon || expIconKey(n), kind:'fix', id:f.id });
+  });
+  return out;
+}
+function expAddSheet(){
+  S.expAdd = { step:1, name:'', icon:'', kind:'var', id:'' };
+  const hadSheet = dropModalDom();
+  const wrap = document.createElement('div');
+  wrap.className = 'drawer-wrap'; wrap.id = 'modalWrap';
+  wrap.innerHTML = `
+    <div class="drawer-bg" data-act="closeModal"></div>
+    <div class="sheet expadd-sheet">
+      <div class="sheet-h"><span>إضافة مصروف</span><button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button></div>
+      <div class="sheet-b" id="expAddBody"></div>
+    </div>`;
+  document.getElementById('app').appendChild(wrap);
+  if (!hadSheet) sheetHistoryPush();
+  renderExpAdd();
+}
+function renderExpAdd(){
+  const b = document.getElementById('expAddBody');
+  if (!b) return;
+  const st = S.expAdd || (S.expAdd = { step:1 });
+  if (st.step === 2) {
+    b.innerHTML = `
+      <div class="qa-sel"><span class="qa-ic">${expIconSvg(st.icon || expIconKey(st.name), 20)}</span><b>${esc(st.name)}</b></div>
+      <div class="field"><label>المبلغ</label><input class="input" id="expAddAmt" type="text" inputmode="decimal"></div>
+      <div class="btn-row" style="margin-top:2px">
+        <button class="btn" data-act="expSave2">حفظ</button>
+        <button class="btn ghost" data-act="expBack">‹ تغيير البند</button>
+      </div>`;
+    const a = document.getElementById('expAddAmt');
+    if (a) setTimeout(() => { try { a.focus(); } catch(e){} }, 90);
+    return;
+  }
+  if (st.step === 3) {
+    b.innerHTML = `
+      <div class="field"><label>اسم البند</label><input class="input" id="expAddName" value="${esc(st.name || '')}"></div>
+      ${iconPickHTML(st.icon || '')}
+      <div class="btn-row" style="margin-top:2px">
+        <button class="btn" data-act="expNewNext">التالي</button>
+        <button class="btn ghost" data-act="expBack">‹ رجوع</button>
+      </div>`;
+    const n = document.getElementById('expAddName');
+    if (n) setTimeout(() => { try { n.focus(); } catch(e){} }, 90);
+    return;
+  }
+  const list = expNameList();
+  const vars = list.filter(x => x.kind === 'var'), fixes = list.filter(x => x.kind === 'fix');
+  const tile = x => `<button class="qa-t" data-act="expPick" data-kind="${x.kind}" data-n="${esc(x.n)}"${x.id ? ` data-id="${x.id}"` : ''}>
+      <span class="qa-ic">${expIconSvg(x.icon, 20)}</span><span class="qa-n">${esc(x.n)}</span></button>`;
+  b.innerHTML = `
+    ${vars.length ? `<div class="qa-h">المتغيرة</div><div class="qa-grid">${vars.map(tile).join('')}</div>` : ''}
+    ${fixes.length ? `<div class="qa-h">الثابتة</div><div class="qa-grid">${fixes.map(tile).join('')}</div>` : ''}
+    ${(!vars.length && !fixes.length) ? '<div class="empty">مفيش بنود محفوظة</div>' : ''}
+    <button class="btn soft" style="margin-top:14px" data-act="expNew">+ بند جديد</button>`;
+}
+function expAddPick(kind, name, id){
+  const st = S.expAdd || (S.expAdd = {});
+  if (kind === 'fix' && id) {
+    const f = (DB.fixed || []).filter(x => x.id === id)[0];
+    if (f) {
+      const mk = monthKeyNow();
+      if (fixedPaid(f, mk)) { closeModal(); toast(esc(f.name) + ' مدفوع خلاص'); return; }
+      setFixedPaid(f, mk, true);
+      closeModal(); render(); toast(esc(f.name) + ' مدفوع ✓');
+      return;
+    }
+  }
+  st.step = 2; st.kind = kind; st.name = name; st.id = id || '';
+  st.icon = (expNameList().filter(x => x.n === name && x.kind === kind)[0] || {}).icon || expIconKey(name);
+  renderExpAdd();
+}
+function expAddNewNext(){
+  const inp = document.getElementById('expAddName');
+  const nm = inp ? String(inp.value || '').trim() : '';
+  if (!nm) { toast('اكتب اسم البند'); if (inp) inp.focus(); return; }
+  const hid = document.querySelector('#modalWrap [data-mk="icon"]');
+  const st = S.expAdd || (S.expAdd = {});
+  st.name = nm; st.kind = 'var'; st.id = '';
+  st.icon = (hid && hid.value) ? hid.value : expIconKey(nm);
+  st.step = 2;
+  renderExpAdd();
+}
+function expAddSave(){
+  const st = S.expAdd || {};
+  const inp = document.getElementById('expAddAmt');
+  const amt = Number(String(inp ? inp.value : '').replace(/[^\d.]/g, '')) || 0;
+  if (!amt) { toast('اكتب المبلغ'); if (inp) inp.focus(); return; }
+  DB.variable.push({ id:uid('v'), date: todayISO(), name: st.name, amount: amt, icon: st.icon || expIconKey(st.name), ord: nextVarOrd() });
+  saveDB(); closeModal(); toast('تمت الإضافة ✓'); render();
+}
 function viewExpenses(){
   const q = new URLSearchParams(location.search);
   if (q.get('tab')) S.seg = q.get('tab');
@@ -3026,13 +3132,12 @@ document.addEventListener('click', e => {
     return;
   }
   if (act === 'goToday') return go('#/today');
-  if (act === 'addVar') return modal('مصروف متغير', `
-      <div class="field"><label>البيان</label><input class="input" data-mk="name"></div>
-      <div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount"></div>
-      ${iconPickHTML('')}`,
-      v => { if (!v.name) { toast('اكتب البيان'); return false; }
-        DB.variable.push({ id:uid('v'), date: todayISO(), name:v.name, amount:Number(v.amount)||0, icon:(v.icon||expIconKey(v.name)), ord: nextVarOrd() });
-        saveDB(); toast('تمت الإضافة ✓'); render(); });
+  if (act === 'addVar') return expAddSheet();
+  if (act === 'expPick') return expAddPick(el.dataset.kind, el.dataset.n, el.dataset.id || '');
+  if (act === 'expNew') { S.expAdd = { step:3, name:'', icon:'', kind:'var', id:'' }; return renderExpAdd(); }
+  if (act === 'expBack') { if (S.expAdd) S.expAdd.step = 1; return renderExpAdd(); }
+  if (act === 'expNewNext') return expAddNewNext();
+  if (act === 'expSave2') return expAddSave();
   if (act === 'odoSet') return odoSheet();
   if (act === 'maintEvery') return maintEverySheet();
   if (act === 'editMaintItem') return editMaintItemSheet(el.dataset.k);

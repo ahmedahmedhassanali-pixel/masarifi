@@ -213,6 +213,23 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
   box-shadow:0 4px 14px rgba(19,111,84,.28)}
 
 
+/* ---------- شيت إضافة مصروف: اختيار سريع من البنود ---------- */
+.qa-h{font-size:13px;font-weight:800;color:var(--muted);margin:12px 4px 8px}
+.qa-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.qa-t{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;
+  border:1px solid var(--line);border-radius:16px;background:#F7FAFB;font-family:inherit;
+  font-size:13px;font-weight:700;color:var(--ink);cursor:pointer;min-width:0}
+.qa-t:active{transform:scale(.97)}
+.qa-ic{width:34px;height:34px;border-radius:12px;background:var(--green-lt);color:var(--green-dk);
+  display:grid;place-items:center;flex:0 0 auto}
+.qa-n{text-align:center;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qa-sel{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;
+  background:var(--green-lt);color:var(--green-dk);font-size:16px;font-weight:800;margin-bottom:12px}
+.theme-k .qa-t{background:#1A1E21;border-color:#2A3035;color:#E9EEF0}
+.theme-k .qa-ic{background:#16302A;color:#31C296}
+.theme-k .qa-sel{background:#14302A;color:#31C296}
+.theme-k .qa-h{color:#D9E3E7}
+
 /* ---------- drawer ---------- */
 .drawer-wrap{position:fixed;inset:0;z-index:900}
 .drawer-wrap.dopen{animation:dwIn .16s ease-out}
