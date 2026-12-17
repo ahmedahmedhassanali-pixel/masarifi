@@ -6,7 +6,18 @@ const TITLES = { today:'اليوم', log:'اليوم', expenses:'المصاري�
                  result:'النتيجة', rates:'معدلات التكلفة', debts:'الديون', backup:'نسخ احتياطي',
                  contacts:'الصنايعية وقطع الغيار' };
 
-function go(h){ if (location.hash === h) render(); else location.hash = h; }
+function go(h){
+  if (location.hash === h) { render(); return; }
+  try { history.replaceState(null, '', h); render(); }
+  catch(e){ location.hash = h; }
+}
+/* أي لينك جوه التطبيق بيتنقل من غير ما يزوّد خطوة في الهيستوري */
+document.addEventListener('click', function(e){
+  const a = e.target && e.target.closest ? e.target.closest('a[href^="#/"]') : null;
+  if (!a || a.target === '_blank' || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  e.preventDefault();
+  go(a.getAttribute('href'));
+}, true);
 function toast(msg){
   const t = document.getElementById('toast');
   t.textContent = msg; t.hidden = false;
@@ -32,27 +43,32 @@ function syncSheetLock(){
   }
 }
 
-/* زرار الرجوع في الأندرويد: بيقفل الشاشة المنبثقة بس (زي «إلغاء») ومش بيرجع لورا ولا يخرج من التطبيق.
-   كل شيت بيفتح بيحط حالة في الهيستوري، والرجوع بياخدها ويقفل الشيت من غير ما يحفظ أي حاجة. */
-let SHEET_DEPTH = 0;
-/* الرجوع اللي إحنا اللي عاملينه بنفسنا (مش من زرار الأندرويد) — بنعلّمه عشان الـpopstate ميقفلش شيت تاني بالغلط */
-let SELF_POP = 0;
-function sheetHistoryPush(){
-  try { history.pushState({ sheet: 1 }, ''); SHEET_DEPTH++; } catch(e){}
+/* ===== زرار الرجوع: خطوة واحدة لكل شاشة، مش لكل حالة داخلية =====
+   شيت مفتوح ← يتقفل · القايمة الجانبية ← تتقفل · جوه الثابتة/المتغيرة ← يرجع لصفحة المصاريف ·
+   في أي تبويب تاني ← يرجع لليوم · في اليوم ← يخرج من التطبيق.
+   عشان كده التنقل بين التبويبات بيستبدل نفس خطوة الهيستوري بدل ما يزوّد،
+   وفيه خطوة واحدة محجوزة (guard) طول ما إحنا فوق اليوم. */
+let BACK_ARMED = false;
+let SELF_POP = 0;   /* الرجوع اللي إحنا عاملينه بنفسنا — مش لازم يقفل حاجة تانية */
+function routeNow(){
+  const h = (location.hash || '#/today').replace(/^#\//, '');
+  return h.split('/')[0] || 'today';
 }
-/* لما نقفل شيت بزرار ✕ لازم نشيل الحالة اللي اتطت في الهيستوري، وإلا الرجوع بعدها
-   بيلغي حالة فاضية وبعدها يطلع من التطبيق على صفحة بيضاء */
-function sheetHistoryPop(){
-  if (SHEET_DEPTH > 0) { SHEET_DEPTH--; SELF_POP++; try { history.back(); } catch(e){} }
+function atRoot(){
+  if (!drawer.hidden) return false;
+  if (document.querySelector('#app .drawer-wrap:not(#drawer)')) return false;
+  if (S.seg && routeNow() === 'expenses') return false;
+  return routeNow() === 'today';
 }
+function armBack(){ if (BACK_ARMED) return; try { history.pushState({ back:1 }, ''); BACK_ARMED = true; } catch(e){} }
+function dropBackArm(){ if (!BACK_ARMED) return; BACK_ARMED = false; SELF_POP++; try { history.back(); } catch(e){} }
+function syncBackGuard(){ if (!atRoot()) armBack(); }
+function sheetHistoryPush(){ armBack(); }
+function sheetHistoryPop(){ dropBackArm(); }
 function closeModal(fromBack){
   const m = document.getElementById('modalWrap');
-  const owned = !!(m && m._pushed);   /* المودال ده هو اللي طقّ حالة الهيستوري؟ */
   if (m) m.remove();
-  if (!fromBack && owned && SHEET_DEPTH > 0) {
-    SHEET_DEPTH--; SELF_POP++;
-    try { history.back(); } catch(e){}
-  }
+  if (!fromBack) dropBackArm();
 }
 /* استبدال شاشة بشاشة: بنشيل القديمة من غير history.back() عشان الـpopstate ميقفلش الجديدة */
 function dropModalDom(){
@@ -71,15 +87,18 @@ function closeTopSheet(){
   if (id === 'logSheet' && typeof render === 'function') render();
   if (id === 'expSheet' && typeof refreshExp === 'function') refreshExp();
   if (typeof syncSheetLock === 'function') syncSheetLock();
+  syncBackGuard();
   return true;
 }
 window.addEventListener('popstate', function(){
-  /* الرجوع اللي إحنا عملناه بنفسنا (قفل شيت/مودال) مش لازم يقفل أي حاجة تانية */
-  if (SELF_POP > 0) { SELF_POP--; return; }
-  if (!drawer.hidden) { closeDrawer(true); return; }
-  if (document.querySelector('#app .drawer-wrap:not(#drawer)')) {
-    SHEET_DEPTH = Math.max(0, SHEET_DEPTH - 1);
-    closeTopSheet();
+  if (SELF_POP > 0) { SELF_POP--; syncBackGuard(); return; }
+  BACK_ARMED = false;
+  if (document.querySelector('#app .drawer-wrap:not(#drawer)')) { closeTopSheet(); syncBackGuard(); return; }
+  if (!drawer.hidden) { closeDrawer(true); syncBackGuard(); return; }
+  if (S.seg && routeNow() === 'expenses') { S.seg = null; render(); syncBackGuard(); return; }
+  if (routeNow() !== 'today') {
+    try { history.replaceState(null, '', '#/today'); } catch(e){}
+    render(); syncBackGuard(); return;
   }
 });
 function modal(title, html, onSave, saveLabel, onDelete){
@@ -243,6 +262,7 @@ function render(){
   (map[route] || viewToday)();
   refreshExp();
   window.scrollTo(0,0);
+  syncBackGuard();
 }
 
 /* ================= اليوم + السجل (السجل نافذة منبثقة) ================= */
@@ -3029,7 +3049,7 @@ function openDrawer(){
   drawer.style.display = 'block';
   drawer.classList.add('dopen');
   if (typeof paintStoreMeter === 'function') paintStoreMeter();
-  try { history.pushState({ drawer: 1 }, ''); } catch(e){}
+  armBack();
   if (typeof syncSheetLock === 'function') syncSheetLock();
 }
 function closeDrawer(fromBack){
@@ -3038,7 +3058,7 @@ function closeDrawer(fromBack){
   drawer.style.display = 'none';
   drawer.classList.remove('dopen');
   if (typeof syncSheetLock === 'function') syncSheetLock();
-  if (!fromBack) { SELF_POP++; try { history.back(); } catch(e){} }
+  if (!fromBack) dropBackArm();
 }
 /* زرار الهامبرجر: بنمسكه في مرحلة الالتقاط قبل أي حاجة تانية */
 document.addEventListener('click', function(e){
@@ -3087,7 +3107,8 @@ function boot(){
     }
   } catch(e){}
   /* تسجيل الservice worker بقى في index.html عشان يبدأ فورًا */
-  window.addEventListener('hashchange', render);
+  /* أي تغيير في الهاش من برّه (لينك مباشر/اختبار) بيعيد ضبط خطوة الرجوع */
+  window.addEventListener('hashchange', function(){ BACK_ARMED = false; render(); });
   render();
   new MutationObserver(syncSheetLock).observe(document.getElementById('app'), { childList: true });
   new MutationObserver(syncSheetLock).observe(drawer, { attributes: true, attributeFilter: ['hidden'] });
