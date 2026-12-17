@@ -528,19 +528,20 @@ function logRowsHTML(all){
       const c = calcDay(d);
       const signCls = c.profit >= 0 ? 'pos-row' : 'neg-row';
       const fuelPaid = numv(d.gasPaid) || 0;
+      const left = fuelCreditAt(d.date);
       return `<div class="day-row ${signCls}" data-act="editDay" data-date="${d.date}">
         <div class="dr-top">
           <div class="d"><b class="num">${dmy(d.date)}</b><span>${dayName(d.date)}</span></div>
-          <div class="p ${c.profit>=0?'pos':'neg'}"><span class="num">${money(c.profit)}</span><i>ج.م</i></div>
+          <div class="p ${c.profit>=0?'pos':'neg'}"><em class="dr-p-l">صافي الربح</em><span class="pv"><b class="num">${money(c.profit)}</b><i>ج.م</i></span></div>
         </div>
         <div class="dr-grid">
           <span>أوبر <b class="num">${money(d.uber)}</b></span>
           <span>التكلفة <b class="num">${money(c.cost)}</b></span>
-          <span>التفويلة <b class="num">${fuelPaid ? money(fuelPaid) : '\u2014'}</b></span>
-          <span>الفرق <b class="num">${money(c.km)} كم</b></span>
+          <span>الكيلومترات <b class="num">${money(c.km)} كم</b></span>
+          <span>زيوت وصيانة <b class="num">${money(c.maintTotal)}</b></span>
         </div>
-        <div class="dr-sub">العداد <span class="odo" dir="ltr"><b class="num">${money(d.start)}</b> → <b class="num">${money(d.end)}</b></span><i>·</i>زيوت وصيانة <b class="num">${money(c.maintTotal)}</b></div>
-        ${(fuelCreditAt(d.date) != null) ? `<div class="dr-left${fuelCreditAt(d.date) < 0 ? ' neg' : ''}"><span>متبقي الغاز والبنزين</span><b class="num">${money(fuelCreditAt(d.date))} ج.م</b></div>` : ''}
+        <div class="dr-sub">التفويلة <b class="num">${fuelPaid ? money(fuelPaid) : '\u2014'}</b><i>·</i>العداد <span class="odo" dir="ltr"><b class="num">${money(d.start)}</b> → <b class="num">${money(d.end)}</b></span></div>
+        <div class="dr-left${left != null && left < 0 ? ' neg' : ''}"><span>متبقي الغاز والبنزين</span><b class="num">${left != null ? money(left) + ' ج.م' : '\u2014'}</b></div>
       </div>`;
     }).join('')}
     <div class="log-foot">
@@ -894,7 +895,7 @@ function viewToday(){
       <div class="k">صافي ربح اليوم</div>
       <div class="v"><span class="num">${money(c2.profit)}</span> <span class="egp">ج.م</span></div>
       <div class="hero-grid">
-        <div class="hc"><span>الفرق (كم)</span><b class="num" id="cKm">${money(c2.km)}</b></div>
+        <div class="hc"><span>الكيلومترات</span><b class="num" id="cKm">${money(c2.km)}</b></div>
         <div class="hc"><span>إجمالي أوبر</span><b class="num" id="cUber">${money(d.uber||0)}</b></div>
         <div class="hc"><span>صيانة وزيوت</span><b class="num" id="cMaint">${money(c2.maintTotal)}</b></div>
         <div class="hc total"><span>إجمالي التكلفة</span><b class="num" id="cCost">${money(c2.cost)}</b></div>
