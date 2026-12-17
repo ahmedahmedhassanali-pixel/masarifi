@@ -295,6 +295,17 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 .seg button.on,.seg a.on{background:#fff;color:var(--green-dk);box-shadow:0 1px 4px rgba(16,42,34,.12)}
 .big-card{border-radius:20px;padding:16px;margin-bottom:12px;color:#fff;background:linear-gradient(135deg,#136F54,#0E5741);
   box-shadow:0 6px 18px rgba(19,111,84,.28)}
+/* ---------- زرارين الرئيسية: تسجيل يوم · إضافة مصروف ---------- */
+.home-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.home-act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  min-height:78px;border:0;border-radius:18px;background:#fff;color:var(--green-dk);
+  font-family:inherit;font-size:16px;font-weight:800;cursor:pointer;padding:10px 6px;
+  box-shadow:var(--shadow);border:1.5px solid rgba(19,111,84,.14)}
+.home-act svg{width:27px;height:27px;stroke:var(--green);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.home-act:active{transform:translateY(1px)}
+.home-act.primary{background:linear-gradient(135deg,#136F54,#0E5741);color:#fff;border-color:transparent;
+  box-shadow:0 6px 16px rgba(19,111,84,.26)}
+.home-act.primary svg{stroke:#fff}
 .big-card .k{font-size:14px;opacity:.85;font-weight:600}
 .big-card .v{font-size:32px;font-weight:800;letter-spacing:-.5px;margin-top:2px}
 .big-card.red{background:linear-gradient(135deg,#D0342C,#A8241D);box-shadow:0 6px 18px rgba(208,52,44,.25)}

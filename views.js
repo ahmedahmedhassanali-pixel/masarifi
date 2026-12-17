@@ -51,14 +51,14 @@ function syncSheetLock(){
 let BACK_ARMED = false;
 let SELF_POP = 0;   /* الرجوع اللي إحنا عاملينه بنفسنا — مش لازم يقفل حاجة تانية */
 function routeNow(){
-  const h = (location.hash || '#/today').replace(/^#\//, '');
+  const h = (location.hash || '#/result').replace(/^#\//, '');
   return h.split('/')[0] || 'today';
 }
 function atRoot(){
   if (!drawer.hidden) return false;
   if (document.querySelector('#app .drawer-wrap:not(#drawer)')) return false;
   if (S.seg && routeNow() === 'expenses') return false;
-  return routeNow() === 'today';
+  return routeNow() === 'result';
 }
 function armBack(){ if (BACK_ARMED) return; try { history.pushState({ back:1 }, ''); BACK_ARMED = true; } catch(e){} }
 function dropBackArm(){ if (!BACK_ARMED) return; BACK_ARMED = false; SELF_POP++; try { history.back(); } catch(e){} }
@@ -96,8 +96,8 @@ window.addEventListener('popstate', function(){
   if (document.querySelector('#app .drawer-wrap:not(#drawer)')) { closeTopSheet(); syncBackGuard(); return; }
   if (!drawer.hidden) { closeDrawer(true); syncBackGuard(); return; }
   if (S.seg && routeNow() === 'expenses') { S.seg = null; render(); syncBackGuard(); return; }
-  if (routeNow() !== 'today') {
-    try { history.replaceState(null, '', '#/today'); } catch(e){}
+  if (routeNow() !== 'result') {
+    try { history.replaceState(null, '', '#/result'); } catch(e){}
     render(); syncBackGuard(); return;
   }
 });
@@ -266,9 +266,10 @@ function render(){
   pinUndatedPayments();
   pinUndatedVariable();
   varOrderOnce();
-  const h = location.hash || '#/today';
+  if (!location.hash) { try { history.replaceState(null, '', '#/result'); } catch(e){} }
+  const h = location.hash || '#/result';
   const parts = h.replace(/^#\//,'').split('/');
-  const route = parts[0] || 'today';
+  const route = parts[0] || 'result';
   document.getElementById('barTitle').textContent = TITLES[route] || 'مصاريفي';
   viewEl.classList.toggle('day-screen', route === 'today' || route === 'log');
   const tabRoute = route;
@@ -2372,6 +2373,16 @@ function viewResult(){
         <span>${t.days} يوم عمل</span><span>${money(t.km)} كم</span><span>${money(t.perKm)} ج.م/كم</span>
       </div>
     </div>
+    <div class="home-acts">
+      <button class="home-act primary" data-act="goToday">
+        <svg viewBox="0 0 24 24"><rect x="3.6" y="5.2" width="16.8" height="15.2" rx="2.6"/><path d="M3.6 10.2h16.8M8 3v3.4M16 3v3.4"/><path d="M9.4 15.1l2 2 3.6-3.6"/></svg>
+        <span>تسجيل يوم</span>
+      </button>
+      <button class="home-act" data-act="addVar">
+        <svg viewBox="0 0 24 24"><path d="M6 3.4h12v17.2l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4V3.4Z"/><path d="M12 8.4v5M9.5 10.9h5"/></svg>
+        <span>إضافة مصروف</span>
+      </button>
+    </div>
     <div class="big-card red">
       <div class="k">إجمالي المصاريف</div>
       <div class="v"><span class="num">${money(r.expenses)}</span> <span style="font-size:16px;opacity:.8">ج.م</span></div>
@@ -3036,6 +3047,7 @@ document.addEventListener('click', e => {
     const hid = w.querySelector('[data-mk="icon"]'); if (hid) hid.value = el.dataset.k;
     return;
   }
+  if (act === 'goToday') return go('#/today');
   if (act === 'addVar') return modal('مصروف متغير', `
       <div class="field"><label>البيان</label><input class="input" data-mk="name"></div>
       <div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount"></div>
