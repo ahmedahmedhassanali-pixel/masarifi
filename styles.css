@@ -1137,6 +1137,7 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 /* زرار الحذف جوه شاشة التعديل */
 .sheet-h{display:flex;align-items:center;gap:10px}
 .sheet-h>span{flex:1;min-width:0}
+.drawer-wrap.head-btns .sheet-h>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheet-trash{flex:0 0 auto;display:grid;place-items:center;width:38px;height:38px;border:0;border-radius:12px;
   background:#FCE7E5;color:var(--red);cursor:pointer;font-family:inherit;padding:0}
 .sheet-trash:active{background:#F8D6D3}

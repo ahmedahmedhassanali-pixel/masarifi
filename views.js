@@ -125,7 +125,7 @@ function modal(title, html, onSave, saveLabel, onDelete, headBtn){
   const prevSnap = (prev && prev._snap) ? prev._snap : null;
   const hadSheet = dropModalDom();
   const wrap = document.createElement('div');
-  wrap.className = 'drawer-wrap'; wrap.id = 'modalWrap';
+  wrap.className = 'drawer-wrap' + (headBtn ? ' head-btns' : ''); wrap.id = 'modalWrap';
   wrap.innerHTML = `
     <div class="drawer-bg"></div>
     <div class="sheet">
@@ -223,7 +223,6 @@ function purchGroupSheet(){
     return `<div class="pg-row" data-act="purchSheet" data-id="${v.id}">
       <span class="pg-mid"><span class="pg-d">${esc(purchNameOf(v))}</span>${sub ? `<span class="pg-s num">${sub}</span>` : ''}</span>
       <b class="num${amt ? '' : ' pg-v z'}">${amt ? money(amt) : '\u2014'}</b>
-      <button class="iact sm del" data-act="delPurchGroupItem" data-vid="${v.id}" aria-label="حذف">${IC_TRASH}</button>
     </div>`;
   }).join('');
   modal('المشتريات', `
