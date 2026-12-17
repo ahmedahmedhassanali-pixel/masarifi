@@ -112,16 +112,17 @@ function modal(title, html, onSave, saveLabel, onDelete){
   wrap.innerHTML = `
     <div class="drawer-bg"></div>
     <div class="sheet">
-      <div class="sheet-h"><span>${esc(title)}</span>${onDelete ? '<button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button>' : ''}</div>
+      <div class="sheet-h"><span>${esc(title)}</span>${onDelete ? `<button class="sheet-trash" data-act="modalDelete" aria-label="مسح البند">${IC_TRASH}</button><button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button>` : ''}</div>
       <div class="sheet-b">${html}</div>
       <div class="btn-row" style="margin-top:6px">
         <button class="btn" data-act="modalSave">${esc(saveLabel||'حفظ')}</button>
-        ${onDelete ? '<button class="btn ghost" data-act="modalDelete">مسح</button>' : '<button class="btn ghost" data-act="closeModal">إلغاء</button>'}
+        <button class="btn ghost" data-act="closeModal">إلغاء</button>
       </div>
     </div>`;
   document.getElementById('app').appendChild(wrap);
   wrap._onSave = onSave;
   wrap._onDelete = onDelete || null;
+  wrap._title = String(title || '');
   wrap._pushed = hadSheet ? prevPushed : true;
   if (!hadSheet) sheetHistoryPush();
 }
@@ -2836,7 +2837,8 @@ document.addEventListener('click', e => {
     const w = document.getElementById('modalWrap');
     const del = w && w._onDelete;
     if (!del) return;
-    return confirmSheet('احذف البند ده؟', () => { closeModal(); del(); });
+    const nm = (w && w._title) ? String(w._title).replace(/^مشتريات · /, '') : '';
+    return confirmSheet(nm ? 'احذف «' + nm + '»؟' : 'احذف البند ده؟', () => { closeModal(); del(); });
   }
   if (act === 'modalSave') {
     const w = document.getElementById('modalWrap');

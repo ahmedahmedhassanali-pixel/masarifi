@@ -1416,3 +1416,18 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .log-inline-card .day-row .d{background:#F1F5F7;border:1px solid var(--line);color:var(--muted)}
 .log-inline-card .day-row .d b{color:var(--ink)}
 .log-inline-card .day-row .d span{color:var(--muted)}
+/* ===== v229: شاشة أوبر — أرقام أكبر ومتناسقة ===== */
+.day-screen .big-card .v{font-size:35px;letter-spacing:-.8px}
+.day-screen .big-card .v .egp{font-size:15px}
+.day-hero .hc b,.day-hero .hc.total b{font-size:21px;letter-spacing:-.3px}
+.day-hero .hc span{font-size:12px}
+.day-hero .hc.total{padding:11px 2px}
+.fsl b{font-size:17px}
+.day-screen .stat .v{font-size:23px}
+.log-inline-card .day-row .d{flex:0 0 84px;width:84px;min-width:84px}
+.log-inline-card .day-row .d b{font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.log-inline-card .day-row .d span{font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.log-inline-card .day-row .b .t{font-size:14.5px}
+.log-inline-card .day-row .b .s{font-size:11.5px}
+.log-inline-card .day-row .p{flex:0 0 68px;width:68px;min-width:68px;font-size:16.5px;padding:6px 0}
+.log-inline-card .day-row .p span{font-size:16.5px;font-weight:900}
