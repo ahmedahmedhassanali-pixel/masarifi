@@ -1,7 +1,7 @@
 /* مصاريفي وأوبر — service worker */
-const CACHE = 'masarifi-v241';
+const CACHE = 'masarifi-v242';
 const CORE = ['./', 'index.html', 'styles.css', 'core.js', 'views.js', 'backup.js', 'hisxlsx.js', 'template.xlsx', 'manifest.webmanifest', 
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/splash-mark.png',
   'fonts/cairo-400-ar.woff2', 'fonts/cairo-400-lat.woff2', 'fonts/cairo-600-ar.woff2', 'fonts/cairo-600-lat.woff2',
   'fonts/cairo-700-ar.woff2', 'fonts/cairo-700-lat.woff2', 'fonts/cairo-800-ar.woff2', 'fonts/cairo-800-lat.woff2',
   'fonts/alex-400-ar.woff2', 'fonts/alex-400-lat.woff2', 'fonts/alex-600-ar.woff2', 'fonts/alex-600-lat.woff2',
@@ -48,21 +48,17 @@ self.addEventListener('fetch', e => {
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
       const c = await caches.open(CACHE);
-      const cached = (await c.match(req, { ignoreSearch: true }))
-        || (await c.match('index.html', { ignoreSearch: true }))
+      const cached = (await c.match('index.html', { ignoreSearch: true }))
         || (await c.match('./', { ignoreSearch: true }));
-      const net = fetch(new Request(req.url, { cache: 'no-store', credentials: 'same-origin' })).then(res => {
-        if (res && res.ok) c.put('index.html', res.clone()).catch(() => {});
-        return res;
-      });
-      try {
-        return await Promise.race([net, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 6000))]);
-      } catch (err) {
-        if (cached) return cached;
-        try { return await net; } catch (err2) {
-          return new Response(OFFLINE_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
-        }
-      }
+      const net = fetch(new Request(req.url, { cache: 'no-store', credentials: 'same-origin' }))
+        .then(res => { if (res && res.ok) c.put('index.html', res.clone()).catch(() => {}); return res; })
+        .catch(() => null);
+      /* الفتحة من الكاش على طول (مفيش انتظار نت = مفيش شاشة بيضا)، والتحديث بينزل في الخلفية
+         ولو في نسخة جديدة الأبلكيشن بيعمل تحديث لوحده من version.json */
+      if (cached) return cached;
+      const res = await net;
+      if (res) return res;
+      return new Response(OFFLINE_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
     })());
     return;
   }

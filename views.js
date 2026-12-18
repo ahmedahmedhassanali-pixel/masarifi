@@ -3700,6 +3700,8 @@ function boot(){
   /* الرئيسية هي النتيجة: أي شاشة قديمة محفوظة في اللينك من آخر مرة تتشال وقت الفتح */
   try { if (location.hash && location.hash !== '#/result') history.replaceState(null, '', '#/result'); } catch(e){}
   render();
+  /* شاشة الفتح بتتشال أول ما التطبيق يرسم — باللوجو مش بشاشة بيضا */
+  try { if (window.__appReady) requestAnimationFrame(function(){ window.__appReady(); }); } catch(e){}
   /* رجوع للتطبيق بعد غياب طويل = فتحة جديدة على النتيجة (من غير ما نلمس شيت مفتوح) */
   let _hidAt = 0;
   document.addEventListener('visibilitychange', function(){
@@ -3722,4 +3724,4 @@ function boot(){
   /* مفيش نسخ تلقائية: التنزيل بإيده، والتطبيق بس بيفكّره */
   try { localStorage.removeItem('masarifi.daily.v1'); } catch(e){}
 }
-if (document.readyState === 'complete') boot(); else window.addEventListener('load', boot);
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
