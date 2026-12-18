@@ -892,6 +892,27 @@ function daySheet(date){
     }, 'حفظ',
     () => { confirmSheet('احذف يوم ' + dmy(rec.date) + '؟', () => { DB.days = DB.days.filter(x => x.date !== rec.date); saveDB(); render(); toast('اتشال'); }); });
 }
+/* أرقام مربّع التفويلة في كارت اليوم — بتتحسب لحظيًا مع أي كتابة في الفورم */
+function fuelTileData(iso0){
+  const fills = fuelDayFills(iso0);
+  const fillsTot = fuelDayTotal(iso0);
+  const savedDay = (DB.days || []).filter(x => x.date === iso0)[0] || null;
+  const draftPaid = (S.draft && S.draft.date === iso0) ? numv(S.draft.gasPaid) : 0;
+  const dayPaid = draftPaid || (savedDay ? numv(savedDay.gasPaid) : 0) || 0;
+  const tot = fillsTot || dayPaid;
+  const d0 = (S.draft && S.draft.date === iso0) ? S.draft : { date: iso0 };
+  const cNow = calcDay({ date: iso0, start: d0.start, end: d0.end, uber: d0.uber, gasPaid: dayPaid });
+  const remCredit = fuelCreditLeft();
+  const remDay = fuelLeftView(cNow.fuel, dayPaid);
+  const remText = (remCredit != null)
+    ? 'متبقي الغاز ' + money(remCredit)
+    : (dayPaid ? remDay.label + ' ' + money(remDay.value) : 'متبقي الغاز \u2014');
+  const parts = fills.length
+    ? fills.map(f => fuelKindLabel(fuelKindOf(f)) + ' ' + money(f.amount)).join(' \u00b7 ')
+    : (dayPaid ? 'مدفوع ' + money(dayPaid) : 'غاز ١ \u2014 \u00b7 غاز ٢ \u2014');
+  return { any: tot > 0, tot, parts, remText };
+}
+
 function viewToday(){
   /* بعد نص الليل: الكارت اللي فوق يبدأ يوم جديد فاضي */
   if (S.draft && S.draft.date && S.draft.date < todayISO() && !DB.days.some(x => x.date === todayISO())) S.draft = blankDay();
@@ -918,26 +939,12 @@ function viewToday(){
       <div class="fuel-slots">
         ${(() => {
           const iso0 = S.draft.date || todayISO();
-          const fills = fuelDayFills(iso0);
-          const fillsTot = fuelDayTotal(iso0);
-          const savedDay = (DB.days || []).filter(x => x.date === iso0)[0] || null;
-          const dayPaid = numv(S.draft.gasPaid) || (savedDay ? numv(savedDay.gasPaid) : 0) || 0;
-          const tot = fillsTot || dayPaid;
-          const any = tot > 0;
-          const cNow = calcDay({ date: iso0, start: S.draft.start, end: S.draft.end, uber: S.draft.uber, gasPaid: dayPaid });
-          const remCredit = fuelCreditLeft();
-          const remDay = fuelLeftView(cNow.fuel, dayPaid);
-          const remHTML = (remCredit != null)
-            ? `<span class="fsl-left">متبقي الغاز ${money(remCredit)}</span>`
-            : (dayPaid ? `<span class="fsl-left">${remDay.label} ${money(remDay.value)}</span>` : '<span class="fsl-left">متبقي الغاز \u2014</span>');
-          const parts = fills.length
-            ? fills.map(f => fuelKindLabel(fuelKindOf(f)) + ' ' + money(f.amount)).join(' \u00b7 ')
-            : (dayPaid ? 'مدفوع ' + money(dayPaid) : 'غاز ١ \u2014 \u00b7 غاز ٢ \u2014');
-          return `<button class="fsl fsl-one${any ? ' on' : ''}" data-act="fuelDay" data-date="${iso0}">
+          const t = fuelTileData(iso0);
+          return `<button class="fsl fsl-one${t.any ? ' on' : ''}" data-act="fuelDay" data-date="${iso0}">
             <span class="fsl-n">تفويلة</span>
-            <b class="num">${any ? money(tot) : '\u2014'}</b>
-            <i>${parts}</i>
-            ${remHTML}
+            <b class="num" id="fTileNum">${t.any ? money(t.tot) : '\u2014'}</b>
+            <i id="fTileParts">${t.parts}</i>
+            <span class="fsl-left" id="fTileLeft">${t.remText}</span>
           </button>`;
         })()}
       </div>
@@ -974,6 +981,15 @@ function refreshToday(){
   set('cCost', c.cost); set('cProfit', c.profit, c.profit >= 0 ? 'var(--paid)' : 'var(--red)');
   const big = document.querySelector('.big-card .v .num');
   if (big) big.textContent = money(c.profit);
+  /* مربّع التفويلة بيتحدّث مع الكتابة في «غاز وبنزين مدفوع» على طول */
+  try {
+    const iso0 = (S.draft && S.draft.date) || todayISO();
+    const t = fuelTileData(iso0);
+    const n = document.getElementById('fTileNum'); if (n) n.textContent = t.any ? money(t.tot) : '\u2014';
+    const p = document.getElementById('fTileParts'); if (p) p.textContent = t.parts;
+    const l = document.getElementById('fTileLeft'); if (l) l.textContent = t.remText;
+    const tile = document.querySelector('.fsl-one'); if (tile) tile.classList.toggle('on', t.any);
+  } catch (e) {}
 }
 
 function dayIsValid(d){
