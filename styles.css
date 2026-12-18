@@ -1615,3 +1615,13 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .fp-open{display:flex;gap:8px;margin-top:10px;align-items:stretch}
 .fp-in{flex:1;min-width:0;width:100%;background:#fff;border:1.5px solid #DCE7E1;border-radius:14px;padding:10px 12px;font-family:inherit;font-size:19px;font-weight:800;color:#12211C;text-align:center;letter-spacing:.5px}
 .fp-ok{flex:0 0 auto;background:#136F54;color:#fff;border:0;border-radius:14px;padding:0 20px;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer}
+
+/* ===== زرار «عرض» في السجل + شاشة اليوم ===== */
+.show-chip{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1.5px solid #CFE3DA;border-radius:999px;padding:5px 11px;font-family:inherit;font-size:11.5px;font-weight:800;color:#0F5A45;margin-inline-start:auto;flex:0 0 auto}
+.show-chip svg{width:13px;height:13px}
+.day-row .dr-top{display:flex;align-items:center;gap:8px}
+.view-back{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+.vb-back{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1.5px solid #DCE7E1;border-radius:999px;padding:7px 14px 7px 10px;font-family:inherit;font-size:13px;font-weight:800;color:#0F5A45}
+.vb-back svg{width:16px;height:16px}
+.vb-date{font-size:13px;font-weight:800;color:#12211C}
+.vb-sp{width:64px}

@@ -537,6 +537,7 @@ function logRowsHTML(all){
       return `<div class="day-row ${signCls}" data-act="editDay" data-date="${d.date}">
         <div class="dr-top">
           <div class="d"><b class="num">${dmy(d.date)}</b><span>${dayName(d.date)}</span></div>
+          <button class="show-chip" data-act="viewDay" data-date="${d.date}" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>عرض</span></button>
           <div class="p ${c.profit>=0?'pos':'neg'}"><em class="dr-p-l">صافي الربح</em><span class="pv"><b class="num">${money(c.profit)}</b><i>ج.م</i></span></div>
         </div>
         <div class="dr-grid">
@@ -1005,6 +1006,7 @@ function viewToday(){
   const per = periodGet();
   viewEl.innerHTML = `
     ${backupReminderHTML()}
+    ${S.viewBack ? `<div class="view-back"><button class="vb-back" data-act="viewBack" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg><span>رجوع</span></button><span class="vb-date num">${dmy(S.draft.date)} · ${dayName(S.draft.date)}</span><span class="vb-sp"></span></div>` : ''}
     <div class="big-card day-hero">
       <div class="k">صافي ربح اليوم</div>
       <div class="v"><span class="num">${money(c2.profit)}</span> <span class="egp">ج.م</span></div>
@@ -1018,7 +1020,7 @@ function viewToday(){
     </div>
 
     <div class="card">
-      ${(S.draft.date && S.draft.date !== todayISO()) ? `<div class="day-other"><span>بتعدّل يوم <b class="num">${dmy(S.draft.date)}</b></span><button class="mini-chip" data-act="dayToday">النهاردة</button></div>` : ''}
+      ${(!S.viewBack && S.draft.date && S.draft.date !== todayISO()) ? `<div class="day-other"><span>بتعدّل يوم <b class="num">${dmy(S.draft.date)}</b></span><button class="mini-chip" data-act="dayToday">النهاردة</button></div>` : ''}
       <div class="grid2">
         <div class="field"><label>بداية اليوم (كم)</label>
           <input class="input" type="text" inputmode="numeric" value="${fmtOdo(S.draft.start)}" data-k="start" placeholder="0"></div>
@@ -3120,6 +3122,15 @@ document.addEventListener('click', e => {
     const okSave = autosaveDay();
     if (okSave === false) return toast('مش قادر يحفظ — اعمل نسخة احتياطية');
     refreshExp();
+    /* فاتح يوم من السجل بـ«عرض»: يفضل على نفس اليوم بعد الحفظ */
+    if (S.viewBack) {
+      S.draft = { date: savedDate, start: numv(S.draft.start), end: savedEnd,
+                  uber: numv(S.draft.uber) || 0, gasPaid: numv(S.draft.gasPaid) || 0, _startTouched: true };
+      const yView = window.scrollY || 0;
+      render();
+      window.scrollTo(0, yView);
+      return toast('اتحفظ ✓');
+    }
     /* لسه النهاردة: البيانات تفضل قدامه على نفس التاريخ وتتعدل، مفيش نقل للسجل */
     if (savedDate >= todayISO()) {
       S.draft = { date: savedDate, start: numv(S.draft.start), end: savedEnd,
@@ -3329,6 +3340,23 @@ document.addEventListener('click', e => {
   });
   if (act === 'editDay') {
     return daySheet(el.dataset.date);
+  }
+  if (act === 'viewDay') {
+    const iso = el.dataset.date;
+    const rec = (DB.days || []).filter(x => x.date === iso)[0];
+    S.draft = rec
+      ? { id: rec.id, date: rec.date, start: rec.start, end: rec.end, uber: rec.uber, gasPaid: numv(rec.gasPaid) || 0 }
+      : { date: iso, start: '', end: '', uber: '', gasPaid: '' };
+    S.fuelPick = ''; S.fuelPend = null; S.viewBack = iso;
+    render();
+    window.scrollTo(0, 0);
+    return;
+  }
+  if (act === 'viewBack') {
+    S.draft = blankDay(); S.viewBack = null; S.fuelPick = ''; S.fuelPend = null;
+    render();
+    setTimeout(() => { const x = document.querySelector('.log-inline-card'); if (x) window.scrollTo(0, x.offsetTop - 70); }, 80);
+    return;
   }
   if (act === 'addFixed') return modal('بند ثابت جديد', `
       <div class="field"><label>البند</label><input class="input" data-mk="name"></div>
