@@ -893,6 +893,11 @@ function viewToday(){
   /* بعد نص الليل: الكارت اللي فوق يبدأ يوم جديد فاضي */
   if (S.draft && S.draft.date && S.draft.date < todayISO() && !DB.days.some(x => x.date === todayISO())) S.draft = blankDay();
   if (!S.draft) S.draft = blankDay();
+  /* لو خانة «غاز وبنزين مدفوع» فاضية واليوم محفوظ بمبلغ، بنعرضه بدل ما تبان فاضية */
+  if (S.draft && !numv(S.draft.gasPaid)) {
+    const rec0 = (DB.days || []).filter(x => x.date === S.draft.date)[0];
+    if (rec0 && numv(rec0.gasPaid) > 0) S.draft.gasPaid = numv(rec0.gasPaid);
+  }
   const d = S.draft;
   const c2 = calcDay(S.draft);
   const per = periodGet();
