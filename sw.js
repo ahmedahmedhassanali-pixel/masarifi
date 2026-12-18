@@ -1,6 +1,6 @@
 /* مصاريفي وأوبر — service worker */
-const CACHE = 'masarifi-v247';
-const CORE = ['./', 'index.html', 'styles.css', 'core.js', 'views.js', 'backup.js', 'hisxlsx.js', 'template.xlsx', 'manifest.webmanifest', 
+const CACHE = 'masarifi-v248';
+const CORE = ['./', 'index.html', 'b/v248/styles.css', 'b/v248/core.js', 'b/v248/views.js', 'b/v248/backup.js', 'b/v248/hisxlsx.js', 'template.xlsx', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/splash-mark.png',
   'fonts/cairo-400-ar.woff2', 'fonts/cairo-400-lat.woff2', 'fonts/cairo-600-ar.woff2', 'fonts/cairo-600-lat.woff2',
   'fonts/cairo-700-ar.woff2', 'fonts/cairo-700-lat.woff2', 'fonts/cairo-800-ar.woff2', 'fonts/cairo-800-lat.woff2',
@@ -55,7 +55,13 @@ self.addEventListener('fetch', e => {
         .catch(() => null);
       /* الفتحة من الكاش على طول (مفيش انتظار نت = مفيش شاشة بيضا)، والتحديث بينزل في الخلفية
          ولو في نسخة جديدة الأبلكيشن بيعمل تحديث لوحده من version.json */
-      if (cached) return cached;
+      if (cached) {
+        /* لو النت رجّع بسرعة نستخدمه (أحدث صفحة)، ولو بطّأ نفتح من الكاش على طول */
+        const quick = await Promise.race([net, new Promise(r => setTimeout(() => r('__slow__'), 1200))]);
+        if (quick && quick !== '__slow__') return quick;
+        net.catch(() => {});
+        return cached;
+      }
       const res = await net;
       if (res) return res;
       return new Response(OFFLINE_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
