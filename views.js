@@ -509,8 +509,8 @@ function fuelCreditAt(date){
   const spent = (DB.fuel || []).filter(f => {
     const d0 = String(f.date || '');
     return d0 >= p.from && d0 <= String(date);
-  }).reduce((a, f) => a + (Number(f.amount) || 0), 0);
-  return Math.round((Number(p.amount) - spent) * 100) / 100;
+  }).reduce((a, f) => a + (numv(f.amount) || 0), 0);
+  return Math.round((numv(p.amount) - spent) * 100) / 100;
 }
 function logRowsHTML(all){
   const days = all ? DB.days.slice().sort((a,b)=> a.date < b.date ? 1 : -1) : logDays();
@@ -912,9 +912,16 @@ function viewToday(){
           const iso0 = S.draft.date || todayISO();
           const fills = fuelDayFills(iso0);
           const fillsTot = fuelDayTotal(iso0);
-          const dayPaid = numv(S.draft.gasPaid) || 0;
+          const savedDay = (DB.days || []).filter(x => x.date === iso0)[0] || null;
+          const dayPaid = numv(S.draft.gasPaid) || (savedDay ? numv(savedDay.gasPaid) : 0) || 0;
           const tot = fillsTot || dayPaid;
           const any = tot > 0;
+          const cNow = calcDay({ date: iso0, start: S.draft.start, end: S.draft.end, uber: S.draft.uber, gasPaid: dayPaid });
+          const remCredit = fuelCreditLeft();
+          const remDay = fuelLeftView(cNow.fuel, dayPaid);
+          const remHTML = (remCredit != null)
+            ? `<span class="fsl-left">متبقي الغاز ${money(remCredit)}</span>`
+            : (dayPaid ? `<span class="fsl-left">${remDay.label} ${money(remDay.value)}</span>` : '<span class="fsl-left">متبقي الغاز \u2014</span>');
           const parts = fills.length
             ? fills.map(f => fuelKindLabel(fuelKindOf(f)) + ' ' + money(f.amount)).join(' \u00b7 ')
             : (dayPaid ? 'مدفوع ' + money(dayPaid) : 'غاز ١ \u2014 \u00b7 غاز ٢ \u2014');
@@ -922,7 +929,7 @@ function viewToday(){
             <span class="fsl-n">تفويلة</span>
             <b class="num">${any ? money(tot) : '\u2014'}</b>
             <i>${parts}</i>
-            ${fuelCreditLeft() != null ? `<span class="fsl-left">متبقي الغاز ${money(fuelCreditLeft())}</span>` : ''}
+            ${remHTML}
           </button>`;
         })()}
       </div>
@@ -2697,11 +2704,13 @@ function fuelFills(){
 /* فلوس الغاز والبنزين: المبلغ اللي دفعه، وكل تفويلة بتتخصم منه */
 function fuelPaidGet(){
   const p = (DB.settings && DB.settings.fuelPaid) || null;
-  return (p && Number(p.amount) > 0) ? p : null;
+  if (!p) return null;
+  const amt = numv(p.amount);                 /* بيتقري حتى لو متسجل بأرقام عربية أو بفاصلة */
+  return (amt > 0) ? { amount: amt, from: p.from || '' } : null;
 }
 function fuelSpentFrom(from){
   return Math.round((DB.fuel || []).filter(f => !from || String(f.date || '') >= from)
-    .reduce((a, f) => a + (Number(f.amount) || 0), 0) * 100) / 100;
+    .reduce((a, f) => a + (numv(f.amount) || 0), 0) * 100) / 100;
 }
 function fuelCreditLeft(){
   const p = fuelPaidGet();
@@ -2751,7 +2760,7 @@ function fuelDayFills(date){
   return (DB.fuel || []).filter(f => (f.date || '') === String(date || ''));
 }
 function fuelDayTotal(date){
-  return Math.round(fuelDayFills(date).reduce((a, f) => a + (Number(f.amount) || 0), 0) * 100) / 100;
+  return Math.round(fuelDayFills(date).reduce((a, f) => a + (numv(f.amount) || 0), 0) * 100) / 100;
 }
 function fuelTodayCount(iso){
   return (DB.fuel || []).filter(f => (f.date || '') === iso).length;
