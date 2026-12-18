@@ -1571,6 +1571,9 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .day-row .dr-sub{margin-top:6px;font-size:10.5px;font-weight:700;color:#8494A0;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .day-row .dr-sub b{color:#5A6B75;font-weight:800}
 .day-row .dr-sub i{font-style:normal;color:#B4C0C9}
+.day-row .dr-fuel{row-gap:2px}
+.day-row .dr-diff b{color:var(--green-dk)}
+.day-row .dr-diff.neg b{color:var(--red)}
 
 .day-row .dr-left{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;
   padding:6px 9px;border-radius:9px;background:var(--green-lt);color:var(--green);font-size:11px;font-weight:800}
