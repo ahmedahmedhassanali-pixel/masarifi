@@ -528,12 +528,12 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 /* ---------- كارت اليوم: صافي الربح + الحساب في عمودين ---------- */
 .day-hero .v .egp{color:#fff;opacity:.8}
 /* الأربعة في صف واحد عشان المساحة تصغر */
-.day-hero .hero-grid{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px;padding-top:2px;
+.day-hero .hero-grid{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px;padding-top:2px;
   border-top:1px solid rgba(255,255,255,.18);align-items:start}
 .day-hero .hc{padding:9px 4px 4px;border-bottom:0;text-align:center}
 .day-hero .hc:nth-child(odd){border-inline-end:0;padding-inline-end:4px}
 .day-hero .hc:nth-child(even){padding-inline-start:4px}
-.day-hero .hc:nth-child(-n+3){border-inline-end:1px solid rgba(255,255,255,.14)}
+.day-hero .hc:nth-child(-n+2){border-inline-end:1px solid rgba(255,255,255,.14)}
 .day-hero .hc span{display:flex;align-items:flex-end;justify-content:center;min-height:27px;font-size:10.5px;font-weight:700;color:rgba(255,255,255,.78);margin-bottom:5px;line-height:1.2}
 .day-hero .hc b{font-size:16px;font-weight:800;color:#fff;letter-spacing:-.3px}
 .day-hero .hc.total{background:transparent;padding:9px 4px 4px}
