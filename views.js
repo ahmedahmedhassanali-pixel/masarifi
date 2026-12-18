@@ -527,12 +527,12 @@ function logRowsHTML(all){
     ${days.map(d => {
       const c = calcDay(d);
       const signCls = c.profit >= 0 ? 'pos-row' : 'neg-row';
-      const fuelPaid = numv(d.gasPaid) || fuelDayTotal(d.date) || 0;
+      const fuelPaid = gasPaidOn(d.date) || 0;
       const fuelAllow = Math.round((Number(c.fuel) || 0) * 100) / 100;   /* بنزين وغاز حسب الكيلومترات */
       const fuelDiff = Math.round((fuelAllow - fuelPaid) * 100) / 100;   /* الباقي = المسموح − المدفوع */
       const leftCredit = fuelCreditAt(d.date);
       const leftDay = fuelLeftView(c.fuel, fuelPaid);
-      const left = (leftCredit != null) ? leftCredit : (fuelPaid > 0 ? leftDay.value : null);
+      const left = (leftCredit != null) ? leftCredit : leftDay.value;
       const leftLbl = (leftCredit != null) ? 'متبقي الغاز والبنزين' : leftDay.label;
       return `<div class="day-row ${signCls}" data-act="editDay" data-date="${d.date}">
         <div class="dr-top">
@@ -547,11 +547,11 @@ function logRowsHTML(all){
         </div>
         <div class="dr-sub dr-fuel">
           <span>بنزين وغاز <b class="num">${money(fuelAllow)}</b></span><i>·</i>
-          <span>مدفوع <b class="num">${fuelPaid ? money(fuelPaid) : '\u2014'}</b></span><i>·</i>
+          <span>مدفوع <b class="num">${money(fuelPaid)}</b></span><i>·</i>
           <span class="dr-diff${fuelDiff < 0 ? ' neg' : ''}">الباقي <b class="num">${money(fuelDiff)}</b></span>
         </div>
         <div class="dr-sub">العداد <span class="odo" dir="ltr"><b class="num">${money(d.start)}</b> → <b class="num">${money(d.end)}</b></span></div>
-        <div class="dr-left${left != null && left < 0 ? ' neg' : ''}"><span>${leftLbl}</span><b class="num">${left != null ? money(left) + ' ج.م' : '\u2014'}</b></div>
+        <div class="dr-left${left < 0 ? ' neg' : ''}"><span>${leftLbl}</span><b class="num">${money(left)} ج.م</b></div>
       </div>`;
     }).join('')}
     <div class="log-foot">
@@ -892,25 +892,103 @@ function daySheet(date){
     }, 'حفظ',
     () => { confirmSheet('احذف يوم ' + dmy(rec.date) + '؟', () => { DB.days = DB.days.filter(x => x.date !== rec.date); saveDB(); render(); toast('اتشال'); }); });
 }
-/* أرقام مربّع التفويلة في كارت اليوم — بتتحسب لحظيًا مع أي كتابة في الفورم */
-function fuelTileData(iso0){
-  const fills = fuelDayFills(iso0);
-  const fillsTot = fuelDayTotal(iso0);
-  const savedDay = (DB.days || []).filter(x => x.date === iso0)[0] || null;
-  const draftPaid = (S.draft && S.draft.date === iso0) ? numv(S.draft.gasPaid) : 0;
-  const dayPaid = draftPaid || (savedDay ? numv(savedDay.gasPaid) : 0) || 0;
-  const tot = fillsTot || dayPaid;
-  const d0 = (S.draft && S.draft.date === iso0) ? S.draft : { date: iso0 };
-  const cNow = calcDay({ date: iso0, start: d0.start, end: d0.end, uber: d0.uber, gasPaid: dayPaid });
-  const remCredit = fuelCreditLeft();
-  const remDay = fuelLeftView(cNow.fuel, dayPaid);
-  const remText = (remCredit != null)
-    ? 'متبقي الغاز ' + money(remCredit)
-    : (dayPaid ? remDay.label + ' ' + money(remDay.value) : 'متبقي الغاز \u2014');
-  const parts = fills.length
-    ? fills.map(f => fuelKindLabel(fuelKindOf(f)) + ' ' + money(f.amount)).join(' \u00b7 ')
-    : (dayPaid ? 'مدفوع ' + money(dayPaid) : 'غاز ١ \u2014 \u00b7 غاز ٢ \u2014');
-  return { any: tot > 0, tot, parts, remText };
+/* ===== الغاز والبنزين: زرار لكل نوع + رصيد البنزين ===== */
+const PETROL_POT_FROM = '2026-12-16';   /* رصيد البنزين بيبدأ من صفر يوم الأربع 16/12 */
+const GAS_PICKS = [{ k: 'gas1', t: 'غاز ١' }, { k: 'gas2', t: 'غاز ٢' }, { k: 'petrol', t: 'بنزين' }];
+const GAS_ICON = {
+  gas1: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="14" rx="3.4"/><path d="M10 6.5V4.2h4v2.3"/><path d="M9.4 11.4h5.2"/></svg>',
+  gas2: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="14" rx="3.4"/><path d="M10 6.5V4.2h4v2.3"/><path d="M9.4 11.4h5.2"/></svg>',
+  petrol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V21"/><path d="M4 21h11"/><path d="M14 10h2.5a2 2 0 0 1 2 2v4.5a1.7 1.7 0 0 0 3.4 0V9.4L19 6.4"/><path d="M7.5 8.5h4"/></svg>'
+};
+function gasAmountOn(iso, kind, pend){
+  if (pend && pend.date === iso && pend.kind === kind) return numv(pend.amount) || 0;
+  const f = fuelFind(iso, kind);
+  return f ? (numv(f.amount) || 0) : 0;
+}
+/* المدفوع غاز في اليوم = غاز ١ + غاز ٢. لو اليوم مالوش صفوف غاز بنستخدم المبلغ القديم gasPaid */
+function gasPaidOn(iso, pend){
+  const rows = (DB.fuel || []).filter(f => (f.date || '') === String(iso) && (fuelKindOf(f) === 'gas1' || fuelKindOf(f) === 'gas2'));
+  const pendGas = pend && pend.date === iso && (pend.kind === 'gas1' || pend.kind === 'gas2');
+  if (!rows.length && !pendGas) {
+    const day = (DB.days || []).filter(x => x.date === iso)[0];
+    const draftSame = (S.draft && S.draft.date === iso) ? numv(S.draft.gasPaid) : 0;
+    return Math.round((draftSame || (day ? numv(day.gasPaid) : 0) || 0) * 100) / 100;
+  }
+  return Math.round((gasAmountOn(iso, 'gas1', pend) + gasAmountOn(iso, 'gas2', pend)) * 100) / 100;
+}
+/* رصيد البنزين: بيبدأ من صفر 16/12، كل يوم بيضيف باقي الغاز (المسموح − المدفوع) وبيتخصم منه تفويلات البنزين */
+function petrolPot(upToIso, pend){
+  const end = upToIso || todayISO();
+  if (end < PETROL_POT_FROM) return 0;
+  let pot = 0;
+  const seen = {};
+  (DB.days || []).forEach(dd => { if (dd.date >= PETROL_POT_FROM && dd.date <= end) seen[dd.date] = dd; });
+  if (S.draft && S.draft.date >= PETROL_POT_FROM && S.draft.date <= end) seen[S.draft.date] = S.draft;
+  Object.keys(seen).forEach(k => {
+    const c = calcDay(seen[k]);
+    pot += (numv(c.fuel) || 0) - gasPaidOn(k, pend);
+  });
+  let usedPend = false;
+  (DB.fuel || []).forEach(f => {
+    if (fuelKindOf(f) !== 'petrol') return;
+    const d0 = String(f.date || '');
+    if (d0 < PETROL_POT_FROM || d0 > end) return;
+    if (pend && pend.kind === 'petrol' && pend.date === d0) {
+      if (!usedPend) { pot -= numv(pend.amount) || 0; usedPend = true; }
+      return;
+    }
+    pot -= numv(f.amount) || 0;
+  });
+  if (pend && pend.kind === 'petrol' && !usedPend && pend.date >= PETROL_POT_FROM && pend.date <= end) pot -= numv(pend.amount) || 0;
+  return Math.round(pot * 100) / 100;
+}
+function gasDayForCalc(iso){
+  if (S.draft && S.draft.date === iso) return S.draft;
+  return (DB.days || []).filter(x => x.date === iso)[0] || { date: iso };
+}
+function gasFiguresHTML(iso, pend){
+  const d0 = gasDayForCalc(iso);
+  const c = calcDay({ date: iso, start: d0.start, end: d0.end, uber: d0.uber });
+  const paid = gasPaidOn(iso, pend);
+  const pot = petrolPot(iso, pend);
+  return `<div class="gas-figs">
+    <span class="gf"><i>تكلفة الغاز والبنزين</i><b class="num" id="gFigCost">${money(c.fuel)}</b></span>
+    <span class="gf"><i>المدفوع</i><b class="num" id="gFigPaid">${money(paid)}</b></span>
+    <span class="gf"><i>رصيد البنزين</i><b class="num${pot < 0 ? ' neg' : ''}" id="gFigPot">${money(pot)}</b></span>
+  </div>`;
+}
+function gasBlockHTML(iso){
+  const pick = S.fuelPick || '';
+  const btns = GAS_PICKS.map(x => {
+    const amt = gasAmountOn(iso, x.k);
+    return `<button class="gp${pick === x.k ? ' on' : ''}" data-act="fuelPick" data-kind="${x.k}" type="button">
+      <span class="gp-ic">${GAS_ICON[x.k]}</span>
+      <span class="gp-n">${x.t}</span>
+      <b class="gp-v num" id="gv-${x.k}">${money(amt)}</b>
+    </button>`;
+  }).join('');
+  const cur = pick ? gasAmountOn(iso, pick) : 0;
+  const field = pick ? `<div class="fp-open">
+      <input class="fp-in" id="fuelIn" type="text" inputmode="decimal" data-k="fuelAmount" value="${cur ? cur : ''}" placeholder="0">
+      <button class="fp-ok" data-act="fuelSave" type="button">تم</button>
+    </div>` : '';
+  return `<div class="gas-block"><div class="gb-title">غاز وبنزين</div><div class="gas-picks">${btns}</div>${field}</div>`;
+}
+function paintGasFigures(){
+  const iso = (S.draft && S.draft.date) || todayISO();
+  const pend = (S.fuelPend && S.fuelPend.date === iso) ? S.fuelPend : null;
+  const d0 = gasDayForCalc(iso);
+  const c = calcDay({ date: iso, start: d0.start, end: d0.end, uber: d0.uber });
+  const paid = gasPaidOn(iso, pend);
+  const pot = petrolPot(iso, pend);
+  const set = (id, txt, neg) => { const el = document.getElementById(id); if (!el) return; el.textContent = txt; if (neg !== undefined) el.classList.toggle('neg', !!neg); };
+  set('gFigCost', money(c.fuel));
+  set('gFigPaid', money(paid));
+  set('gFigPot', money(pot), pot < 0);
+  if (pend) {
+    const b = document.getElementById('gv-' + pend.kind);
+    if (b) b.textContent = (numv(pend.amount) || 0) ? money(numv(pend.amount)) : '\u2014';
+  }
 }
 
 function viewToday(){
@@ -936,19 +1014,7 @@ function viewToday(){
         <div class="hc"><span>صيانة وزيوت</span><b class="num" id="cMaint">${money(c2.maintTotal)}</b></div>
         <div class="hc total"><span>إجمالي التكلفة</span><b class="num" id="cCost">${money(c2.cost)}</b></div>
       </div>
-      <div class="fuel-slots">
-        ${(() => {
-          const iso0 = S.draft.date || todayISO();
-          const t = fuelTileData(iso0);
-          return `<button class="fsl fsl-one${t.any ? ' on' : ''}" data-act="fuelDay" data-date="${iso0}">
-            <span class="fsl-n">تفويلة</span>
-            <b class="num" id="fTileNum">${t.any ? money(t.tot) : '\u2014'}</b>
-            <i id="fTileParts">${t.parts}</i>
-            <span class="fsl-left" id="fTileLeft">${t.remText}</span>
-          </button>`;
-        })()}
-      </div>
-      <a class="fsl-more" href="#/fuel"><span>كل التفويلات</span><em>‹</em></a>
+      ${gasFiguresHTML(S.draft.date || todayISO())}
     </div>
 
     <div class="card">
@@ -959,12 +1025,9 @@ function viewToday(){
         <div class="field"><label>نهاية اليوم (كم)</label>
           <input class="input" type="text" inputmode="numeric" value="${fmtOdo(S.draft.end)}" data-k="end" placeholder="0"></div>
       </div>
-      <div class="grid2">
-        <div class="field" style="margin-bottom:0"><label>إجمالي أوبر</label>
-          <input class="input" type="text" inputmode="decimal" value="${S.draft.uber}" data-k="uber" placeholder="0"></div>
-        <div class="field" style="margin-bottom:0"><label>غاز وبنزين مدفوع</label>
-          <input class="input" type="text" inputmode="decimal" value="${S.draft.gasPaid}" data-k="gasPaid" placeholder="0"></div>
-      </div>
+      <div class="field" style="margin-bottom:0"><label>إجمالي أوبر</label>
+        <input class="input" type="text" inputmode="decimal" value="${S.draft.uber}" data-k="uber" placeholder="0"></div>
+      ${gasBlockHTML(S.draft.date || todayISO())}
       <button class="btn save-day" data-act="saveDay" style="margin-top:16px">حفظ اليوم</button>
     </div>
 
@@ -981,15 +1044,8 @@ function refreshToday(){
   set('cCost', c.cost); set('cProfit', c.profit, c.profit >= 0 ? 'var(--paid)' : 'var(--red)');
   const big = document.querySelector('.big-card .v .num');
   if (big) big.textContent = money(c.profit);
-  /* مربّع التفويلة بيتحدّث مع الكتابة في «غاز وبنزين مدفوع» على طول */
-  try {
-    const iso0 = (S.draft && S.draft.date) || todayISO();
-    const t = fuelTileData(iso0);
-    const n = document.getElementById('fTileNum'); if (n) n.textContent = t.any ? money(t.tot) : '\u2014';
-    const p = document.getElementById('fTileParts'); if (p) p.textContent = t.parts;
-    const l = document.getElementById('fTileLeft'); if (l) l.textContent = t.remText;
-    const tile = document.querySelector('.fsl-one'); if (tile) tile.classList.toggle('on', t.any);
-  } catch (e) {}
+  /* أرقام الغاز والبنزين بتتحدّث مع أي كتابة على طول */
+  try { paintGasFigures(); } catch (e) {}
 }
 
 function dayIsValid(d){
@@ -2995,6 +3051,11 @@ document.addEventListener('input', e => {
   if (e.target && e.target.dataset && e.target.dataset.mk === 'bname') e.target.dataset.auto = '0';
   const k = e.target.dataset.k;
   if (!k || !S.draft) return;
+  if (k === 'fuelAmount') {
+    S.fuelPend = { date: S.draft.date || todayISO(), kind: S.fuelPick || 'gas1', amount: e.target.value };
+    paintGasFigures();
+    return;
+  }
   if (k === 'date' && e.target.classList && e.target.classList.contains('df-in')) {
     const iso = isoFromDMY(e.target.value);
     if (iso) S.draft.date = iso;
@@ -3101,6 +3162,33 @@ document.addEventListener('click', e => {
     const mk = monthKeyNow(); const on = !fixedPaid(f, mk);
     setFixedPaid(f, mk, on); toast(on ? 'مدفوع ✓' : 'رجّعه لسه'); render();
     return fixedSheet(f.id);
+  }
+  if (act === 'fuelPick') {
+    const k = el.dataset.kind || '';
+    S.fuelPick = (S.fuelPick === k) ? '' : k;
+    S.fuelPend = null;
+    const y = window.scrollY || 0;
+    render();
+    window.scrollTo(0, y);
+    return;
+  }
+  if (act === 'fuelSave') {
+    const iso = (S.draft && S.draft.date) || todayISO();
+    const k = S.fuelPick;
+    if (!k) return;
+    const inp = document.getElementById('fuelIn');
+    const amt = numv(inp ? inp.value : 0) || 0;
+    /* صف واحد لكل نوع في اليوم — بيتستبدل مش بيتكرر */
+    DB.fuel = (DB.fuel || []).filter(f => !((f.date || '') === iso && fuelKindOf(f) === k));
+    if (amt > 0) DB.fuel.push({ id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: iso, amount: amt, kind: k });
+    saveDB();
+    S.fuelPick = '';
+    S.fuelPend = null;
+    const y = window.scrollY || 0;
+    render();
+    window.scrollTo(0, y);
+    toast(amt > 0 ? 'اتسجل \u2713' : 'اتشال');
+    return;
   }
   if (act === 'fuelDay') {
     const iso = el.dataset.date || ((S.draft && S.draft.date) ? S.draft.date : todayISO());

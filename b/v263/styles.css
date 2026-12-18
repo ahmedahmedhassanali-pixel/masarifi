@@ -1594,3 +1594,24 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .sheet-add{width:38px;height:38px;flex:0 0 38px;border-radius:12px;border:1px solid var(--line);background:#fff;
   color:var(--green);font-size:24px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
 .sheet-add:active{background:var(--green-lt)}
+
+/* ===== كارت اليوم: أرقام الغاز والبنزين + منطقة الإدخال ===== */
+.day-hero .gas-figs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:14px 0 0;padding:10px 4px;border-radius:14px;background:rgba(255,255,255,.12);text-align:center}
+.day-hero .gas-figs .gf{display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:flex-end}
+.day-hero .gas-figs .gf i{font-style:normal;font-size:10.5px;font-weight:600;color:#CFE3DA;line-height:1.15;min-height:25px;display:flex;align-items:flex-end;justify-content:center;text-align:center}
+.day-hero .gas-figs .gf b{font-size:17px;font-weight:800;color:#fff}
+.day-hero .gas-figs .gf b.neg{color:#FFB4A8}
+.gas-block{margin:16px 0 0;padding:12px;border-radius:18px;background:#F6F9F7;border:1px solid #E3ECE7}
+.gas-block .gb-title{font-size:12.5px;font-weight:700;color:#5B6B63;margin:0 2px 9px}
+.gas-picks{display:flex;gap:8px}
+.gas-picks .gp{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:14px;border:1.5px solid #DCE7E1;background:#fff;color:#0F5A45;font-family:inherit;cursor:pointer}
+.gas-picks .gp.on{background:#136F54;border-color:#136F54}
+.gas-picks .gp .gp-ic{width:20px;height:20px;display:grid;place-items:center}
+.gas-picks .gp .gp-ic svg{width:20px;height:20px}
+.gas-picks .gp .gp-n{font-size:12px;font-weight:700;color:#5B6B63}
+.gas-picks .gp .gp-v{font-size:16px;font-weight:800;color:#0F5A45}
+.gas-picks .gp.on .gp-n{color:#CFE3DA}
+.gas-picks .gp.on .gp-v{color:#fff}
+.fp-open{display:flex;gap:8px;margin-top:10px;align-items:stretch}
+.fp-in{flex:1;min-width:0;width:100%;background:#fff;border:1.5px solid #DCE7E1;border-radius:14px;padding:10px 12px;font-family:inherit;font-size:19px;font-weight:800;color:#12211C;text-align:center;letter-spacing:.5px}
+.fp-ok{flex:0 0 auto;background:#136F54;color:#fff;border:0;border-radius:14px;padding:0 20px;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer}
