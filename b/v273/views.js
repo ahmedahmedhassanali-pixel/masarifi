@@ -541,17 +541,16 @@ function logRowsHTML(all){
           <div class="p ${c.profit>=0?'pos':'neg'}"><em class="dr-p-l">صافي الربح</em><span class="pv"><b class="num">${money(c.profit)}</b><i>ج.م</i></span></div>
         </div>
         <div class="dr-grid">
-          <span>أوبر <b class="num">${money(d.uber)}</b></span>
-          <span>التكلفة <b class="num">${money(c.cost)}</b></span>
-          <span>الكيلومترات <b class="num">${money(c.km)} كم</b></span>
-          <span>زيوت وصيانة <b class="num">${money(c.maintTotal)}</b></span>
+          <span><i>الكيلومترات</i><b class="num">${money(c.km)} كم</b></span>
+          <span><i>أوبر</i><b class="num">${money(d.uber)}</b></span>
+          <span><i>زيوت وصيانة</i><b class="num">${money(c.maintTotal)}</b></span>
+          <span><i>إجمالي البنزين والغاز</i><b class="num">${money(fuelAllow)}</b></span>
         </div>
         <div class="dr-sub dr-fuel">
           <span>بنزين وغاز <b class="num">${money(fuelAllow)}</b></span><i>·</i>
           <span>مدفوع <b class="num">${money(fuelPaid)}</b></span><i>·</i>
           <span class="dr-diff${fuelDiff < 0 ? ' neg' : ''}">الباقي <b class="num">${money(fuelDiff)}</b></span>
         </div>
-        <div class="dr-sub">العداد <span class="odo" dir="ltr"><b class="num">${money(d.start)}</b> → <b class="num">${money(d.end)}</b></span></div>
         <div class="dr-left${left < 0 ? ' neg' : ''}"><span>${leftLbl}</span><b class="num">${money(left)} ج.م</b></div>
       </div>`;
     }).join('')}
@@ -924,7 +923,9 @@ function petrolPot(upToIso, pend){
   let pot = 0;
   const seen = {};
   (DB.days || []).forEach(dd => { if (dd.date >= PETROL_POT_FROM && dd.date <= end) seen[dd.date] = dd; });
-  if (S.draft && S.draft.date >= PETROL_POT_FROM && S.draft.date <= end) seen[S.draft.date] = S.draft;
+  /* اليوم اللي لسه مش محفوظ مبيتحسبش في الرصيد — الرصيد بيتوارث من آخر يوم محفوظ */
+  const draftSaved = !!(S.draft && (DB.days || []).some(dd => dd.date === S.draft.date));
+  if (S.draft && draftSaved && S.draft.date >= PETROL_POT_FROM && S.draft.date <= end) seen[S.draft.date] = S.draft;
   Object.keys(seen).forEach(k => {
     const c = calcDay(seen[k]);
     pot += (numv(c.fuel) || 0) - gasPaidOn(k, pend);
@@ -951,11 +952,12 @@ function gasFiguresHTML(iso, pend){
   const d0 = gasDayForCalc(iso);
   const c = calcDay({ date: iso, start: d0.start, end: d0.end, uber: d0.uber });
   const paid = gasPaidOn(iso, pend);
-  const pot = petrolPot(iso, pend);
+  /* شاشة اليوم بأرقام اليوم نفسه بس — الرصيد المتراكم مش بيتعرض هنا */
+  const left = Math.round(((Number(c.fuel) || 0) - paid) * 100) / 100;
   return `<div class="gas-figs">
     <span class="gf"><i>تكلفة الغاز والبنزين</i><b class="num" id="gFigCost">${money(c.fuel)}</b></span>
     <span class="gf"><i>المدفوع</i><b class="num" id="gFigPaid">${money(paid)}</b></span>
-    <span class="gf"><i>رصيد البنزين</i><b class="num${pot < 0 ? ' neg' : ''}" id="gFigPot">${money(pot)}</b></span>
+    <span class="gf"><i>الباقي</i><b class="num${left < 0 ? ' neg' : ''}" id="gFigLeft">${money(left)}</b></span>
   </div>`;
 }
 function gasBlockHTML(iso){
@@ -981,11 +983,11 @@ function paintGasFigures(){
   const d0 = gasDayForCalc(iso);
   const c = calcDay({ date: iso, start: d0.start, end: d0.end, uber: d0.uber });
   const paid = gasPaidOn(iso, pend);
-  const pot = petrolPot(iso, pend);
   const set = (id, txt, neg) => { const el = document.getElementById(id); if (!el) return; el.textContent = txt; if (neg !== undefined) el.classList.toggle('neg', !!neg); };
   set('gFigCost', money(c.fuel));
   set('gFigPaid', money(paid));
-  set('gFigPot', money(pot), pot < 0);
+  const left = Math.round(((Number(c.fuel) || 0) - paid) * 100) / 100;
+  set('gFigLeft', money(left), left < 0);
   if (pend) {
     const b = document.getElementById('gv-' + pend.kind);
     if (b) b.textContent = (numv(pend.amount) || 0) ? money(numv(pend.amount)) : '\u2014';
@@ -1014,7 +1016,7 @@ function viewToday(){
         <div class="hc"><span>الكيلومترات</span><b class="num" id="cKm">${money(c2.km)}</b></div>
         <div class="hc"><span>إجمالي أوبر</span><b class="num" id="cUber">${money(d.uber||0)}</b></div>
         <div class="hc"><span>صيانة وزيوت</span><b class="num" id="cMaint">${money(c2.maintTotal)}</b></div>
-        <div class="hc total"><span>إجمالي التكلفة</span><b class="num" id="cCost">${money(c2.cost)}</b></div>
+        <div class="hc total"><span>إجمالي البنزين والغاز</span><b class="num" id="cFuel">${money(c2.fuel)}</b></div>
       </div>
       ${gasFiguresHTML(S.draft.date || todayISO())}
     </div>
@@ -1213,6 +1215,7 @@ function expensesHTML(){
       <div class="exp-sum-top"><span class="exp-sum-l">إجمالي مصاريف الفترة</span><b class="num exp-sum-v">${money(fx+vr)} <span class="egp">ج.م</span></b></div>
       <div class="exp-mini">
         <div class="exp-mini-r"><span class="exp-mini-t">المتغيرة</span><b class="num">${money(vr)}</b><em>${DB.variable.length} بند</em></div>
+        <button class="exp-add-mid" type="button" data-act="addVar" aria-label="إضافة مصروف"><b>+</b></button>
         <div class="exp-mini-r"><span class="exp-mini-t">الثابتة</span><b class="num">${money(fx)}</b><em>${DB.fixed.length} بند</em></div>
       </div>
     </div>
@@ -1231,9 +1234,6 @@ function expensesHTML(){
       <div class="hr-soft"></div>
       <div class="between"><b>إجمالي المتغير</b><b class="num">${money(vr)} ج.م</b></div>
     </div>
-    <div class="row2">
-      <button class="btn soft" data-act="addVar">+ مصروف متغير</button>
-    </div>
 
     <div class="exp-sec-h">الثابتة</div>
     <div class="card">
@@ -1248,8 +1248,7 @@ function expensesHTML(){
       }).join('')}</div>` : '<div class="empty">مفيش بنود ثابتة</div>'}
       <div class="hr-soft"></div>
       <div class="between"><b>إجمالي الثابت</b><b class="num">${money(fx)} ج.م</b></div>
-    </div>
-    <button class="btn soft" data-act="addFixed">+ بند ثابت جديد</button>`;
+    </div>`;
 }
 /* ================= إضافة مصروف: اختار من بنودك أو بند جديد ================= */
 /* البنزين والغاز ليهم مسارهم في التفويلة — مش بيظهروا في قايمة إضافة مصروف */
@@ -1313,7 +1312,14 @@ function renderExpAdd(){
     return;
   }
   if (st.step === 3) {
+    const k = st.kind || 'var';
     b.innerHTML = `
+      <div class="field"><label>نوع المصروف</label>
+        <div class="kind-pick">
+          <button type="button" class="kp${k === 'var' ? ' on' : ''}" data-act="expKind" data-k="var">مصروف متغير</button>
+          <button type="button" class="kp${k === 'fix' ? ' on' : ''}" data-act="expKind" data-k="fix">بند ثابت</button>
+        </div>
+      </div>
       <div class="field"><label>اسم البند</label><input class="input" id="expAddName" value="${esc(st.name || '')}"></div>
       ${iconPickHTML(st.icon || '')}
       <div class="btn-row" style="margin-top:2px">
@@ -1356,7 +1362,7 @@ function expAddNewNext(){
   if (!nm) { toast('اكتب اسم البند'); if (inp) inp.focus(); return; }
   const hid = document.querySelector('#modalWrap [data-mk="icon"]');
   const st = S.expAdd || (S.expAdd = {});
-  st.name = nm; st.kind = 'var'; st.id = '';
+  st.name = nm; st.kind = st.kind || 'var'; st.id = '';
   st.icon = (hid && hid.value) ? hid.value : expIconKey(nm);
   st.step = 2;
   renderExpAdd();
@@ -1366,17 +1372,18 @@ function expAddSave(){
   const inp = document.getElementById('expAddAmt');
   const amt = Number(String(inp ? inp.value : '').replace(/[^\d.]/g, '')) || 0;
   if (!amt) { toast('اكتب المبلغ'); if (inp) inp.focus(); return; }
-  DB.variable.push({ id:uid('v'), date: todayISO(), name: st.name, amount: amt, icon: st.icon || expIconKey(st.name), ord: nextVarOrd() });
+  if (st.kind === 'fix') {
+    DB.fixed.push({ id:uid('f'), name: st.name, amount: amt, paid:false, date: todayISO(), icon: st.icon || expIconKey(st.name) });
+  } else {
+    DB.variable.push({ id:uid('v'), date: todayISO(), name: st.name, amount: amt, icon: st.icon || expIconKey(st.name), ord: nextVarOrd() });
+  }
   saveDB(); closeModal(); toast('تمت الإضافة ✓'); render();
 }
 function viewExpenses(){
   const q = new URLSearchParams(location.search);
   if (q.get('tab')) S.seg = q.get('tab');
-  /* علامة إضافة مصروف في أعلى شاشة المصاريف — بتفتح نفس شيت الإضافة السريع */
-  viewEl.innerHTML = `
-    <button class="exp-add-main" type="button" data-act="addVar">
-      <b>+</b><span>إضافة مصروف</span>
-    </button>` + expensesHTML();
+  /* الإضافة بقت بعلامة + صغيرة جنب عنوان كل قسم */
+  viewEl.innerHTML = expensesHTML();
 }
 
 /* ================= الصيانة ================= */
@@ -3440,6 +3447,12 @@ document.addEventListener('click', e => {
   if (act === 'addVar') return expAddSheet();
   if (act === 'expPick') return expAddPick(el.dataset.kind, el.dataset.n, el.dataset.id || '');
   if (act === 'expNew') { S.expAdd = { step:3, name:'', icon:'', kind:'var', id:'' }; return renderExpAdd(); }
+  if (act === 'expKind') {
+    const k = el.dataset.k === 'fix' ? 'fix' : 'var';
+    const nm = document.getElementById('expAddName');
+    if (S.expAdd) { S.expAdd.kind = k; if (nm) S.expAdd.name = String(nm.value || ''); }
+    return renderExpAdd();
+  }
   if (act === 'expBack') { if (S.expAdd) S.expAdd.step = 1; return renderExpAdd(); }
   if (act === 'expNewNext') return expAddNewNext();
   if (act === 'expSave2') return expAddSave();

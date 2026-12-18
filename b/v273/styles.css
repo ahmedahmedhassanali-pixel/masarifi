@@ -527,19 +527,18 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 
 /* ---------- كارت اليوم: صافي الربح + الحساب في عمودين ---------- */
 .day-hero .v .egp{color:#fff;opacity:.8}
-.day-hero .hero-grid{display:grid;grid-template-columns:1fr 1fr;margin-top:12px;padding-top:2px;
-  border-top:1px solid rgba(255,255,255,.18)}
-.day-hero .hc{padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.12)}
-.day-hero .hc:nth-child(odd){border-inline-end:1px solid rgba(255,255,255,.12);padding-inline-end:12px}
-.day-hero .hc:nth-child(even){padding-inline-start:12px}
-.day-hero .hc:nth-last-child(-n+2){border-bottom:0}
-.day-hero .hc span{display:block;font-size:11.5px;font-weight:700;color:rgba(255,255,255,.78);margin-bottom:3px}
-.day-hero .hc b{font-size:18px;font-weight:800;color:#fff;letter-spacing:-.2px}
-.day-hero .hc.total{background:transparent;padding:11px 2px}
+/* الأربعة في صف واحد عشان المساحة تصغر */
+.day-hero .hero-grid{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px;padding-top:2px;
+  border-top:1px solid rgba(255,255,255,.18);align-items:start}
+.day-hero .hc{padding:9px 4px 4px;border-bottom:0;text-align:center}
+.day-hero .hc:nth-child(odd){border-inline-end:0;padding-inline-end:4px}
+.day-hero .hc:nth-child(even){padding-inline-start:4px}
+.day-hero .hc:nth-child(-n+3){border-inline-end:1px solid rgba(255,255,255,.14)}
+.day-hero .hc span{display:flex;align-items:flex-end;justify-content:center;min-height:27px;font-size:10.5px;font-weight:700;color:rgba(255,255,255,.78);margin-bottom:5px;line-height:1.2}
+.day-hero .hc b{font-size:16px;font-weight:800;color:#fff;letter-spacing:-.3px}
+.day-hero .hc.total{background:transparent;padding:9px 4px 4px}
 .day-hero .hc.total span{color:#fff;opacity:.95}
-.day-hero .hc.total b{font-size:21px}
-.day-hero .hero-grid .hc:nth-child(5),.day-hero .hero-grid .hc:nth-child(6){
-  border-top:1px solid rgba(255,255,255,.26);margin-top:2px}
+.day-hero .hc.total b{font-size:16px}
 
 /* الفترة في النتيجة */
 .period-card{padding:14px 16px}
@@ -1562,11 +1561,14 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .day-row .dr-top .p.neg{color:var(--red)}
 .day-row .dr-top .p i{font-style:normal;font-size:11px;font-weight:800;opacity:.7;margin-inline-start:2px}
 .day-row .dr-top .p .dr-p-l{font-style:normal;font-size:10.5px;font-weight:800;color:#8494A0;letter-spacing:0}
-.day-row .dr-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:7px}
-.day-row .dr-grid span{display:flex;flex-direction:column;gap:2px;background:#F4F7F9;border-radius:9px;
-  padding:7px 9px;font-size:11px;font-weight:800;color:#7A8A92;white-space:nowrap}
-.day-row .dr-grid b{font-size:15px;font-weight:800;color:var(--ink);letter-spacing:-.2px}
-.day-row .dr-grid b{text-align:right}
+/* نفس ترتيب شاشة اليوم: الأربعة في صف واحد */
+.day-row .dr-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:8px;
+  background:#F4F7F9;border-radius:11px;padding:8px 2px}
+.day-row .dr-grid span{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;
+  padding:2px 2px;font-size:10.5px;font-weight:800;color:#7A8A92;white-space:normal;text-align:center;line-height:1.2}
+.day-row .dr-grid span:nth-child(-n+3){border-inline-end:1px solid #E3EAEE}
+.day-row .dr-grid i{font-style:normal;font-size:10.5px;font-weight:700;color:#7A8A92;line-height:1.2}
+.day-row .dr-grid b{font-size:14px;font-weight:800;color:var(--ink);letter-spacing:-.2px;text-align:center}
 .day-row .dr-top .p .pv{display:flex;align-items:baseline;gap:3px}
 .day-row .dr-sub{margin-top:6px;font-size:10.5px;font-weight:700;color:#8494A0;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .day-row .dr-sub b{color:#5A6B75;font-weight:800}
@@ -1597,6 +1599,7 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 
 /* ===== كارت اليوم: أرقام الغاز والبنزين + منطقة الإدخال ===== */
 .day-hero .gas-figs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:14px 0 0;padding:10px 4px;border-radius:14px;background:rgba(255,255,255,.12);text-align:center}
+.day-hero .gas-figs.two{grid-template-columns:1fr 1fr;padding:11px 8px}
 .day-hero .gas-figs .gf{display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:flex-end}
 .day-hero .gas-figs .gf i{font-style:normal;font-size:10.5px;font-weight:600;color:#CFE3DA;line-height:1.15;min-height:25px;display:flex;align-items:flex-end;justify-content:center;text-align:center}
 .day-hero .gas-figs .gf b{font-size:17px;font-weight:800;color:#fff}
@@ -1605,12 +1608,12 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .gas-block .gb-title{font-size:12.5px;font-weight:700;color:#5B6B63;margin:0 2px 9px}
 .gas-picks{display:flex;gap:8px}
 .gas-picks .gp{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:14px;border:1.5px solid #DCE7E1;background:#fff;color:#0F5A45;font-family:inherit;cursor:pointer}
-.gas-picks .gp.on{background:#136F54;border-color:#136F54}
+.gas-picks .gp.on{background:#136F54;border-color:#136F54;color:#fff}
 .gas-picks .gp .gp-ic{width:20px;height:20px;display:grid;place-items:center}
 .gas-picks .gp .gp-ic svg{width:20px;height:20px}
 .gas-picks .gp .gp-n{font-size:12px;font-weight:700;color:#5B6B63}
 .gas-picks .gp .gp-v{font-size:16px;font-weight:800;color:#0F5A45}
-.gas-picks .gp.on .gp-n{color:#CFE3DA}
+.gas-picks .gp.on .gp-n{color:#fff}
 .gas-picks .gp.on .gp-v{color:#fff}
 .fp-open{display:flex;gap:8px;margin-top:10px;align-items:stretch}
 .fp-in{flex:1;min-width:0;width:100%;background:#fff;border:1.5px solid #DCE7E1;border-radius:14px;padding:10px 12px;font-family:inherit;font-size:19px;font-weight:800;color:#12211C;text-align:center;letter-spacing:.5px}
@@ -1625,3 +1628,18 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .vb-back svg{width:16px;height:16px}
 .vb-date{font-size:13px;font-weight:800;color:#12211C}
 .vb-sp{width:64px}
+/* اختيار نوع المصروف */
+.kind-pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kind-pick .kp{padding:14px 8px;border-radius:14px;border:1.5px solid #DCE7E1;background:#fff;font-family:inherit;font-size:14.5px;font-weight:800;color:#5B6B63}
+.kind-pick .kp.on{background:#136F54;border-color:#136F54;color:#fff}
+/* عنوان القسم + علامة إضافة صغيرة على الشمال */
+.exp-sec-h{display:flex;align-items:center;gap:10px}
+.exp-sec-h .sec-add{margin-inline-start:auto;width:30px;height:30px;border-radius:50%;border:1.5px solid currentColor;background:transparent;color:inherit;font-family:inherit;font-size:19px;font-weight:700;line-height:1;display:grid;place-items:center;opacity:.85;padding:0}
+.exp-sec-h .sec-add:active{opacity:1;transform:scale(.94)}
+
+/* علامة الإضافة الوحيدة: بين إجمالي المتغيرة والثابتة */
+.exp-mini{grid-template-columns:1fr auto 1fr;align-items:center}
+.exp-add-mid{width:46px;height:46px;border-radius:50%;border:0;background:linear-gradient(160deg,#15805F,#0F5C46);
+  color:#fff;display:grid;place-items:center;font-family:inherit;box-shadow:0 8px 18px -8px rgba(15,92,70,.9);padding:0}
+.exp-add-mid b{font-size:27px;font-weight:700;line-height:1;margin-top:-2px}
+.exp-add-mid:active{transform:scale(.94)}
