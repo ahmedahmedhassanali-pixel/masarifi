@@ -544,7 +544,6 @@ function logRowsHTML(all){
           <span><i>الكيلومترات</i><b class="num">${money(c.km)} كم</b></span>
           <span><i>أوبر</i><b class="num">${money(d.uber)}</b></span>
           <span><i>زيوت وصيانة</i><b class="num">${money(c.maintTotal)}</b></span>
-          <span><i>إجمالي البنزين والغاز</i><b class="num">${money(fuelAllow)}</b></span>
         </div>
         <div class="dr-sub dr-fuel">
           <span>بنزين وغاز <b class="num">${money(fuelAllow)}</b></span><i>·</i>

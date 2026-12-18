@@ -1562,11 +1562,11 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .day-row .dr-top .p i{font-style:normal;font-size:11px;font-weight:800;opacity:.7;margin-inline-start:2px}
 .day-row .dr-top .p .dr-p-l{font-style:normal;font-size:10.5px;font-weight:800;color:#8494A0;letter-spacing:0}
 /* نفس ترتيب شاشة اليوم: الأربعة في صف واحد */
-.day-row .dr-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:8px;
+.day-row .dr-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:8px;
   background:#F4F7F9;border-radius:11px;padding:8px 2px}
 .day-row .dr-grid span{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;
   padding:2px 2px;font-size:10.5px;font-weight:800;color:#7A8A92;white-space:normal;text-align:center;line-height:1.2}
-.day-row .dr-grid span:nth-child(-n+3){border-inline-end:1px solid #E3EAEE}
+.day-row .dr-grid span:nth-child(-n+2){border-inline-end:1px solid #E3EAEE}
 .day-row .dr-grid i{font-style:normal;font-size:10.5px;font-weight:700;color:#7A8A92;line-height:1.2}
 .day-row .dr-grid b{font-size:14px;font-weight:800;color:var(--ink);letter-spacing:-.2px;text-align:center}
 .day-row .dr-top .p .pv{display:flex;align-items:baseline;gap:3px}
