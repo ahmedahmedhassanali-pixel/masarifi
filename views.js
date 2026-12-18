@@ -993,8 +993,8 @@ function paintGasFigures(){
 }
 
 function viewToday(){
-  /* بعد نص الليل: الكارت اللي فوق يبدأ يوم جديد فاضي */
-  if (S.draft && S.draft.date && S.draft.date < todayISO() && !DB.days.some(x => x.date === todayISO())) S.draft = blankDay();
+  /* بعد نص الليل: الكارت اللي فوق يبدأ يوم جديد فاضي — إلا لو فاتح يوم من السجل بـ«عرض» */
+  if (S.draft && S.draft.date && S.draft.date < todayISO() && !S.viewBack && !DB.days.some(x => x.date === todayISO())) S.draft = blankDay();
   if (!S.draft) S.draft = blankDay();
   /* لو خانة «غاز وبنزين مدفوع» فاضية واليوم محفوظ بمبلغ، بنعرضه بدل ما تبان فاضية */
   if (S.draft && !numv(S.draft.gasPaid)) {
