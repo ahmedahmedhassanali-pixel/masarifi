@@ -527,7 +527,7 @@ function logRowsHTML(all){
     ${days.map(d => {
       const c = calcDay(d);
       const signCls = c.profit >= 0 ? 'pos-row' : 'neg-row';
-      const fuelPaid = numv(d.gasPaid) || 0;
+      const fuelPaid = numv(d.gasPaid) || fuelDayTotal(d.date) || 0;
       const left = fuelCreditAt(d.date);
       return `<div class="day-row ${signCls}" data-act="editDay" data-date="${d.date}">
         <div class="dr-top">
@@ -540,7 +540,7 @@ function logRowsHTML(all){
           <span>الكيلومترات <b class="num">${money(c.km)} كم</b></span>
           <span>زيوت وصيانة <b class="num">${money(c.maintTotal)}</b></span>
         </div>
-        <div class="dr-sub">التفويلة <b class="num">${fuelPaid ? money(fuelPaid) : '\u2014'}</b><i>·</i>العداد <span class="odo" dir="ltr"><b class="num">${money(d.start)}</b> → <b class="num">${money(d.end)}</b></span></div>
+        <div class="dr-sub">بنزين وغاز <b class="num">${fuelPaid ? money(fuelPaid) : '\u2014'}</b><i>·</i>العداد <span class="odo" dir="ltr"><b class="num">${money(d.start)}</b> → <b class="num">${money(d.end)}</b></span></div>
         <div class="dr-left${left != null && left < 0 ? ' neg' : ''}"><span>متبقي الغاز والبنزين</span><b class="num">${left != null ? money(left) + ' ج.م' : '\u2014'}</b></div>
       </div>`;
     }).join('')}
@@ -903,13 +903,18 @@ function viewToday(){
       <div class="fuel-slots">
         ${(() => {
           const iso0 = S.draft.date || todayISO();
-          const g1 = fuelFind(iso0, 'gas1'), g2 = fuelFind(iso0, 'gas2');
-          const tot = (g1 ? Number(g1.amount) || 0 : 0) + (g2 ? Number(g2.amount) || 0 : 0);
-          const any = !!(g1 || g2);
+          const fills = fuelDayFills(iso0);
+          const fillsTot = fuelDayTotal(iso0);
+          const dayPaid = numv(S.draft.gasPaid) || 0;
+          const tot = fillsTot || dayPaid;
+          const any = tot > 0;
+          const parts = fills.length
+            ? fills.map(f => fuelKindLabel(fuelKindOf(f)) + ' ' + money(f.amount)).join(' \u00b7 ')
+            : (dayPaid ? 'مدفوع ' + money(dayPaid) : 'غاز ١ \u2014 \u00b7 غاز ٢ \u2014');
           return `<button class="fsl fsl-one${any ? ' on' : ''}" data-act="fuelDay" data-date="${iso0}">
             <span class="fsl-n">تفويلة</span>
             <b class="num">${any ? money(tot) : '\u2014'}</b>
-            <i>غاز ١ ${g1 ? money(g1.amount) : '\u2014'} · غاز ٢ ${g2 ? money(g2.amount) : '\u2014'}</i>
+            <i>${parts}</i>
             ${fuelCreditLeft() != null ? `<span class="fsl-left">متبقي الغاز ${money(fuelCreditLeft())}</span>` : ''}
           </button>`;
         })()}
@@ -2734,6 +2739,13 @@ function fuelKindOf(f){ return f && f.kind ? f.kind : 'gas1'; }
 function fuelFind(date, kind){
   return (DB.fuel || []).filter(f => (f.date || '') === date && fuelKindOf(f) === kind)[0] || null;
 }
+/* كل تفويلات يوم واحد — بأي نوع (غاز ١/غاز ٢/بنزين القديم) */
+function fuelDayFills(date){
+  return (DB.fuel || []).filter(f => (f.date || '') === String(date || ''));
+}
+function fuelDayTotal(date){
+  return Math.round(fuelDayFills(date).reduce((a, f) => a + (Number(f.amount) || 0), 0) * 100) / 100;
+}
 function fuelTodayCount(iso){
   return (DB.fuel || []).filter(f => (f.date || '') === iso).length;
 }
@@ -2753,18 +2765,22 @@ function paintFuelPreview(){
   const a1 = document.querySelector('#modalWrap [data-mk="gas1"]');
   const a2 = document.querySelector('#modalWrap [data-mk="gas2"]');
   if (!a1 || !a2) return;
-  const tot = (Number(a1.value) || 0) + (Number(a2.value) || 0);
-  box.innerHTML = '<div class="fprev-r"><span>إجمالي التفويلة</span><b class="num" id="fuelTot">' + money(tot) + ' ج.م</b></div>';
+  const legacy = Number(box.dataset.legacy) || 0;   /* تفويلة قديمة مسجلة باسم «بنزين» */
+  const tot = (Number(a1.value) || 0) + (Number(a2.value) || 0) + legacy;
+  box.innerHTML = '<div class="fprev-r"><span>إجمالي التفويلة</span><b class="num" id="fuelTot">' + money(tot) + ' ج.م</b></div>'
+    + (legacy ? '<div class="fhint" style="margin:2px 4px 0">منهم ' + money(legacy) + ' ج.م مسجلين قبل كده كـ«بنزين» — بيتحسبوا مع التفويلة.</div>' : '');
 }
 function fuelModal(kind, fill, isoIn){
   const iso = fill ? (fill.date || todayISO()) : (isoIn || ((S.draft && S.draft.date) ? S.draft.date : todayISO()));
   const g1 = fuelFind(iso, 'gas1'), g2 = fuelFind(iso, 'gas2');
-  const existingAny = !!(g1 || g2);
+  const legacyFills = fuelDayFills(iso).filter(f => fuelKindOf(f) === 'petrol');
+  const legacyTot = Math.round(legacyFills.reduce((a, f) => a + (Number(f.amount) || 0), 0) * 100) / 100;
+  const existingAny = !!(g1 || g2 || legacyFills.length);
   return modal(existingAny ? 'تعديل التفويلة' : 'تفويلة جديدة', `
       <div class="field"><label>التاريخ</label>${dateFieldHTML('date', iso, 'readonly data-act="pickDate"')}</div>
       <div class="field"><label>غاز ١ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="gas1" value="${g1 ? esc(g1.amount) : ''}" placeholder="0"></div>
       <div class="field"><label>غاز ٢ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="gas2" value="${g2 ? esc(g2.amount) : ''}" placeholder="0"></div>
-      <div class="fprev" id="fuelPreview"><div class="fprev-r"><span>إجمالي التفويلة</span><b class="num" id="fuelTot">${money((g1 ? Number(g1.amount) || 0 : 0) + (g2 ? Number(g2.amount) || 0 : 0))} ج.م</b></div></div>
+      <div class="fprev" id="fuelPreview" data-legacy="${legacyTot}"><div class="fprev-r"><span>إجمالي التفويلة</span><b class="num" id="fuelTot">${money((g1 ? Number(g1.amount) || 0 : 0) + (g2 ? Number(g2.amount) || 0 : 0) + legacyTot)} ج.م</b></div>${legacyTot ? `<div class="fhint" style="margin:2px 4px 0">منهم ${money(legacyTot)} ج.م مسجلين قبل كده كـ«بنزين» — بيتحسبوا مع التفويلة.</div>` : ''}</div>
       <div class="fhint" style="margin:2px 4px 0">التفويلة بتتسجل بتاريخ واحد — غاز ١ وغاز ٢ والإجمالي بيتخصم من إجمالي البنزين والغاز.</div>`,
       v => {
         const date = v.date || todayISO();
@@ -2796,6 +2812,7 @@ function fuelModal(kind, fill, isoIn){
           const ex = fuelFind(iso, k);
           if (ex) { fuelDayApply(iso, -(Number(ex.amount) || 0)); DB.fuel = (DB.fuel || []).filter(x => x.id !== ex.id); }
         });
+        legacyFills.forEach(ex => { fuelDayApply(iso, -(Number(ex.amount) || 0)); DB.fuel = (DB.fuel || []).filter(x => x.id !== ex.id); });
         saveDB(); render(); toast('اتمسحت');
       } : null);
 }
