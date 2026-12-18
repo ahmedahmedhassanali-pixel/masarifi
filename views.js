@@ -530,7 +530,10 @@ function logRowsHTML(all){
       const fuelPaid = numv(d.gasPaid) || fuelDayTotal(d.date) || 0;
       const fuelAllow = Math.round((Number(c.fuel) || 0) * 100) / 100;   /* بنزين وغاز حسب الكيلومترات */
       const fuelDiff = Math.round((fuelAllow - fuelPaid) * 100) / 100;   /* الباقي = المسموح − المدفوع */
-      const left = fuelCreditAt(d.date);
+      const leftCredit = fuelCreditAt(d.date);
+      const leftDay = fuelLeftView(c.fuel, fuelPaid);
+      const left = (leftCredit != null) ? leftCredit : (fuelPaid > 0 ? leftDay.value : null);
+      const leftLbl = (leftCredit != null) ? 'متبقي الغاز والبنزين' : leftDay.label;
       return `<div class="day-row ${signCls}" data-act="editDay" data-date="${d.date}">
         <div class="dr-top">
           <div class="d"><b class="num">${dmy(d.date)}</b><span>${dayName(d.date)}</span></div>
@@ -548,7 +551,7 @@ function logRowsHTML(all){
           <span class="dr-diff${fuelDiff < 0 ? ' neg' : ''}">الباقي <b class="num">${money(fuelDiff)}</b></span>
         </div>
         <div class="dr-sub">العداد <span class="odo" dir="ltr"><b class="num">${money(d.start)}</b> → <b class="num">${money(d.end)}</b></span></div>
-        <div class="dr-left${left != null && left < 0 ? ' neg' : ''}"><span>متبقي الغاز والبنزين</span><b class="num">${left != null ? money(left) + ' ج.م' : '\u2014'}</b></div>
+        <div class="dr-left${left != null && left < 0 ? ' neg' : ''}"><span>${leftLbl}</span><b class="num">${left != null ? money(left) + ' ج.م' : '\u2014'}</b></div>
       </div>`;
     }).join('')}
     <div class="log-foot">
