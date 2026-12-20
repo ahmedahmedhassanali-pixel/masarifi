@@ -2816,7 +2816,8 @@ function fuelFillDays(){
     if (!by[d]) by[d] = { date: d, odo: 0, typed: false, total: 0 };
     by[d].total += Number(f.amount) || 0;
     const o = fuelOdoOf(f);
-    if (o) { by[d].odo = o; by[d].typed = true; }
+    /* رقم اليوم = آخر قراءة اتكتبت فيه، سواء كانت على غاز ١ أو غاز ٢ */
+    if (o > by[d].odo) { by[d].odo = o; by[d].typed = true; }
   });
   return Object.keys(by).sort().map(k => {
     const r = by[k];
@@ -2826,7 +2827,7 @@ function fuelFillDays(){
 }
 /* آخر تفويلة قبل تاريخ معيّن (أو آخر تفويلة مسجلة لو مفيش تاريخ) */
 function fuelLastFill(beforeDate){
-  const ds = fuelFillDays().filter(x => x.odo && (!beforeDate || x.date < beforeDate));
+  const ds = fuelFillDays().filter(x => x.typed && x.odo && (!beforeDate || x.date < beforeDate));
   return ds.length ? ds[ds.length - 1] : null;
 }
 /* المسافة اللي اتمشيت على التفويلة دي = عداد التفويلة اللي بعدها − عدّادها */
@@ -2857,19 +2858,12 @@ function fuelOdoNow(){
 /* التفويلة بعدادها لوحدها: الرقم اللي بيتكتب عند كل تفويلة، مالوش علاقة بعداد أوبر ولا بسجل الأيام */
 function fuelRangeState(){
   /* آخر تفويلة لازم رقمها هو اللي كتبه، واللي قبلها بيتحسب منها الرقم */
-  const all = fuelFillDays().filter(x => x.odo);
+  const all = fuelFillDays().filter(x => x.typed && x.odo);
   if (all.length < 2) return null;
   const last = all[all.length - 1], before = all[all.length - 2];
-  if (!last.typed) return null;
   const km = Math.max(0, Math.round(last.odo - before.odo));
-  /* المتوقع = متوسط مسافات التفويلات اللي قبل الأخيرة؛ وأول مرة ١٠٠ كم */
-  const hist = all.slice(0, -1), gaps = [];
-  for (let i = 1; i < hist.length; i++) {
-    const g = hist[i].odo - hist[i-1].odo;
-    if (g > 0 && g < 800) gaps.push(g);
-  }
-  const expected = gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : FUEL_RANGE0;
-  return { last: last, before: before, km: km, expected: expected };
+  /* المتوقع ثابت ١٠٠ كم — مفيش متوسط ولا حساب من التفويلات القديمة */
+  return { last: last, before: before, km: km, expected: FUEL_RANGE0 };
 }
 /* الشريط اللي في كارت أوبر: فاضل كام كم للتفويلة، واللون بيقول حالته */
 function fuelRangeHTML(){
