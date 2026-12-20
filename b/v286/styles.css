@@ -1698,3 +1698,14 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .fp-pl{font-size:11.5px;font-weight:800;color:#5F7A70}
 .fp-pv{font-size:14px;font-weight:800;color:#12211C}
 .fp-pd{margin-inline-start:auto;font-style:normal;font-size:12.5px;font-weight:800;color:#0F5A45}
+.day-hero .fill-strip.none{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.18)}
+.day-hero .fill-strip.none .fs-val b{color:rgba(255,255,255,.92)}
+.day-hero .fill-strip.none .fs-bar i{background:rgba(255,255,255,.5)}
+.gas-picks.one{grid-template-columns:1fr}
+/* كروت غاز ١ وغاز ٢ جوه شيت التفويلة — بنفس شكل الكروت اللي تحت */
+.gas-picks.inp{margin-top:2px}
+.gas-picks.inp .gp{cursor:text}
+.gas-picks.inp .gp-num{width:100%;border:0;background:transparent;text-align:center;font-family:inherit;font-size:16px;font-weight:800;color:#0F5A45;padding:0;outline:0;min-width:0}
+.gas-picks.inp .gp.on .gp-num{color:#fff}
+.gas-picks.inp .gp-num::placeholder{color:#9FB3AA;font-weight:800}
+.gas-picks.inp .gp.on .gp-num::placeholder{color:rgba(255,255,255,.6)}
