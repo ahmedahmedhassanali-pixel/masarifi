@@ -800,13 +800,13 @@ function addDays(iso, n){
 function blankDay(){
   const today = todayISO();
   const last = DB.days.slice().sort((a,b) => a.date < b.date ? 1 : -1)[0];
-  if (!last) return { date: today, start:'', end:'', uber:'', gasPaid:'', _startAuto:false };
+  if (!last) return { date: today, start:'', end:'', uber:'', gasPaid:'', gasKm:'', _startAuto:false };
   /* لسه في نفس اليوم اللي اتسجل: يفتح ببياناته زي ما هي بدل ما يفتح يوم جديد فاضي */
   if (last.date >= today) {
-    return { date:last.date, start:last.start, end:last.end, uber:last.uber, gasPaid:last.gasPaid, _startTouched:true };
+    return { date:last.date, start:last.start, end:last.end, uber:last.uber, gasPaid:last.gasPaid, gasKm:last.gasKm || '', _startTouched:true };
   }
   const start = (last.end === '' || last.end == null) ? '' : last.end;
-  return { date: today, start, end:'', uber:'', gasPaid:'', _startAuto: start !== '' };
+  return { date: today, start, end:'', uber:'', gasPaid:'', gasKm:'', _startAuto: start !== '' };
 }
 function fmtOdo(v){
   if (v === '' || v == null) return '';
@@ -1034,6 +1034,10 @@ function viewToday(){
       ${gasFiguresHTML(S.draft.date || todayISO())}
     </div>
 
+    <div class="card gaskm">
+      <label for="gasKmIn">كيلومترات الغاز النهاردة (كم)</label>
+      <input class="input num" id="gasKmIn" type="text" inputmode="numeric" data-k="gasKm" value="${numv(S.draft.gasKm) ? fmtOdo(S.draft.gasKm) : ''}" placeholder="0">
+    </div>
     <div class="card">
       ${(!S.viewBack && S.draft.date && S.draft.date !== todayISO()) ? `<div class="day-other"><span>بتعدّل يوم <b class="num">${dmy(S.draft.date)}</b></span><button class="mini-chip" data-act="dayToday">النهاردة</button></div>` : ''}
       <div class="grid2">
@@ -1077,10 +1081,10 @@ function autosaveDay(){
   const d = S.draft;
   if (!dayIsValid(d)) return false;
   const rec = { date:d.date, start:numv(d.start), end:numv(d.end),
-                uber:numv(d.uber)||0, gasPaid:numv(d.gasPaid)||0 };
+                uber:numv(d.uber)||0, gasPaid:numv(d.gasPaid)||0, gasKm:numv(d.gasKm)||0 };
   const i = DB.days.findIndex(x => x.date === d.date);
   const same = i >= 0 && JSON.stringify({ date:DB.days[i].date, start:DB.days[i].start, end:DB.days[i].end,
-                    uber:DB.days[i].uber, gasPaid:DB.days[i].gasPaid }) === JSON.stringify(rec);
+                    uber:DB.days[i].uber, gasPaid:DB.days[i].gasPaid, gasKm:DB.days[i].gasKm||0 }) === JSON.stringify(rec);
   if (same) return true;
   if (i >= 0) DB.days[i] = Object.assign({ id:DB.days[i].id }, rec);
   else DB.days.push(Object.assign({ id:uid('d') }, rec));
@@ -2856,14 +2860,25 @@ function fuelOdoNow(){
   return odoFromLog();
 }
 /* التفويلة بعدادها لوحدها: الرقم اللي بيتكتب عند كل تفويلة، مالوش علاقة بعداد أوبر ولا بسجل الأيام */
+/* الكيلومترات اللي بيكتبها كل يوم بعد آخر تفويلة (مالهاش علاقة بعداد أوبر) */
+function gasKmSince(){
+  const last = fuelLastFill('');
+  if (!last) return 0;
+  let sum = 0;
+  (DB.days || []).forEach(d => {
+    if (!d || d.date < last.date) return;
+    /* اليوم المفتوح دلوقتي بياخد الرقم اللي في الخانة، مش اللي اتخزن */
+    const live = (S.draft && S.draft.date === d.date) ? (numv(S.draft.gasKm) || 0) : (numv(d.gasKm) || 0);
+    sum += live;
+  });
+  if (S.draft && S.draft.date >= last.date && !(DB.days || []).some(x => x.date === S.draft.date)) sum += numv(S.draft.gasKm) || 0;
+  return Math.round(sum);
+}
 function fuelRangeState(){
-  /* آخر تفويلة لازم رقمها هو اللي كتبه، واللي قبلها بيتحسب منها الرقم */
-  const all = fuelFillDays().filter(x => x.typed && x.odo);
-  if (all.length < 2) return null;
-  const last = all[all.length - 1], before = all[all.length - 2];
-  const km = Math.max(0, Math.round(last.odo - before.odo));
+  const last = fuelLastFill('');
+  if (!last) return null;
   /* المتوقع ثابت ١٠٠ كم — مفيش متوسط ولا حساب من التفويلات القديمة */
-  return { last: last, before: before, km: km, expected: FUEL_RANGE0 };
+  return { last: last, km: gasKmSince(), expected: FUEL_RANGE0 };
 }
 /* الشريط اللي في كارت أوبر: فاضل كام كم للتفويلة، واللون بيقول حالته */
 function fuelRangeHTML(){
@@ -3242,7 +3257,7 @@ document.addEventListener('change', e => {
     }
     if (el.hasAttribute('data-k') && el.dataset.k === 'date' && iso && S.draft && S.draft.date === iso) {
       const rec = DB.days.find(x => x.date === iso);
-      if (rec) S.draft = { date:rec.date, start:rec.start, end:rec.end, uber:rec.uber, gasPaid:rec.gasPaid, _startTouched:true };
+      if (rec) S.draft = { date:rec.date, start:rec.start, end:rec.end, uber:rec.uber, gasPaid:rec.gasPaid, gasKm:rec.gasKm || '', _startTouched:true };
       else {
         S.draft = { date:iso, start:'', end:'', uber:'', gasPaid:'', _startTouched:false, _startAuto:false };
         const auto = lastEndKm(iso);
@@ -3285,7 +3300,7 @@ document.addEventListener('input', e => {
     /* تاريخ ليه سجل محفوظ بيفتح للتعديل على طول */
     const rec = DB.days.find(x => x.date === S.draft.date);
     if (rec) {
-      S.draft = { date:rec.date, start:rec.start, end:rec.end, uber:rec.uber, gasPaid:rec.gasPaid, _startTouched:true };
+      S.draft = { date:rec.date, start:rec.start, end:rec.end, uber:rec.uber, gasPaid:rec.gasPaid, gasKm:rec.gasKm || '', _startTouched:true };
       render();
       return;
     }

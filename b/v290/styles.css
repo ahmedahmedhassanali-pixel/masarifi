@@ -1712,3 +1712,7 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 /* زرار «ابحث عن التحديث» جوه كارت الإصدار */
 .upd-go{width:100%;margin-top:8px;padding:11px 12px;border:1.5px solid #CFE3DA;border-radius:12px;background:#fff;color:#0F5A45;font-family:inherit;font-size:13.5px;font-weight:800;cursor:pointer}
 .upd-go:active{background:#EAF3EE}
+/* كيلومترات الغاز النهاردة — رقم بيكتبه هو، مش من عدّاد أوبر */
+.card.gaskm{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 14px}
+.card.gaskm label{flex:1 1 auto;font-size:13.5px;font-weight:800;color:#0F5A45}
+.card.gaskm .input{width:120px;flex:0 0 auto;text-align:center;font-size:19px}
