@@ -1017,6 +1017,7 @@ function viewToday(){
         <div class="hc"><span>صيانة وزيوت</span><b class="num" id="cMaint">${money(c2.maintTotal)}</b></div>
       </div>
       ${gasFiguresHTML(S.draft.date || todayISO())}
+      ${fuelRangeHTML()}
     </div>
 
     <div class="card">
@@ -1048,6 +1049,11 @@ function refreshToday(){
   if (big) big.textContent = money(c.profit);
   /* أرقام الغاز والبنزين بتتحدّث مع أي كتابة على طول */
   try { paintGasFigures(); } catch (e) {}
+  /* شريط التفويلة بيتحدّث مع أي كتابة في عدّاد اليوم */
+  try {
+    const fsEl = document.querySelector('.fill-strip');
+    if (fsEl) { const fh = fuelRangeHTML(); if (fh) fsEl.outerHTML = fh; else fsEl.remove(); }
+  } catch (e) {}
 }
 
 function dayIsValid(d){
@@ -2777,6 +2783,80 @@ function viewResult(){
     ${info}`;
 }
 
+
+/* ================= تفويلة الغاز: عداد العربية والمسافة ================= */
+/* التفويلة الواحدة = كل تفويلات اليوم (غاز ١/غاز ٢)، والعداد بيتسجل عليها */
+const FUEL_RANGE0 = 100;            /* المتوقع قبل ما يبقى عنده بيانات: ١٠٠ كم */
+function fuelOdoOf(f){ const v = numv(f && f.odo); return (v > 0) ? v : 0; }
+/* كل تفويلة (يوم) بعدادها وإجماليها، مرتبة بالتاريخ */
+function fuelFillDays(){
+  const by = {};
+  (DB.fuel || []).forEach(f => {
+    const d = String(f.date || ''); if (!d) return;
+    if (!by[d]) by[d] = { date: d, odo: 0, total: 0 };
+    by[d].total += Number(f.amount) || 0;
+    const o = fuelOdoOf(f); if (o) by[d].odo = o;
+  });
+  return Object.keys(by).sort().map(k => by[k]);
+}
+/* آخر تفويلة قبل تاريخ معيّن (أو آخر تفويلة مسجلة لو مفيش تاريخ) */
+function fuelLastFill(beforeDate){
+  const ds = fuelFillDays().filter(x => x.odo && (!beforeDate || x.date < beforeDate));
+  return ds.length ? ds[ds.length - 1] : null;
+}
+/* المسافة اللي اتمشيت على التفويلة دي = عداد التفويلة اللي بعدها − عدّادها */
+function fuelFillDistance(fill){
+  if (!fill || !fill.odo) return 0;
+  const next = fuelFillDays().filter(x => x.odo && x.date > fill.date)[0];
+  return next ? Math.max(0, Math.round(next.odo - fill.odo)) : 0;
+}
+/* المتوقع = متوسط المسافات بين تفويلاته؛ وأول مرة ١٠٠ كم */
+function fuelExpected(){
+  const ds = fuelFillDays().filter(x => x.odo);
+  const gaps = [];
+  for (let i = 1; i < ds.length; i++) {
+    const g = ds[i].odo - ds[i-1].odo;
+    if (g > 0 && g < 800) gaps.push(g);
+  }
+  if (!gaps.length) return FUEL_RANGE0;
+  return Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length);
+}
+/* عدّاد العربية دلوقتي: نهاية يوم النهاردة لو محفوظة، وإلا آخر قراءة في السجل */
+function fuelOdoNow(){
+  const t = todayISO();
+  const d = (DB.days || []).filter(x => x.date === t)[0];
+  if (d && Number(d.end) > 0) return Number(d.end);
+  if (S.draft && S.draft.date === t && numv(S.draft.end) > 0) return numv(S.draft.end);
+  return odoFromLog();
+}
+/* المسافة من آخر تفويلة على المتوقع */
+function fuelRangeState(){
+  const last = fuelLastFill();
+  const now = fuelOdoNow();
+  if (!last || !last.odo || !now) return null;
+  const expected = fuelExpected() || FUEL_RANGE0;
+  const km = Math.max(0, Math.round(now - last.odo));
+  return { last: last, now: now, km: km, expected: expected, left: Math.max(0, expected - km) };
+}
+/* الشريط اللي في كارت أوبر */
+function fuelRangeHTML(){
+  const st = fuelRangeState();
+  if (!st) return '';
+  const pct = Math.max(0, Math.min(100, Math.round(st.km / st.expected * 100)));
+  const hot = st.km >= st.expected - 20;
+  const chip = hot ? (st.left > 0 ? 'فاضل ' + money(st.left) + ' كم وتفوّل' : 'فوّل') : '';
+  return `<div class="fill-strip">
+      <div class="fs-mid">
+        <span class="fs-line"><span>مشيت</span><b class="num">${money(st.km)}</b><span>من ${money(st.expected)} كم</span></span>
+        ${chip ? `<span class="fs-chip">${chip}</span>` : ''}
+      </div>
+      <div class="fs-bar-row">
+        <span class="fs-bar"><i class="${hot ? 'hot' : ''}" style="width:${pct}%"></i></span>
+        <button class="fs-add" type="button" data-act="fillToday">تفويلة جديدة</button>
+      </div>
+    </div>`;
+}
+
 /* ================= البنزين والغاز (سجل التفويلات) ================= */
 function fuelFills(){
   const list = (DB.fuel || []).slice();
@@ -2870,7 +2950,12 @@ function paintFuelPreview(){
   if (!a1 || !a2) return;
   const legacy = Number(box.dataset.legacy) || 0;   /* تفويلة قديمة مسجلة باسم «بنزين» */
   const tot = (Number(a1.value) || 0) + (Number(a2.value) || 0) + legacy;
+  const odoEl = document.querySelector('#modalWrap [data-mk="odo"]');
+  const prevOdo = Number(box.dataset.prevodo) || 0;
+  const odo = odoEl ? Math.round(numv(odoEl.value)) || 0 : 0;
+  const dist = (odo && prevOdo && odo >= prevOdo) ? Math.round(odo - prevOdo) : 0;
   box.innerHTML = '<div class="fprev-r"><span>إجمالي التفويلة</span><b class="num" id="fuelTot">' + money(tot) + ' ج.م</b></div>'
+    + '<div class="fprev-r"><span>المسافة من آخر تفويلة</span><b class="num" id="fuelDist">' + (dist ? money(dist) + ' كم' : '\u2014') + '</b></div>'
     + (legacy ? '<div class="fhint" style="margin:2px 4px 0">منهم ' + money(legacy) + ' ج.م مسجلين قبل كده كـ«بنزين» — بيتحسبوا مع التفويلة.</div>' : '');
 }
 function fuelModal(kind, fill, isoIn){
@@ -2879,16 +2964,36 @@ function fuelModal(kind, fill, isoIn){
   const legacyFills = fuelDayFills(iso).filter(f => fuelKindOf(f) === 'petrol');
   const legacyTot = Math.round(legacyFills.reduce((a, f) => a + (Number(f.amount) || 0), 0) * 100) / 100;
   const existingAny = !!(g1 || g2 || legacyFills.length);
+  const prev = fuelLastFill(iso);
+  const prevDist = prev ? fuelFillDistance(prev) : 0;
+  const odoWas = (g1 && fuelOdoOf(g1)) || (g2 && fuelOdoOf(g2)) || 0;
+  const prevHTML = prev ? `<div class="card prevfill">
+      <div class="between"><b style="font-size:14.5px">آخر تفويلة</b><span class="tiny" style="font-weight:800;color:#5F7A70">${dayName(prev.date)} ${dmy(prev.date)}</span></div>
+      <div class="pg">
+        <div><span class="k">العداد</span><b class="v num">${money(prev.odo)} كم</b></div>
+        <div><span class="k">المسافة</span><b class="v num">${prevDist ? money(prevDist) + ' كم' : '\u2014'}</b></div>
+        <div><span class="k">المبلغ</span><b class="v num">${money(prev.total)} ج.م</b></div>
+      </div>
+    </div>` : '';
   return modal(existingAny ? 'تعديل التفويلة' : 'تفويلة جديدة', `
+      ${prevHTML}
       <div class="field"><label>التاريخ</label>${dateFieldHTML('date', iso, 'readonly data-act="pickDate"')}</div>
-      <div class="field"><label>غاز ١ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="gas1" value="${g1 ? esc(g1.amount) : ''}" placeholder="0"></div>
-      <div class="field"><label>غاز ٢ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="gas2" value="${g2 ? esc(g2.amount) : ''}" placeholder="0"></div>
-      <div class="fprev" id="fuelPreview" data-legacy="${legacyTot}"><div class="fprev-r"><span>إجمالي التفويلة</span><b class="num" id="fuelTot">${money((g1 ? Number(g1.amount) || 0 : 0) + (g2 ? Number(g2.amount) || 0 : 0) + legacyTot)} ج.م</b></div>${legacyTot ? `<div class="fhint" style="margin:2px 4px 0">منهم ${money(legacyTot)} ج.م مسجلين قبل كده كـ«بنزين» — بيتحسبوا مع التفويلة.</div>` : ''}</div>
-      <div class="fhint" style="margin:2px 4px 0">التفويلة بتتسجل بتاريخ واحد — غاز ١ وغاز ٢ والإجمالي بيتخصم من إجمالي البنزين والغاز.</div>`,
+      <div class="field"><label>عدّاد العربية (كم)</label><input class="input num" type="text" inputmode="numeric" data-mk="odo" value="${odoWas ? money(odoWas) : ''}" placeholder="0"></div>
+      <div class="frow2">
+        <div class="field"><label>غاز ١ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="gas1" value="${g1 ? esc(g1.amount) : ''}" placeholder="0"></div>
+        <div class="field"><label>غاز ٢ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="gas2" value="${g2 ? esc(g2.amount) : ''}" placeholder="0"></div>
+      </div>
+      <div class="fprev" id="fuelPreview" data-legacy="${legacyTot}" data-prevodo="${prev ? prev.odo : 0}">
+        <div class="fprev-r"><span>إجمالي التفويلة</span><b class="num" id="fuelTot">${money((g1 ? Number(g1.amount) || 0 : 0) + (g2 ? Number(g2.amount) || 0 : 0) + legacyTot)} ج.م</b></div>
+        <div class="fprev-r"><span>المسافة من آخر تفويلة</span><b class="num" id="fuelDist">\u2014</b></div>
+      </div>`,
       v => {
         const date = v.date || todayISO();
         const amt1 = Number(v.gas1) || 0, amt2 = Number(v.gas2) || 0;
+        const odo = Math.round(numv(v.odo)) || 0;
         if (!amt1 && !amt2) { toast('اكتب مبلغ التفويلة'); return false; }
+        const pv = fuelLastFill(date);
+        if (odo && pv && odo < pv.odo) { toast('العداد أقل من آخر تفويلة'); return false; }
         const oldDate = fill ? (fill.date || '') : '';
         /* لو التاريخ اتغيّر: نشيل القديم الأول */
         if (oldDate && oldDate !== date) {
@@ -2900,14 +3005,16 @@ function fuelModal(kind, fill, isoIn){
         const put = (k, amt) => {
           const ex = fuelFind(date, k);
           if (ex) {
-            if (amt > 0) { fuelDayApply(date, amt - (Number(ex.amount) || 0)); ex.amount = amt; ex.kind = k; }
+            if (amt > 0) { fuelDayApply(date, amt - (Number(ex.amount) || 0)); ex.amount = amt; ex.kind = k; ex.odo = odo; }
             else { fuelDayApply(date, -(Number(ex.amount) || 0)); DB.fuel = (DB.fuel || []).filter(x => x.id !== ex.id); }
           } else if (amt > 0) {
-            DB.fuel.push({ id: uid('fl'), amount: amt, date: date, kind: k });
+            DB.fuel.push({ id: uid('fl'), amount: amt, date: date, kind: k, odo: odo });
             fuelDayApply(date, amt);
           }
         };
         put('gas1', amt1); put('gas2', amt2);
+        /* لو التاريخ لسه مفيش له غاز ٢ والعداد اتكتب، بنحطه على اللي موجود */
+        if (odo) fuelDayFills(date).forEach(f => { f.odo = odo; });
         saveDB(); render(); toast('اتسجلت ✓');
       }, existingAny ? 'حفظ' : 'أضف',
       existingAny ? () => {
@@ -2919,6 +3026,7 @@ function fuelModal(kind, fill, isoIn){
         saveDB(); render(); toast('اتمسحت');
       } : null);
 }
+
 function viewFuel(){
   const st = fuelStats();
   const byDay = {};
@@ -3215,6 +3323,7 @@ document.addEventListener('click', e => {
     const iso = (S.draft && S.draft.date) ? S.draft.date : todayISO();
     return fuelModal(el.dataset.k, null, iso);
   }
+  if (act === 'fillToday') return fuelModal(null, null, todayISO());
   if (act === 'fuelNew' || act === 'addFuel') {
     const iso = (S.draft && S.draft.date) ? S.draft.date : todayISO();
     return fuelModal(fuelFirstEmptyKind(iso), null, iso);

@@ -1643,3 +1643,23 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
   color:#fff;display:grid;place-items:center;font-family:inherit;box-shadow:0 8px 18px -8px rgba(15,92,70,.9);padding:0}
 .exp-add-mid b{font-size:27px;font-weight:700;line-height:1;margin-top:-2px}
 .exp-add-mid:active{transform:scale(.94)}
+
+/* ================= تفويلة الغاز: المسافة على متوسط التفويلة ================= */
+.fill-strip{margin-top:11px;padding-top:11px;border-top:1px solid rgba(255,255,255,.18)}
+.fs-mid{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fs-line{font-size:14px;font-weight:800;color:#fff;display:flex;align-items:baseline;gap:5px}
+.fs-line b{font-size:23px;font-weight:800;letter-spacing:-.6px;line-height:1}
+.fs-chip{background:#FFD98A;color:#5C3B00;border-radius:999px;padding:5px 10px;font-size:11.5px;font-weight:800;white-space:nowrap}
+.fs-bar-row{display:flex;align-items:center;gap:10px;margin-top:8px}
+.fs-bar{flex:1 1 auto;height:6px;border-radius:99px;background:rgba(255,255,255,.26);overflow:hidden}
+.fs-bar>i{display:block;height:100%;background:#fff;border-radius:99px}
+.fs-bar>i.hot{background:#FFD98A}
+.fs-add{display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.18);color:#fff;
+  border:0;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:800;font-family:inherit;white-space:nowrap;flex:0 0 auto;cursor:pointer}
+.fs-add:active{background:rgba(255,255,255,.3)}
+/* كارت آخر تفويلة جوه شيت التفويلة */
+.prevfill{background:var(--green-lt);border:1px solid #CFE5DB;box-shadow:none;padding:12px 13px;margin-bottom:14px}
+.prevfill .pg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
+.prevfill .pg>div{display:flex;flex-direction:column;gap:2px}
+.prevfill .pg .k{font-size:11.5px;font-weight:800;color:#5F7A70}
+.prevfill .pg .v{font-size:15px;font-weight:800;color:var(--green-dk)}
