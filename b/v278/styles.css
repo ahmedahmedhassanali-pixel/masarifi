@@ -1663,3 +1663,10 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .prevfill .pg>div{display:flex;flex-direction:column;gap:2px}
 .prevfill .pg .k{font-size:11.5px;font-weight:800;color:#5F7A70}
 .prevfill .pg .v{font-size:15px;font-weight:800;color:var(--green-dk)}
+
+/* زرار التفويلة في صف اليوم بالسجل */
+.day-row .fill-chip{margin-inline-start:auto;display:inline-flex;align-items:center;gap:4px;background:#fff;
+  border:1.5px solid #CFE3DA;border-radius:999px;padding:3px 9px;font-family:inherit;font-size:10.5px;
+  font-weight:800;color:#0F5A45;cursor:pointer;line-height:1.2}
+.day-row .fill-chip svg{width:12px;height:12px;flex:0 0 12px}
+.day-row .fill-chip:active{background:var(--green-lt)}

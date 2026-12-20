@@ -549,6 +549,7 @@ function logRowsHTML(all){
           <span>بنزين وغاز <b class="num">${money(fuelAllow)}</b></span><i>·</i>
           <span>مدفوع <b class="num">${money(fuelPaid)}</b></span><i>·</i>
           <span class="dr-diff${fuelDiff < 0 ? ' neg' : ''}">الباقي <b class="num">${money(fuelDiff)}</b></span>
+          <button class="fill-chip" type="button" data-act="fillForDay" data-date="${d.date}">${expIconSvg('fuel', 12)}<span>تفويلة</span></button>
         </div>
         <div class="dr-left${left < 0 ? ' neg' : ''}"><span>${leftLbl}</span><b class="num">${money(left)} ج.م</b></div>
       </div>`;
@@ -2869,6 +2870,31 @@ function fuelRangeHTML(){
     </div>`;
 }
 
+
+/* كارت «آخر تفويلة» اللي جوه شيت التفويلة — بيتغيّر مع التاريخ */
+function fuelPrevHTML(iso){
+  const prev = fuelLastFill(iso);
+  if (!prev) return '';
+  const prevDist = fuelFillDistance(prev);
+  return `<div class="card prevfill">
+      <div class="between"><b style="font-size:14.5px">آخر تفويلة</b><span class="tiny" style="font-weight:800;color:#5F7A70">${dayName(prev.date)} ${dmy(prev.date)}</span></div>
+      <div class="pg">
+        <div><span class="k">العداد</span><b class="v num">${money(prev.odo)} كم</b></div>
+        <div><span class="k">المسافة</span><b class="v num">${prevDist ? money(prevDist) + ' كم' : '\u2014'}</b></div>
+        <div><span class="k">المبلغ</span><b class="v num">${money(prev.total)} ج.م</b></div>
+      </div>
+    </div>`;
+}
+function refreshFuelPrev(iso){
+  const box = document.getElementById('fuelPrevBox');
+  const pv = document.getElementById('fuelPreview');
+  if (!box) return;
+  const prev = fuelLastFill(iso);
+  box.innerHTML = fuelPrevHTML(iso);
+  if (pv) pv.dataset.prevodo = prev ? prev.odo : 0;
+  try { paintFuelPreview(); } catch (e) {}
+}
+
 /* ================= البنزين والغاز (سجل التفويلات) ================= */
 function fuelFills(){
   const list = (DB.fuel || []).slice();
@@ -2977,18 +3003,9 @@ function fuelModal(kind, fill, isoIn){
   const legacyTot = Math.round(legacyFills.reduce((a, f) => a + (Number(f.amount) || 0), 0) * 100) / 100;
   const existingAny = !!(g1 || g2 || legacyFills.length);
   const prev = fuelLastFill(iso);
-  const prevDist = prev ? fuelFillDistance(prev) : 0;
   const odoWas = (g1 && fuelOdoOf(g1)) || (g2 && fuelOdoOf(g2)) || 0;
-  const prevHTML = prev ? `<div class="card prevfill">
-      <div class="between"><b style="font-size:14.5px">آخر تفويلة</b><span class="tiny" style="font-weight:800;color:#5F7A70">${dayName(prev.date)} ${dmy(prev.date)}</span></div>
-      <div class="pg">
-        <div><span class="k">العداد</span><b class="v num">${money(prev.odo)} كم</b></div>
-        <div><span class="k">المسافة</span><b class="v num">${prevDist ? money(prevDist) + ' كم' : '\u2014'}</b></div>
-        <div><span class="k">المبلغ</span><b class="v num">${money(prev.total)} ج.م</b></div>
-      </div>
-    </div>` : '';
   return modal(existingAny ? 'تعديل التفويلة' : 'تفويلة جديدة', `
-      ${prevHTML}
+      <div id="fuelPrevBox">${fuelPrevHTML(iso)}</div>
       <div class="field"><label>التاريخ</label>${dateFieldHTML('date', iso, 'readonly data-act="pickDate"')}</div>
       <div class="field"><label>عدّاد العربية (كم)</label><input class="input num" type="text" inputmode="numeric" data-mk="odo" value="${odoWas ? money(odoWas) : ''}" placeholder="0"></div>
       <div class="frow2">
@@ -3005,7 +3022,9 @@ function fuelModal(kind, fill, isoIn){
         const odo = Math.round(numv(v.odo)) || 0;
         if (!amt1 && !amt2) { toast('اكتب مبلغ التفويلة'); return false; }
         const pv = fuelLastFill(date);
-        if (odo && pv && odo < pv.odo) { toast('العداد أقل من آخر تفويلة'); return false; }
+        if (odo && pv && odo < pv.odo) { toast('العداد أقل من التفويلة اللي قبلها'); return false; }
+        const nx = fuelFillDays().filter(x => x.odo && x.date > date)[0];
+        if (odo && nx && odo > nx.odo) { toast('العداد أكبر من التفويلة اللي بعدها'); return false; }
         const oldDate = fill ? (fill.date || '') : '';
         /* لو التاريخ اتغيّر: نشيل القديم الأول */
         if (oldDate && oldDate !== date) {
@@ -3141,6 +3160,7 @@ document.addEventListener('change', e => {
       if (it && iso) { it.date = iso; saveDB(); toast('اتحفظ ✓'); }
       return;
     }
+    if (el.dataset.mk === 'date' && document.getElementById('fuelPrevBox')) refreshFuelPrev(iso || '');
     if (el.dataset.mk === 'date' && document.querySelector('#fuelForm .fchips')) {
       const chips = document.querySelector('#fuelForm .fchips');
       const on = document.querySelector('#fuelForm .fchip.on');
@@ -3336,6 +3356,7 @@ document.addEventListener('click', e => {
     return fuelModal(el.dataset.k, null, iso);
   }
   if (act === 'fillToday') return fuelModal(null, null, todayISO());
+  if (act === 'fillForDay') return fuelModal(null, null, el.dataset.date || todayISO());
   if (act === 'fuelNew' || act === 'addFuel') {
     const iso = (S.draft && S.draft.date) ? S.draft.date : todayISO();
     return fuelModal(fuelFirstEmptyKind(iso), null, iso);
