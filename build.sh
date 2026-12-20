@@ -20,14 +20,10 @@ for f in ('core.js', 'hisxlsx.js', 'backup.js', 'views.js'):
 open('index.html', 'w', encoding='utf-8').write(h)
 s = open('sw.js', encoding='utf-8').read()
 s = re.sub(r"const CACHE = '[^']*';", f"const CACHE = 'masarifi-{V}';", s)
-s = re.sub(r"const CORE = \[[^\]]*\];",
-           "const CORE = ['./', 'index.html', 'b/{v}/styles.css', 'b/{v}/core.js', 'b/{v}/views.js', 'b/{v}/backup.js', 'b/{v}/hisxlsx.js', 'template.xlsx', 'manifest.webmanifest',\n"
-           "  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/splash-mark.png',\n"
-           "  'fonts/cairo-400-ar.woff2', 'fonts/cairo-400-lat.woff2', 'fonts/cairo-600-ar.woff2', 'fonts/cairo-600-lat.woff2',\n"
-           "  'fonts/cairo-700-ar.woff2', 'fonts/cairo-700-lat.woff2', 'fonts/cairo-800-ar.woff2', 'fonts/cairo-800-lat.woff2',\n"
-           "  'fonts/alex-400-ar.woff2', 'fonts/alex-400-lat.woff2', 'fonts/alex-600-ar.woff2', 'fonts/alex-600-lat.woff2',\n"
-           "  'fonts/alex-700-ar.woff2', 'fonts/alex-700-lat.woff2', 'fonts/alex-800-ar.woff2', 'fonts/alex-800-lat.woff2',\n"
-           "  'fonts/alex-900-ar.woff2', 'fonts/alex-900-lat.woff2'];".replace('{v}', V), s, count=1, flags=re.S)
+CORE = ("const CORE = ['./', 'index.html', 'b/{v}/styles.css', 'b/{v}/core.js', 'b/{v}/views.js', 'b/{v}/backup.js', 'b/{v}/hisxlsx.js', 'template.xlsx', 'manifest.webmanifest',\n"
+        "  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/splash-mark.png',\n"
+        "  'fonts/cairo-var-ar.woff2', 'fonts/cairo-var-lat.woff2'];").replace('{v}', V)
+s = re.sub(r"const CORE = \[[^\]]*\];", CORE, s, count=1, flags=re.S)
 open('sw.js', 'w', encoding='utf-8').write(s)
 open('version.json', 'w', encoding='utf-8').write('{"build": "' + V + '"}')
 print('built', V)
