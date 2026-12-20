@@ -1708,11 +1708,13 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .gas-picks.inp .gp-num{width:100%;border:0;background:transparent;text-align:center;font-family:inherit;font-size:16px;font-weight:800;color:#0F5A45;padding:0;outline:0;min-width:0}
 .gas-picks.inp .gp.on .gp-num{color:#fff}
 .gas-picks.inp .gp-num::placeholder{color:#9FB3AA;font-weight:800}
+.gas-picks.inp .gp-u{font-size:10.5px;font-weight:800;color:#8AA096;margin-top:-2px}
+.gas-picks.inp .gp.on .gp-u{color:rgba(255,255,255,.7)}
+.fp-h{font-size:12px;font-weight:800;color:#5F7A70;margin:12px 0 6px}
+.fp-odo{display:flex;align-items:center;gap:8px;margin-top:9px;background:#F2F8F4;border:1.5px solid #DCE7E1;border-radius:12px;padding:7px 11px}
+.fp-odo .fp-ol{font-size:11.5px;font-weight:800;color:#5F7A70}
+.fp-odo b{margin-inline-start:auto;font-size:14px;font-weight:800;color:#12211C}
 .gas-picks.inp .gp.on .gp-num::placeholder{color:rgba(255,255,255,.6)}
 /* زرار «ابحث عن التحديث» جوه كارت الإصدار */
 .upd-go{width:100%;margin-top:8px;padding:11px 12px;border:1.5px solid #CFE3DA;border-radius:12px;background:#fff;color:#0F5A45;font-family:inherit;font-size:13.5px;font-weight:800;cursor:pointer}
 .upd-go:active{background:#EAF3EE}
-/* كيلومترات الغاز النهاردة — رقم بيكتبه هو، مش من عدّاد أوبر */
-.card.gaskm{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 14px}
-.card.gaskm label{flex:1 1 auto;font-size:13.5px;font-weight:800;color:#0F5A45}
-.card.gaskm .input{width:120px;flex:0 0 auto;text-align:center;font-size:19px}
