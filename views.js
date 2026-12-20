@@ -4053,6 +4053,12 @@ function verCheck(manual){
   const cur = (document.querySelector('meta[name="build"]') || {}).content || '';
   updUI('busy', 6, 'بيفحص', 'بيفحص النسخة…');
   const started = Date.now();
+  /* الضغط بالإيد: بنمسح أي كاش قديم الأول عشان الجلب يبقى من النت مش من نسخة مخزّنة */
+  if (manual) {
+    try {
+      if (window.caches && caches.keys) caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).catch(() => {});
+    } catch (e) {}
+  }
   return fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(r => r.json())
     .then(j => {
@@ -4096,7 +4102,11 @@ function verCheck(manual){
           updUI('ok', 100, 'تم ✓', 'التحديث اكتمل — التطبيق هيفتح على ' + live);
           return new Promise(res => setTimeout(res, 1100));
         })
-        .then(() => { if (typeof window.masarifiCheckUpdate === 'function') return window.masarifiCheckUpdate(true); })
+        .then(() => {
+          if (typeof window.masarifiCheckUpdate === 'function') return window.masarifiCheckUpdate(true);
+          /* جوه التطبيق مفيش service worker: بنفتح index.html بلينك جديد يمنع أي نسخة مخزّنة */
+          location.replace('index.html?u=' + Date.now());
+        })
         .then(() => 'newer');
     })
     .catch(() => {

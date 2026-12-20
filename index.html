@@ -10,9 +10,9 @@
 <link rel="manifest" href="manifest.webmanifest?v=109">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=109">
 <link rel="preload" as="font" type="font/woff2" href="fonts/cairo-var-ar.woff2" crossorigin>
-<link rel="stylesheet" href="b/v287/styles.css" onerror="this.onerror=null;this.href='styles.css'">
+<link rel="stylesheet" href="b/v288/styles.css" onerror="this.onerror=null;this.href='styles.css'">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="build" content="v287">
+<meta name="build" content="v288">
 <style>
 html{background:#136F54}
 /* شاشة الفتح: خضرا بلوجو التطبيق من أول لحظة — من غير أي ملف خارجي */
@@ -28,13 +28,27 @@ html{background:#136F54}
 </script>
 <script>
 /* التسجيل يبدأ فورًا مش بعد load: عشان الكاش يتعمل حتى لو التحميل اتقطع */
-if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+/* جوه تطبيق الأندرويد مفيش service worker خالص: التطبيق بيجيب الملفات من النت بنفسه كل فتحة،
+   والكاش بتاع الـSW كان بيخلي التطبيق واقف على نسخة قديمة */
+var IN_APP = (typeof window.AndroidSave !== 'undefined');
+if (IN_APP) {
+  try {
+    caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); });
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations)
+      navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
+  } catch (e) {}
+}
+if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && !IN_APP) {
   var BUILD = (document.querySelector('meta[name="build"]') || {}).content || 'v76';
   var hadCtrl = !!navigator.serviceWorker.controller;
   var RK = 'masarifi.reloadedFor';
   var once = function (b) {
-    if (sessionStorage.getItem(RK) === b) return false;
+    var prev = sessionStorage.getItem(RK) || '';
+    var at = Number(sessionStorage.getItem(RK + '.at') || 0) || 0;
+    /* نفس النسخة مرة واحدة كل دقيقة: عشان لو الفتحة الأولى فشلت يقدر يجرّب تاني */
+    if (prev === b && (Date.now() - at) < 60000) return false;
     sessionStorage.setItem(RK, b);
+    sessionStorage.setItem(RK + '.at', String(Date.now()));
     return true;
   };
   navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -54,15 +68,14 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
       .then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })
       .then(function () { return navigator.serviceWorker.getRegistrations(); })
       .then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })
-      .then(function () { location.replace(location.pathname + '?u=' + Date.now()); });
+      .then(function () { location.replace('index.html?u=' + Date.now()); });
   };
   window.masarifiCheckUpdate = function (manual) {
     return fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (j && j.build && j.build !== BUILD) {
-          if (sessionStorage.getItem(RK) === j.build) return;
-          sessionStorage.setItem(RK, j.build);
+          if (!once(j.build)) return;
           return hardRefresh();
         }
         return navigator.serviceWorker.getRegistrations()
@@ -75,8 +88,19 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
   document.addEventListener('DOMContentLoaded', function () {
     var b = document.getElementById('verBtn');
     if (b) b.addEventListener('click', function () { window.masarifiCheckUpdate(true); });
+    var g = document.getElementById('updGo');
+    if (g) g.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (window.masarifiForceUpdate) window.masarifiForceUpdate();
+    });
   });
 }
+/* زرار «ابحث عن التحديث»: بيمسح أي كاش قديم وبيجيب النسخة اللي على الموقع */
+window.masarifiForceUpdate = function () {
+  try {
+    if (typeof window.verCheck === 'function') return window.verCheck(true);
+  } catch (e) {}
+};
 </script>
 </head>
 <body>
@@ -127,12 +151,13 @@ setTimeout(function(){ try { window.__appReady(); } catch(e){} }, 4000);
         <div class="drawer-upd" id="updCard">
           <button class="upd-main" id="verBtn" type="button" title="فحص التحديث">
             <span class="upd-top">
-              <span class="upd-t">الإصدار 1 · <span id="verBuild">v287</span></span>
+              <span class="upd-t">الإصدار 1 · <span id="verBuild">v288</span></span>
               <span class="upd-chip" id="updChip">فحص</span>
             </span>
             <span class="upd-bar"><i id="updBar"></i></span>
             <span class="upd-note" id="updNote">دوس عشان يفحص التحديث</span>
           </button>
+          <button class="upd-go" id="updGo" type="button">ابحث عن التحديث</button>
         </div>
         <div class="drawer-store" id="storeMeter"></div>
       </div>
@@ -150,10 +175,10 @@ setTimeout(function(){ try { window.__appReady(); } catch(e){} }, 4000);
 
   <div class="toast" id="toast" hidden></div>
 </div>
-<script src="b/v287/core.js"></script>
-<script src="b/v287/hisxlsx.js"></script>
-<script src="b/v287/backup.js"></script>
-<script src="b/v287/views.js"></script>
+<script src="b/v288/core.js"></script>
+<script src="b/v288/hisxlsx.js"></script>
+<script src="b/v288/backup.js"></script>
+<script src="b/v288/views.js"></script>
 <script>
 /* لو ملفات النسخة مفتحتش (نت واقف أو أول فتحة): نحمّل الملفات المدمجة بنفس الترتيب */
 (function(){

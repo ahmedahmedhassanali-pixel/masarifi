@@ -1709,3 +1709,6 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .gas-picks.inp .gp.on .gp-num{color:#fff}
 .gas-picks.inp .gp-num::placeholder{color:#9FB3AA;font-weight:800}
 .gas-picks.inp .gp.on .gp-num::placeholder{color:rgba(255,255,255,.6)}
+/* زرار «ابحث عن التحديث» جوه كارت الإصدار */
+.upd-go{width:100%;margin-top:8px;padding:11px 12px;border:1.5px solid #CFE3DA;border-radius:12px;background:#fff;color:#0F5A45;font-family:inherit;font-size:13.5px;font-weight:800;cursor:pointer}
+.upd-go:active{background:#EAF3EE}
