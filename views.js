@@ -2788,16 +2788,28 @@ function viewResult(){
 /* التفويلة الواحدة = كل تفويلات اليوم (غاز ١/غاز ٢)، والعداد بيتسجل عليها */
 const FUEL_RANGE0 = 100;            /* المتوقع قبل ما يبقى عنده بيانات: ١٠٠ كم */
 function fuelOdoOf(f){ const v = numv(f && f.odo); return (v > 0) ? v : 0; }
+/* عدّاد العربية في تاريخ معيّن من سجل الأيام — للتفويلات القديمة اللي اتسجلت قبل الخانة دي */
+function fuelOdoGuess(date){
+  const hit = (DB.days || []).filter(x => x && x.date === date && Number(x.end) > 0)[0];
+  if (hit) return Number(hit.end);
+  const e = lastEndKm(date);
+  return e === '' ? 0 : (Number(e) || 0);
+}
 /* كل تفويلة (يوم) بعدادها وإجماليها، مرتبة بالتاريخ */
 function fuelFillDays(){
   const by = {};
   (DB.fuel || []).forEach(f => {
     const d = String(f.date || ''); if (!d) return;
-    if (!by[d]) by[d] = { date: d, odo: 0, total: 0 };
+    if (!by[d]) by[d] = { date: d, odo: 0, typed: false, total: 0 };
     by[d].total += Number(f.amount) || 0;
-    const o = fuelOdoOf(f); if (o) by[d].odo = o;
+    const o = fuelOdoOf(f);
+    if (o) { by[d].odo = o; by[d].typed = true; }
   });
-  return Object.keys(by).sort().map(k => by[k]);
+  return Object.keys(by).sort().map(k => {
+    const r = by[k];
+    if (!r.odo) r.odo = fuelOdoGuess(r.date);
+    return r;
+  });
 }
 /* آخر تفويلة قبل تاريخ معيّن (أو آخر تفويلة مسجلة لو مفيش تاريخ) */
 function fuelLastFill(beforeDate){
