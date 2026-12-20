@@ -1599,6 +1599,9 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .gas-picks .gp.on .gp-n{color:#fff}
 .gas-picks .gp.on .gp-v{color:#fff}
 .fp-open{display:flex;gap:8px;margin-top:10px;align-items:stretch}
+.fp-f{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.fp-f label{font-size:11.5px;font-weight:800;color:#5F7A70;padding-inline-start:5px}
+.fp-f .fp-in{flex:0 0 auto}
 .fp-in{flex:1;min-width:0;width:100%;background:#fff;border:1.5px solid #DCE7E1;border-radius:14px;padding:10px 12px;font-family:inherit;font-size:19px;font-weight:800;color:#12211C;text-align:center;letter-spacing:.5px}
 .fp-ok{flex:0 0 auto;background:#136F54;color:#fff;border:0;border-radius:14px;padding:0 20px;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer}
 
@@ -1668,3 +1671,30 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .drawer-upd.ok .upd-note{color:#CFF3E4}
 .drawer-upd.err .upd-chip{background:#FFC9C0;color:#7A1C10}
 .drawer-upd.err .upd-note{color:#FFD9D2}
+
+/* ---------- شريط التفويلة جنب صافي الربح ---------- */
+.day-hero .hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.day-hero .hero-profit{min-width:0;flex:1 1 auto}
+.day-hero .fill-strip{margin:2px 0 0;padding:8px 10px 9px;border-top:0;border-radius:14px;
+  background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.20);
+  width:47%;max-width:186px;flex:0 0 auto;box-sizing:border-box}
+.day-hero .fs-mid{display:block}
+.day-hero .fs-lbl{display:block;font-size:10.5px;font-weight:800;color:rgba(255,255,255,.82);line-height:1.3}
+.day-hero .fs-val{display:block;margin-top:2px;line-height:1}
+.day-hero .fs-val b{font-size:21px;font-weight:800;letter-spacing:-.5px;color:#9FEBCF}
+.day-hero .fs-val i{font-style:normal;font-size:10.5px;font-weight:800;color:rgba(255,255,255,.75);margin-inline-start:3px}
+.day-hero .fs-bar-row{display:flex;align-items:center;gap:6px;margin-top:8px}
+.day-hero .fs-bar{flex:1 1 auto;height:5px;border-radius:99px;background:rgba(255,255,255,.26);overflow:hidden}
+.day-hero .fs-bar i{display:block;height:100%;border-radius:99px;background:#9FEBCF;transition:width .3s ease,background .2s ease}
+.day-hero .fs-add{padding:4px 9px;font-size:10.5px;font-weight:800;border-radius:8px;background:rgba(255,255,255,.22);color:#fff;border:0;font-family:inherit}
+/* الحالات: أخضر · أصفر · أحمر */
+.day-hero .fill-strip.low{background:rgba(255,217,138,.16);border-color:rgba(255,217,138,.45)}
+.day-hero .fill-strip.low .fs-val b{color:#FFD98A}
+.day-hero .fill-strip.low .fs-bar i{background:#FFD98A}
+.day-hero .fill-strip.over{background:rgba(255,140,120,.18);border-color:rgba(255,140,120,.50)}
+.day-hero .fill-strip.over .fs-val b{color:#FFB3A6}
+.day-hero .fill-strip.over .fs-bar i{background:#FF8C78}
+.fp-prev{display:flex;align-items:center;gap:8px;margin-top:9px;background:#F2F8F4;border:1.5px solid #DCE7E1;border-radius:12px;padding:7px 11px;flex-wrap:wrap}
+.fp-pl{font-size:11.5px;font-weight:800;color:#5F7A70}
+.fp-pv{font-size:14px;font-weight:800;color:#12211C}
+.fp-pd{margin-inline-start:auto;font-style:normal;font-size:12.5px;font-weight:800;color:#0F5A45}

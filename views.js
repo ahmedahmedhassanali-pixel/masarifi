@@ -971,11 +971,24 @@ function gasBlockHTML(iso){
     </button>`;
   }).join('');
   const cur = pick ? gasAmountOn(iso, pick) : 0;
+  /* عدّاد التفويلة: رقم بيكتبه هو عند التفويلة، مالوش علاقة بعداد أوبر */
+  const curOdo = pick ? (fuelDayFills(iso).filter(f => fuelKindOf(f) === pick).map(f => fuelOdoOf(f))[0] || 0) : 0;
   const field = pick ? `<div class="fp-open">
-      <input class="fp-in" id="fuelIn" type="text" inputmode="decimal" data-k="fuelAmount" value="${cur ? cur : ''}" placeholder="0">
+      <div class="fp-f"><label>المبلغ</label><input class="fp-in" id="fuelIn" type="text" inputmode="decimal" data-k="fuelAmount" value="${cur ? cur : ''}" placeholder="0"></div>
+      <div class="fp-f"><label>عداد التفويلة</label><input class="fp-in" id="odoIn" type="text" inputmode="numeric" data-k="fuelOdo" value="${curOdo ? money(curOdo) : ''}" placeholder="0"></div>
       <button class="fp-ok" data-act="fuelSave" type="button">تم</button>
-    </div>` : '';
+    </div>${gasPrevHTML(iso)}` : '';
   return `<div class="gas-block"><div class="gb-title">غاز وبنزين</div><div class="gas-picks">${btns}</div>${field}</div>`;
+}
+/* رقم التفويلة اللي قبلها وتاريخها — الحساب بيمشي منه */
+function gasPrevHTML(iso){
+  const pv = fuelLastFill(iso);
+  if (!pv) return `<div class="fp-prev" data-prevodo="0"><span class="fp-pl">مفيش تفويلة قبل كده</span></div>`;
+  return `<div class="fp-prev" data-prevodo="${pv.odo}">
+      <span class="fp-pl">آخر تفويلة</span>
+      <b class="num fp-pv">${dmy(pv.date)} · ${money(pv.odo)} كم</b>
+      <i class="fp-pd" id="fpDist"></i>
+    </div>`;
 }
 function paintGasFigures(){
   const iso = (S.draft && S.draft.date) || todayISO();
@@ -1010,15 +1023,19 @@ function viewToday(){
     ${backupReminderHTML()}
     ${S.viewBack ? `<div class="view-back"><button class="vb-back" data-act="viewBack" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg><span>رجوع</span></button><span class="vb-date num">${dmy(S.draft.date)} · ${dayName(S.draft.date)}</span><span class="vb-sp"></span></div>` : ''}
     <div class="big-card day-hero">
-      <div class="k">صافي ربح اليوم</div>
-      <div class="v"><span class="num">${money(c2.profit)}</span> <span class="egp">ج.م</span></div>
+      <div class="hero-top">
+        <div class="hero-profit">
+          <div class="k">صافي ربح اليوم</div>
+          <div class="v"><span class="num">${money(c2.profit)}</span> <span class="egp">ج.م</span></div>
+        </div>
+        ${fuelRangeHTML()}
+      </div>
       <div class="hero-grid">
         <div class="hc"><span>الكيلومترات</span><b class="num" id="cKm">${money(c2.km)}</b></div>
         <div class="hc"><span>إجمالي أوبر</span><b class="num" id="cUber">${money(d.uber||0)}</b></div>
         <div class="hc"><span>صيانة وزيوت</span><b class="num" id="cMaint">${money(c2.maintTotal)}</b></div>
       </div>
       ${gasFiguresHTML(S.draft.date || todayISO())}
-      ${fuelRangeHTML()}
     </div>
 
     <div class="card">
@@ -2842,34 +2859,43 @@ function fuelOdoNow(){
   if (S.draft && S.draft.date === t && numv(S.draft.end) > 0) return numv(S.draft.end);
   return odoFromLog();
 }
-/* المسافة من آخر تفويلة على المتوقع */
+/* التفويلة بعدادها لوحدها: الرقم اللي بيتكتب عند كل تفويلة، مالوش علاقة بعداد أوبر ولا بسجل الأيام */
 function fuelRangeState(){
-  const last = fuelLastFill();
-  const now = fuelOdoNow();
-  if (!last || !last.odo || !now) return null;
-  const expected = fuelExpected() || FUEL_RANGE0;
-  const km = Math.max(0, Math.round(now - last.odo));
-  return { last: last, now: now, km: km, expected: expected, left: Math.max(0, expected - km) };
+  /* آخر تفويلة لازم رقمها هو اللي كتبه، واللي قبلها بيتحسب منها الرقم */
+  const all = fuelFillDays().filter(x => x.odo);
+  if (all.length < 2) return null;
+  const last = all[all.length - 1], before = all[all.length - 2];
+  if (!last.typed) return null;
+  const km = Math.max(0, Math.round(last.odo - before.odo));
+  /* المتوقع = متوسط مسافات التفويلات اللي قبل الأخيرة؛ وأول مرة ١٠٠ كم */
+  const hist = all.slice(0, -1), gaps = [];
+  for (let i = 1; i < hist.length; i++) {
+    const g = hist[i].odo - hist[i-1].odo;
+    if (g > 0 && g < 800) gaps.push(g);
+  }
+  const expected = gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : FUEL_RANGE0;
+  return { last: last, before: before, km: km, expected: expected };
 }
-/* الشريط اللي في كارت أوبر */
+/* الشريط اللي في كارت أوبر: فاضل كام كم للتفويلة، واللون بيقول حالته */
 function fuelRangeHTML(){
   const st = fuelRangeState();
   if (!st) return '';
-  const pct = Math.max(0, Math.min(100, Math.round(st.km / st.expected * 100)));
-  const hot = st.km >= st.expected - 20;
-  const chip = hot ? (st.left > 0 ? 'فاضل ' + money(st.left) + ' كم وتفوّل' : 'فوّل') : '';
-  return `<div class="fill-strip">
+  const expected = st.expected || 100;
+  const left = Math.round((expected - st.km) * 10) / 10;      /* بالسالب لو عدّى المتوقع */
+  const pct = Math.max(0, Math.min(100, Math.round(st.km / expected * 100)));
+  const kind = left < 0 ? 'over' : (left <= 20 ? 'low' : 'ok');
+  const num = left < 0 ? '\u2212' + money(Math.abs(left)) : money(left);
+  return `<div class="fill-strip ${kind}">
       <div class="fs-mid">
-        <span class="fs-line"><span>مشيت</span><b class="num">${money(st.km)}</b><span>من ${money(st.expected)} كم</span></span>
-        ${chip ? `<span class="fs-chip">${chip}</span>` : ''}
+        <span class="fs-lbl">فاضل للتفويلة</span>
+        <span class="fs-val"><b class="num">${num}</b><i>كم</i></span>
       </div>
       <div class="fs-bar-row">
-        <span class="fs-bar"><i class="${hot ? 'hot' : ''}" style="width:${pct}%"></i></span>
-        <button class="fs-add" type="button" data-act="fillToday">تفويلة جديدة</button>
+        <span class="fs-bar"><i style="width:${pct}%"></i></span>
+        <button class="fs-add" type="button" data-act="fillToday">تفويلة</button>
       </div>
     </div>`;
 }
-
 
 /* كارت «آخر تفويلة» اللي جوه شيت التفويلة — بيتغيّر مع التاريخ */
 function fuelPrevHTML(iso){
@@ -3007,7 +3033,7 @@ function fuelModal(kind, fill, isoIn){
   return modal(existingAny ? 'تعديل التفويلة' : 'تفويلة جديدة', `
       <div id="fuelPrevBox">${fuelPrevHTML(iso)}</div>
       <div class="field"><label>التاريخ</label>${dateFieldHTML('date', iso, 'readonly data-act="pickDate"')}</div>
-      <div class="field"><label>عدّاد العربية (كم)</label><input class="input num" type="text" inputmode="numeric" data-mk="odo" value="${odoWas ? money(odoWas) : ''}" placeholder="0"></div>
+      <div class="field"><label>عداد التفويلة (كم)</label><input class="input num" type="text" inputmode="numeric" data-mk="odo" value="${odoWas ? money(odoWas) : ''}" placeholder="0"></div>
       <div class="frow2">
         <div class="field"><label>غاز ١ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="gas1" value="${g1 ? esc(g1.amount) : ''}" placeholder="0"></div>
         <div class="field"><label>غاز ٢ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="gas2" value="${g2 ? esc(g2.amount) : ''}" placeholder="0"></div>
@@ -3199,8 +3225,18 @@ document.addEventListener('input', e => {
   const k = e.target.dataset.k;
   if (!k || !S.draft) return;
   if (k === 'fuelAmount') {
-    S.fuelPend = { date: S.draft.date || todayISO(), kind: S.fuelPick || 'gas1', amount: e.target.value };
+    S.fuelPend = { date: S.draft.date || todayISO(), kind: S.fuelPick || 'gas1', amount: e.target.value, odo: (S.fuelPend && S.fuelPend.odo) || '' };
     paintGasFigures();
+    return;
+  }
+  if (k === 'fuelOdo') {
+    S.fuelPend = { date: S.draft.date || todayISO(), kind: S.fuelPick || 'gas1', amount: (S.fuelPend && S.fuelPend.amount) || '', odo: e.target.value };
+    const box = document.querySelector('.fp-prev'), out = document.getElementById('fpDist');
+    if (box && out) {
+      const prev = Number(box.getAttribute('data-prevodo')) || 0;
+      const v = Math.round(numv(e.target.value)) || 0;
+      out.textContent = (prev && v > prev) ? ('المسافة ' + money(v - prev) + ' كم') : '';
+    }
     return;
   }
   if (k === 'date' && e.target.classList && e.target.classList.contains('df-in')) {
@@ -3333,10 +3369,14 @@ document.addEventListener('click', e => {
     const k = S.fuelPick;
     if (!k) return;
     const inp = document.getElementById('fuelIn');
+    const oin = document.getElementById('odoIn');
     const amt = numv(inp ? inp.value : 0) || 0;
+    const odo = Math.round(numv(oin ? oin.value : 0)) || 0;
     /* صف واحد لكل نوع في اليوم — بيتستبدل مش بيتكرر */
+    const oldOdo = fuelDayFills(iso).map(f => fuelOdoOf(f)).filter(v => v > 0)[0] || 0;
     DB.fuel = (DB.fuel || []).filter(f => !((f.date || '') === iso && fuelKindOf(f) === k));
-    if (amt > 0) DB.fuel.push({ id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: iso, amount: amt, kind: k });
+    if (amt > 0) DB.fuel.push({ id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: iso, amount: amt, kind: k, odo: odo || oldOdo });
+    else if (odo && odo !== oldOdo) DB.fuel.forEach(f => { if ((f.date || '') === iso && fuelKindOf(f) === k) f.odo = odo; });
     saveDB();
     S.fuelPick = '';
     S.fuelPend = null;
