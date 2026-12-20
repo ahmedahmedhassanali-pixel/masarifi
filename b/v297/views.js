@@ -248,7 +248,7 @@ function purchSheet(id){
     <div class="pg-sum"><span>الإجمالي</span><b class="num" data-purch-sum>${money(tot)} ج.م</b></div>
     <div class="pg-list">
       ${rows.length ? rows.map(it => `<div class="pg-row">
-        <span class="pg-d">${it.date ? dmy(it.date) : 'بدون تاريخ'}</span>
+        <span class="pg-mid"><span class="pg-d">${esc(it.name || purchNameOf(v0) || 'مشتريات')}</span><span class="pg-s num">${it.date ? dmy(it.date) : 'بدون تاريخ'}</span></span>
         <b class="num">${money(it.amount)}</b>
         <button class="iact sm" data-act="editPurchEntry" data-id="${v0.id}" data-sid="${it.id}" aria-label="تعديل">${IC_EDIT}</button>
         <button class="iact sm del" data-act="delPurchEntry" data-id="${v0.id}" data-sid="${it.id}" aria-label="حذف">${IC_TRASH}</button>
@@ -3637,19 +3637,21 @@ document.addEventListener('click', e => {
     const vId = el.dataset.id || '';
     const v0 = vId ? DB.variable.find(x => x.id === vId) : null;
     return modal('مبلغ جديد', `
-      <div class="field"><label>المبلغ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="amount" placeholder="0" autofocus></div>`,
+      <div class="field"><label>المبلغ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="amount" placeholder="0" autofocus></div>
+      <div class="field" style="margin-bottom:0"><label>الاسم (اختياري)</label><input class="input" data-mk="name" placeholder="${esc(v0 ? purchNameOf(v0) : 'مشتريات')}"></div>`,
       v => {
         const amt = Number(String(v.amount || '').replace(/[^\d.]/g, '')) || 0;
         if (!amt) { toast('اكتب المبلغ'); return false; }
+        const nm = String(v.name || '').trim();
         if (v0) {
           if (!Array.isArray(v0.items)) v0.items = [];
-          v0.items.push({ id: uid('s'), name: v0.name, amount: amt, date: todayISO() });
+          v0.items.push({ id: uid('s'), name: nm || v0.name, amount: amt, date: todayISO() });
           v0.date = todayISO();
         } else {
           let h = purchHolderItem();
           if (!h) { h = { id: uid('v'), name: 'مشتريات', purch: true, amount: 0, ord: nextVarOrd(), date: todayISO(), items: [] }; DB.variable.push(h); }
           if (!Array.isArray(h.items)) h.items = [];
-          h.items.push({ id: uid('s'), name: purchNameOf(h) || 'مشتريات', amount: amt, date: todayISO() });
+          h.items.push({ id: uid('s'), name: nm || purchNameOf(h) || 'مشتريات', amount: amt, date: todayISO() });
           h.date = todayISO();
         }
         saveDB(); toast('تمت الإضافة ✓'); render();
@@ -3672,8 +3674,9 @@ document.addEventListener('click', e => {
     if (!s0) return;
     return modal('تعديل مشتريات', `
       <div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(s0.amount)}"></div>
+      <div class="field"><label>الاسم</label><input class="input" data-mk="name" value="${esc(s0.name || purchNameOf(v0) || 'مشتريات')}"></div>
       <div class="field" style="margin-bottom:0"><label>التاريخ</label>${dateFieldHTML('date', s0.date || todayISO())}</div>`,
-      v => { s0.amount = Number(v.amount) || 0; if (v.date) s0.date = v.date; saveDB(); toast('تم التعديل ✓'); render();
+      v => { s0.amount = Number(v.amount) || 0; s0.name = String(v.name || '').trim() || s0.name; if (v.date) s0.date = v.date; saveDB(); toast('تم التعديل ✓'); render();
         setTimeout(() => purchSheet(v0.id), 40); return false; },
       'حفظ',
       () => { v0.items = (v0.items || []).filter(x => x.id !== s0.id); saveDB(); toast('تم الحذف'); render(); });
