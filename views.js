@@ -65,29 +65,46 @@ function atRoot(){
   if (S.seg && routeNow() === 'expenses') return false;
   return routeNow() === 'result';
 }
-function armBack(){ if (BACK_ARMED) return; try { history.pushState({ back:1 }, ''); BACK_ARMED = true; } catch(e){} }
-function dropBackArm(){ if (!BACK_ARMED) return; BACK_ARMED = false; SELF_POP++; try { history.back(); } catch(e){} }
+/* مفيش خطوة محجوزة في الهيستوري للشيتات. ضغطة الرجوع وهي فيه شيت بتقفل الشيتات كلها،
+   وبعدها بنرجّع نفس الشاشة للهيستوري (absorbBack) عشان الضغطة ما تاكلش شاشة كاملة. */
+/* مفيش أي خطوة زيادة في الهيستوري للشيتات — كل خطوة زيادة كانت بتخلي الرجوع يمشي شاشة شاشة.
+   الشيت المفتوح بيتسجل عليه الشاشة اللي اتفتح منها (SHEET_SCREEN)، وأول رجوع بيقفل الشيتات
+   كلها ويرجّع نفس الشاشة للهيستوري، فالضغطة ما بتاكلش شاشة والشاشات ما بتتكررش. */
+let SHEET_SCREEN = '';
+function armBack(){ BACK_ARMED = true; SHEET_SCREEN = location.hash || '#/result'; }
+function dropBackArm(){ BACK_ARMED = false; SHEET_SCREEN = ''; }
+function absorbBack(){
+  try { history.pushState(null, '', SHEET_SCREEN || location.hash || '#/result'); } catch(e){}
+  SHEET_SCREEN = '';
+}
 function syncBackGuard(){
   /* خطوة الهيستوري المحجوزة بقت للشيتات والدرج بس — الشاشات بقت بخطوات حقيقية */
   if (!document.querySelector('#app .drawer-wrap:not(#drawer)') && drawer.hidden) BACK_ARMED = false;
 }
 function sheetHistoryPush(){ armBack(); }
 function sheetHistoryPop(){ dropBackArm(); }
+/* كل الشيتات المفتوحة بتتقفل مرة واحدة — مش شيت ورا شيت */
+function closeAllSheets(){
+  const all = document.querySelectorAll('#app .drawer-wrap:not(#drawer)');
+  if (!all.length) return false;
+  all.forEach(n => n.remove());
+  if (typeof syncSheetLock === 'function') syncSheetLock();
+  if (typeof syncBackGuard === 'function') syncBackGuard();
+  return true;
+}
 function closeModal(fromBack, restore){
   const m = document.getElementById('modalWrap');
   if (!m) { if (!fromBack) dropBackArm(); return; }
-  /* الرجوع للشيت اللي تحت بيحصل بس لما هو يدوس «إلغاء» أو ✕ — مش لما الكود بيقفل شيت عشان يفتح غيره */
+  /* «إلغاء» على تأكيد حذف بيرجّع الشيت اللي تحته. أي شيت تاني: يتقفل هو وكل اللي فوقه */
   const snap = restore ? (m._snap && m._snap.parent) : null;
-  if (snap && !fromBack) {
-    /* «إلغاء» بيرجّع الشيت اللي تحته — مبيخرجش من الشاشة */
-    m.remove();
-    if (snap.confirmYes) confirmSheet(snap.title, snap.confirmYes);
-    else modal(snap.title, snap.html, snap.onSave, snap.saveLabel, snap.onDelete, snap.headBtn);
+  if (m._confirm && snap && !fromBack) {
+    closeAllSheets();
+    confirmSheet(snap.title, snap.confirmYes);
     const nw = document.getElementById('modalWrap');
     if (nw) nw._snap = snap;
     return;
   }
-  m.remove();
+  closeAllSheets();
   if (!fromBack) dropBackArm();
 }
 /* استبدال شاشة بشاشة: بنشيل القديمة من غير history.back() عشان الـpopstate ميقفلش الجديدة */
@@ -111,10 +128,12 @@ function closeTopSheet(){
   return true;
 }
 window.addEventListener('popstate', function(){
-  if (SELF_POP > 0) { SELF_POP--; return; }
+  /* كل رجوع بيصفّي الشاشة على حالتها الحالية: الشيتات كلها تتقفل، والدرج يتقفل، وبعدها الشاشة اللي في اللينك.
+     مفيش عدّاد «رجوع أنا عملته» — كان بيعلّق الزرار لو حصل رجوع من غير حدث. */
+  if (SELF_POP > 0) SELF_POP--;
   BACK_ARMED = false;
-  if (document.querySelector('#app .drawer-wrap:not(#drawer)')) { closeTopSheet(); return; }
-  if (!drawer.hidden) { closeDrawer(true); return; }
+  if (document.querySelector('#app .drawer-wrap:not(#drawer)')) { closeAllSheets(); absorbBack(); return; }
+  if (!drawer.hidden) { closeDrawer(true); absorbBack(); return; }
   if (S.seg && routeNow() === 'expenses') S.seg = null;
   /* الهيستوري رجّع اللينك للشاشة اللي قبلها — نرسمها زي ما هي */
   render();
@@ -141,8 +160,9 @@ function modal(title, html, onSave, saveLabel, onDelete, headBtn){
   wrap._onDelete = onDelete || null;
   wrap._title = String(title || '');
   wrap._pushed = hadSheet ? prevPushed : true;
-  /* الشيت اللي فتحناه فوق شيت تاني: بنحفظ اللي تحته عشان «إلغاء» يرجّعه مش يخرج برّه */
-  wrap._snap = { title: String(title || ''), html, onSave, saveLabel, onDelete, headBtn, parent: hadSheet ? prevSnap : null };
+  /* بنحفظ الشيت اللي تحت بس لما يكون تأكيد حذف — عشان «إلغاء» يرجّعه. غير كده الشيتات بتتقفل كلها مرة واحدة */
+  const keepParent = hadSheet && !!(prev && prev._confirm) ? prevSnap : null;
+  wrap._snap = { title: String(title || ''), html, onSave, saveLabel, onDelete, headBtn, parent: keepParent };
   if (!hadSheet) sheetHistoryPush();
 }
 function confirmSheet(title, yes){
@@ -162,6 +182,7 @@ function confirmSheet(title, yes){
     </div>`;
   document.getElementById('app').appendChild(wrap);
   wrap._onSave = () => { closeModal(); yes(); };
+  wrap._confirm = true;
   wrap._snap = { title: String(title || ''), html: wrap.innerHTML, confirmYes: yes, parent: hadSheet ? prevSnap0 : null };
   if (!hadSheet) sheetHistoryPush();
 }
@@ -4194,6 +4215,9 @@ function boot(){
   window.addEventListener('hashchange', function(){ BACK_ARMED = false; render(); });
   /* الرئيسية هي النتيجة: أي شاشة قديمة محفوظة في اللينك من آخر مرة تتشال وقت الفتح */
   try { if (location.hash && location.hash !== '#/result') history.replaceState(null, '', '#/result'); } catch(e){}
+  /* خطوة احتياطية واحدة وقت الفتح: عشان الرجوع والشيت مفتوح يقفل الشيت بدل ما يخرج من التطبيق.
+     الشيتات نفسها مش بتضيف أي خطوة، فالشاشات ما بتتكررش في الهيستوري. */
+  try { if (!history.state || !history.state.appRoot) history.pushState({ appRoot:1 }, '', '#/result'); } catch(e){}
   render();
   /* شاشة الفتح بتتشال أول ما التطبيق يرسم — باللوجو مش بشاشة بيضا */
   try { if (window.__appReady) requestAnimationFrame(function(){ window.__appReady(); }); } catch(e){}
