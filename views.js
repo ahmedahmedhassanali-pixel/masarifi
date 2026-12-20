@@ -955,7 +955,7 @@ function gasFiguresHTML(iso, pend){
   /* شاشة اليوم بأرقام اليوم نفسه بس — الرصيد المتراكم مش بيتعرض هنا */
   const left = Math.round(((Number(c.fuel) || 0) - paid) * 100) / 100;
   return `<div class="gas-figs">
-    <span class="gf"><i>تكلفة الغاز والبنزين</i><b class="num" id="gFigCost">${money(c.fuel)}</b></span>
+    <span class="gf"><i>تكلفة الغاز</i><b class="num" id="gFigCost">${money(c.fuel)}</b></span>
     <span class="gf"><i>المدفوع</i><b class="num" id="gFigPaid">${money(paid)}</b></span>
     <span class="gf"><i>الباقي</i><b class="num${left < 0 ? ' neg' : ''}" id="gFigLeft">${money(left)}</b></span>
   </div>`;
