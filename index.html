@@ -10,9 +10,9 @@
 <link rel="manifest" href="manifest.webmanifest?v=109">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=109">
 <link rel="preload" as="font" type="font/woff2" href="fonts/cairo-var-ar.woff2" crossorigin>
-<link rel="stylesheet" href="b/v279/styles.css" onerror="this.onerror=null;this.href='styles.css'">
+<link rel="stylesheet" href="b/v280/styles.css" onerror="this.onerror=null;this.href='styles.css'">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="build" content="v279">
+<meta name="build" content="v280">
 <style>
 html{background:#136F54}
 /* شاشة الفتح: خضرا بلوجو التطبيق من أول لحظة — من غير أي ملف خارجي */
@@ -124,17 +124,22 @@ setTimeout(function(){ try { window.__appReady(); } catch(e){} }, 4000);
     <aside class="drawer">
       <div class="drawer-head">
         <div class="drawer-title">مصاريفي وأوبر</div>
-        <button class="drawer-ver" id="verBtn" type="button" title="تحديث">الإصدار 1 · <span id="verBuild">v279</span> · تحديث</button>
+        <div class="drawer-upd" id="updCard">
+          <button class="upd-main" id="verBtn" type="button" title="فحص التحديث">
+            <span class="upd-top">
+              <span class="upd-t">الإصدار 1 · <span id="verBuild">v280</span></span>
+              <span class="upd-chip" id="updChip">فحص</span>
+            </span>
+            <span class="upd-bar"><i id="updBar"></i></span>
+            <span class="upd-note" id="updNote">دوس عشان يفحص التحديث</span>
+          </button>
+        </div>
         <div class="drawer-store" id="storeMeter"></div>
       </div>
       <button class="drawer-period" type="button" data-act="openMonths">
         <span class="dp-l">الشهر</span>
         <span class="dp-v" id="drawerPeriod">—</span>
         <em>‹</em>
-      </button>
-      <button class="drawer-item ver-check" type="button" data-act="verCheck">
-        <span>النسخة</span>
-        <em id="verState">بيفحص…</em>
       </button>
       <a class="drawer-item nav" href="#/result" data-nav="result"><span>النتيجة</span><em>‹</em></a>
       <a class="drawer-item nav" href="#/maint" data-nav="maint"><span>الصيانة والزيوت</span><em>‹</em></a>
@@ -145,10 +150,10 @@ setTimeout(function(){ try { window.__appReady(); } catch(e){} }, 4000);
 
   <div class="toast" id="toast" hidden></div>
 </div>
-<script src="b/v279/core.js"></script>
-<script src="b/v279/hisxlsx.js"></script>
-<script src="b/v279/backup.js"></script>
-<script src="b/v279/views.js"></script>
+<script src="b/v280/core.js"></script>
+<script src="b/v280/hisxlsx.js"></script>
+<script src="b/v280/backup.js"></script>
+<script src="b/v280/views.js"></script>
 <script>
 /* لو ملفات النسخة مفتحتش (نت واقف أو أول فتحة): نحمّل الملفات المدمجة بنفس الترتيب */
 (function(){

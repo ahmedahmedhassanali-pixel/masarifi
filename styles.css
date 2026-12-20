@@ -1653,3 +1653,18 @@ select.input{appearance:none;-webkit-appearance:none;background-image:linear-gra
   font-weight:800;color:#0F5A45;cursor:pointer;line-height:1.2}
 .day-row .fill-chip svg{width:12px;height:12px;flex:0 0 12px}
 .day-row .fill-chip:active{background:var(--green-lt)}
+
+/* ---------- فحص التحديث في الشريط الجانبي ---------- */
+.drawer-upd{margin:8px 0 4px}
+.upd-main{display:block;width:100%;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.20);
+  border-radius:14px;padding:10px 12px;font-family:inherit;text-align:right;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.upd-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.upd-t{font-size:12.5px;font-weight:800;color:rgba(255,255,255,.96);letter-spacing:.2px}
+.upd-chip{font-size:11px;font-weight:800;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.18);color:#fff}
+.upd-bar{display:block;height:6px;border-radius:99px;background:rgba(255,255,255,.20);margin:9px 0 7px;overflow:hidden}
+.upd-bar i{display:block;height:100%;width:0;border-radius:99px;background:#9FEBCF;transition:width .35s ease}
+.upd-note{display:block;font-size:11.5px;font-weight:700;color:rgba(255,255,255,.80);line-height:1.35;min-height:16px}
+.drawer-upd.ok .upd-chip{background:#9FEBCF;color:#0E5741}
+.drawer-upd.ok .upd-note{color:#CFF3E4}
+.drawer-upd.err .upd-chip{background:#FFC9C0;color:#7A1C10}
+.drawer-upd.err .upd-note{color:#FFD9D2}

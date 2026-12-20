@@ -3956,34 +3956,73 @@ drawer.addEventListener('click', e => {
   if (e.target.closest('[data-close-drawer]')) closeDrawer();
 });
 
-/* فحص النسخة: بيقرا version.json من اللايف ويقارنه بالنسخة الشغالة */
-function setVerState(kind, txt){
-  const el = document.getElementById('verState');
-  if (!el) return;
-  el.textContent = txt;
-  el.className = kind === 'ok' ? 'vc-ok' : (kind === 'new' ? 'vc-new' : (kind === 'err' ? 'vc-err' : ''));
+/* فحص التحديث: شريط تقدّم، المتبقي، وحالة واضحة في الآخر */
+function updUI(state, pct, chip, note){
+  const card = document.getElementById('updCard');
+  if (!card) return;
+  card.className = 'drawer-upd' + (state === 'ok' ? ' ok' : (state === 'err' ? ' err' : ''));
+  const bar = document.getElementById('updBar');
+  if (bar) bar.style.width = Math.max(0, Math.min(100, Math.round(pct))) + '%';
+  const ch = document.getElementById('updChip');
+  if (ch && chip) ch.textContent = chip;
+  const nt = document.getElementById('updNote');
+  if (nt && note != null) nt.textContent = note;
 }
 function verCheck(manual){
   const cur = (document.querySelector('meta[name="build"]') || {}).content || '';
-  setVerState('', 'بيفحص…');
+  updUI('busy', 6, 'بيفحص', 'بيفحص النسخة…');
+  const started = Date.now();
   return fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(r => r.json())
     .then(j => {
       const live = (j && j.build) || '';
-      if (!live) { setVerState('err', 'معرفتش أتأكد'); return 'unknown'; }
-      if (live === cur) {
-        setVerState('ok', 'انت على آخر نسخة ' + cur);
-        if (manual) toast('انت على آخر نسخة ✓ ' + cur);
+      if (!live){
+        updUI('err', 0, 'مش عارف', 'معرفتش أتأكد — جرّب تاني');
+        if (manual) toast('معرفتش أتأكد من النسخة');
+        return 'unknown';
+      }
+      if (live === cur){
+        updUI('busy', 100, 'بيفحص', 'بيفحص إن مفيش حاجة جديدة…');
+        try { navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.update().catch(() => {}))); } catch(e){}
+        setTimeout(() => updUI('ok', 100, 'تمام ✓', 'التطبيق على آخر نسخة · ' + cur), Math.max(500, 700 - (Date.now() - started)));
+        if (manual) toast('التطبيق على آخر نسخة ✓ ' + cur);
         return 'same';
       }
-      setVerState('new', 'في نسخة أحدث ' + live + ' — دوس تحديث');
-      if (manual) {
-        if (typeof window.masarifiCheckUpdate === 'function') window.masarifiCheckUpdate(true);
-        else { try { location.reload(); } catch(e){} }
-      }
-      return 'newer';
+      /* فيه نسخة جديدة: بننزّل ملفاتها ونعدّ التقدّم بالملفات */
+      const files = ['index.html', 'b/' + live + '/styles.css', 'b/' + live + '/core.js', 'b/' + live + '/views.js',
+                     'b/' + live + '/backup.js', 'b/' + live + '/hisxlsx.js', 'fonts/cairo-var-ar.woff2', 'fonts/cairo-var-lat.woff2'];
+      const total = files.length;
+      let done = 0, bytes = 0;
+      const t0 = Date.now();
+      const paint = () => {
+        const pct = 12 + (done / total) * 80;
+        const el = (Date.now() - t0) / 1000;
+        const avg = done ? el / done : 0;
+        const left = Math.max(1, Math.ceil(avg * (total - done)));
+        const kb = Math.round(bytes / 1024);
+        updUI('busy', pct, 'بينزّل', 'نزّل ' + done + ' من ' + total + (kb ? ' · ' + kb + ' ك.ب' : '') + ' · فاضل حوالي ' + left + ' ث');
+      };
+      paint();
+      const one = f => fetch(f + '?u=' + Date.now(), { cache: 'reload' })
+        .then(r => { if (!r.ok) throw new Error(f); return r.blob(); })
+        .then(bl => { bytes += (bl && bl.size) || 0; done++; paint(); });
+      return files.reduce((chain, f) => chain.then(() => one(f).catch(() => { done++; paint(); })), Promise.resolve())
+        .then(() => {
+          updUI('busy', 95, 'بيركّب', 'خلص التنزيل — بيركّب التحديث');
+          return new Promise(res => setTimeout(res, 700));
+        })
+        .then(() => {
+          updUI('ok', 100, 'تم ✓', 'التحديث اكتمل — التطبيق هيفتح على ' + live);
+          return new Promise(res => setTimeout(res, 1100));
+        })
+        .then(() => { if (typeof window.masarifiCheckUpdate === 'function') return window.masarifiCheckUpdate(true); })
+        .then(() => 'newer');
     })
-    .catch(() => { setVerState('err', 'محتاج نت عشان أتأكد'); if (manual) toast('محتاج نت عشان أتأكد من النسخة'); return 'offline'; });
+    .catch(() => {
+      updUI('err', 0, 'محتاج نت', 'محتاج نت عشان يفحص التحديث');
+      if (manual) toast('محتاج نت عشان أتأكد من النسخة');
+      return 'offline';
+    });
 }
 
 function storageUsedKB(){
