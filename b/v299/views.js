@@ -148,11 +148,11 @@ function modal(title, html, onSave, saveLabel, onDelete, headBtn){
   wrap.innerHTML = `
     <div class="drawer-bg"></div>
     <div class="sheet">
-      <div class="sheet-h"><span>${esc(title)}</span>${headBtn || ''}${onDelete ? `<button class="sheet-trash" data-act="modalDelete" aria-label="مسح البند">${IC_TRASH}</button>` : ''}<button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button></div>
+      <div class="sheet-h"><span>${esc(title)}</span>${headBtn || ''}<button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button></div>
       <div class="sheet-b">${html}</div>
-      ${(onSave === false) ? '' : `<div class="btn-row" style="margin-top:6px">
-        <button class="btn" data-act="modalSave">${esc(saveLabel||'حفظ')}</button>
-        <button class="btn ghost" data-act="closeModal">إلغاء</button>
+      ${(onSave === false && !onDelete) ? '' : `<div class="btn-row" style="margin-top:6px">
+        ${onSave === false ? '' : `<button class="btn" data-act="modalSave">${esc(saveLabel||'حفظ')}</button>`}
+        ${onDelete ? `<button class="btn ghost del-btn" data-act="modalDelete">حذف</button>` : `<button class="btn ghost" data-act="closeModal">إلغاء</button>`}
       </div>`}
     </div>`;
   document.getElementById('app').appendChild(wrap);
@@ -258,8 +258,9 @@ function purchGroupSheet(){
 function purchSheet(id){
   const v0 = DB.variable.find(x => x.id === id);
   if (!v0) return;
+  const isPurch = inPurchCard(v0);      /* المشتريات بس اللي ليها بنود فرعية — الباقي مبلغ واحد */
   if (!Array.isArray(v0.items)) v0.items = [];
-  if (Number(v0.amount)) {            /* المبلغ القديم يتحوّل مرة واحدة بتاريخه — مفيش فلوس بتضيع */
+  if (isPurch && Number(v0.amount)) {   /* المبلغ القديم يتحوّل مرة واحدة بتاريخه — مفيش فلوس بتضيع */
     v0.items.push({ id: uid('s'), name: v0.name, amount: Number(v0.amount), date: v0.date || todayISO() });
     v0.amount = 0; saveDB();
   }
@@ -268,19 +269,40 @@ function purchSheet(id){
   modal((v0.purch ? 'مشتريات · ' : '') + v0.name, `
     <div class="pg-sum"><span>الإجمالي</span><b class="num" data-purch-sum>${money(tot)} ج.م</b></div>
     <div class="pg-list">
-      ${rows.length ? rows.map(it => `<div class="pg-row">
-        <span class="pg-mid"><span class="pg-d">${esc(it.name || purchNameOf(v0) || 'مشتريات')}</span><span class="pg-s num">${it.date ? dmy(it.date) : 'بدون تاريخ'}</span></span>
+      ${rows.length ? rows.map(it => `<div class="pg-row tap-row" data-act="editPurchEntry" data-id="${v0.id}" data-sid="${it.id}">
+        <span class="pg-mid">${isPurch ? `<span class="pg-d">${esc(it.name || purchNameOf(v0) || 'مشتريات')}</span>` : ''}<span class="pg-s num">${it.date ? dmy(it.date) : 'بدون تاريخ'}</span></span>
         <b class="num">${money(it.amount)}</b>
-        <button class="iact sm" data-act="editPurchEntry" data-id="${v0.id}" data-sid="${it.id}" aria-label="تعديل">${IC_EDIT}</button>
-        <button class="iact sm del" data-act="delPurchEntry" data-id="${v0.id}" data-sid="${it.id}" aria-label="حذف">${IC_TRASH}</button>
-      </div>`).join('') : '<div class="empty">لسه مفيش مشتريات مسجلة</div>'}
+      </div>`).join('') : (isPurch ? '<div class="empty">لسه مفيش مشتريات مسجلة</div>' : '')}
     </div>
     `,
     false, '',
     () => { DB.variable = DB.variable.filter(x => x.id !== v0.id); saveDB(); toast('تم الحذف'); render(); },
-    `<button class="sheet-add" data-act="addPurchAmount" data-id="${v0.id}" aria-label="مبلغ جديد">+</button><button class="sheet-edit" data-act="editVar" data-id="${v0.id}" aria-label="تعديل الاسم والأيقونة">${IC_PENCIL}</button>`);
+    `<button class="sheet-add" data-act="addPurchAmount" data-id="${v0.id}" aria-label="مبلغ جديد">+</button>`);
   const mw = document.getElementById('modalWrap');
   if (mw) mw._baseTotal = tot;   /* أساس الإجمالي عشان الكتابة تتحسب على طول */
+  /* التعديل بالضغط على اسم البند من جوه الشيت — بدل علامة القلم */
+  tapTitleToEdit(mw, 'editVar', v0.id);
+}
+/* شيت تعديل بند: «إلغاء» بتتشال (✕ فوق بتقفل)، وزرار المسح بينزل تحت جنب «حفظ» */
+function dropCancelBtn(w, delLabel){
+  const cancel = w && w.querySelector('.btn-row [data-act="closeModal"]');
+  if (cancel) cancel.remove();
+  const head = w && w.querySelector('.sheet-h [data-act="modalDelete"]');
+  const row = w && w.querySelector('.btn-row');
+  if (!head || !row) return;
+  head.remove();
+  const b = document.createElement('button');
+  b.className = 'btn ghost del-btn';
+  b.setAttribute('data-act', 'modalDelete');
+  b.textContent = delLabel || 'مسح البند';
+  row.appendChild(b);
+}
+function tapTitleToEdit(w, act, id){
+  const t = w && w.querySelector('.sheet-h > span');
+  if (!t) return;
+  t.setAttribute('data-act', act);
+  t.setAttribute('data-id', id);
+  t.classList.add('sheet-title-tap');
 }
 function modalValues(w){ const o = {};
   w.querySelectorAll('[data-mk]').forEach(el => {
@@ -447,12 +469,11 @@ function openMonthsSheet(){
       <div class="sheet-b">
         <div class="mon-row">
           <button class="cal-nav" data-act="monthStep" data-d="-1" aria-label="الشهر اللي فات"${cur <= 0 ? ' disabled' : ''}>‹</button>
-          <div class="mon-mid">
+          <div class="mon-mid tap-row" data-act="monthEdit">
             <div class="mon-name">${monthLabel(r.from || m.start)}</div>
             <div class="mon-range num">${range}</div>
           </div>
           <button class="cal-nav" data-act="monthStep" data-d="1" aria-label="الشهر اللي بعده"${cur >= last ? ' disabled' : ''}>›</button>
-          <button class="iact mon-edit" data-act="monthEdit" aria-label="تعديل بداية الشهر">${IC_PENCIL}</button>
         </div>
         <div style="display:none">${dateFieldHTML('', m.start || todayISO(), `data-monthstart data-mi="${cur}"`)}</div>
       </div>
@@ -1219,14 +1240,16 @@ function fixedSheet(id){
   if (!f) return;
   const mk = monthKeyNow();
   const paid = fixedPaid(f, mk);
-  return modal(f.name, `
+  const mwF = modal(f.name, `
     <div class="pg-sum"><span>المبلغ الشهري</span><b class="num">${money(f.amount)} ج.م</b></div>
     <div class="pg-sum" style="margin-top:8px"><span>الشهر</span><b>${AR_MONTHS[Number(mk.slice(5,7))-1]} ${mk.slice(0,4)}</b></div>
     <div style="margin-top:12px"><button class="btn sm ${paid ? 'ghost' : 'soft'}" data-act="fixedPayToggle" data-id="${f.id}">${paid ? 'رجّعه لسه' : 'علّمه مدفوع ✓'}</button></div>
     `,
     null, 'تمام',
     () => { confirmSheet('احذف بند ' + esc(f.name) + '؟', () => { DB.fixed = DB.fixed.filter(x => x.id !== f.id); saveDB(); render(); toast('اتشال'); }); },
-    `<button class="sheet-edit" data-act="editFixed" data-id="${f.id}" aria-label="تعديل الاسم والأيقونة">${IC_PENCIL}</button>`);
+    false);
+  tapTitleToEdit(document.getElementById('modalWrap'), 'editFixed', f.id);
+  return mwF;
 }
 function expensesHTML(){
   const per = periodGet();
@@ -1253,7 +1276,6 @@ function expensesHTML(){
       <div class="exp-sum-top"><span class="exp-sum-l">إجمالي مصاريف الفترة</span><b class="num exp-sum-v">${money(fx+vr)} <span class="egp">ج.م</span></b></div>
       <div class="exp-mini">
         <div class="exp-mini-r"><span class="exp-mini-t">المتغيرة</span><b class="num">${money(vr)}</b><em>${DB.variable.length} بند</em></div>
-        <button class="exp-add-mid" type="button" data-act="addVar" aria-label="إضافة مصروف"><b>+</b></button>
         <div class="exp-mini-r"><span class="exp-mini-t">الثابتة</span><b class="num">${money(fx)}</b><em>${DB.fixed.length} بند</em></div>
       </div>
     </div>
@@ -1652,7 +1674,7 @@ function viewContacts(){
   const sec = (kind, title) => {
     const list = contactsOf(kind);
     const rows = list.map(c => `
-      <div class="c-row">
+      <div class="c-row tap-row" data-act="editContact" data-kind="${kind}" data-id="${c.id}">
         <div class="c-av">${esc((c.name || '?').slice(0, 1))}</div>
         <div class="c-mid">
           <div class="c-nm">${esc(c.name)} <span class="c-type">${kind === 'parts' ? 'تاجر' : 'صانيعي'}</span></div>
@@ -1662,8 +1684,6 @@ function viewContacts(){
             <a class="c-wa" href="${waLink(p)}" aria-label="واتساب" title="واتساب">${IC_WA}</a>
           </div>` : `<div class="c-line"><span class="c-ph muted">بدون رقم</span></div>`).join('')}
         </div>
-        <button class="iact" data-act="editContact" data-kind="${kind}" data-id="${c.id}" aria-label="تعديل">${IC_EDIT}</button>
-        <button class="del" data-act="delContact" data-kind="${kind}" data-id="${c.id}">✕</button>
       </div>`).join('');
     return `<div class="card">
       <div class="between" style="margin-bottom:8px">
@@ -1766,7 +1786,8 @@ function contactSheet(kind, id){
           same.slice(1).forEach(o => { setContactPhones(one, contactPhones(one).concat(contactPhones(o))); DB.contacts[kind] = contactsOf(kind).filter(x => x !== o); });
         } else { const nc = { id: uid('p'), name: nm }; setContactPhones(nc, phonesIn); list.push(nc); }
         saveDB(); render(); toast('اتحفظ ✓');
-      }, 'حفظ');
+      }, 'حفظ',
+      cur ? () => { DB.contacts[kind] = contactsOf(kind).filter(x => x.id !== cur.id); saveDB(); render(); toast('اتحذف'); } : null);
 }
 /* قطع البند المجمّع (بند واحد فيه أكتر من قطعة) */
 function itemParts(k){
@@ -2623,11 +2644,10 @@ function viewMaint(){
       : ((o.kmLeft < 0 ? '\u2212' : '') + money(Math.round(Math.abs(o.kmLeft))) + ' كم');
     return `<div class="mcard ${cls}${cardOpen(it.k) ? '' : ' collapsed'}">
         <div class="mc-head" data-act="toggleCard" data-k="${it.k}">
-          <div class="mc-nmwrap"><div class="mc-nm"><span class="mc-ic">${itemIcon(it.k)}</span>${esc(itemName(it.k))}</div>${partsLine(it.k)}</div>
+          <div class="mc-nmwrap" data-act="editMaintItem" data-k="${it.k}"><div class="mc-nm"><span class="mc-ic">${itemIcon(it.k)}</span>${esc(itemName(it.k))}</div>${partsLine(it.k)}</div>
           <span class="mc-lbl">المتبقي</span><b class="num sub-pr">${hdrKm}</b>
           <div class="mc-acts">
             <span class="mc-chev">${IC_CHEV}</span>
-            <button class="iact" data-act="editMaintItem" data-k="${it.k}" aria-label="تعديل">${IC_EDIT}</button>
           </div>
         </div>
         <div class="mc-body">
@@ -2685,8 +2705,7 @@ function viewMaint(){
         const odoAt = Math.round(((maintLastGet(x.k) || {}).car ? Number(maintLastGet(x.k).car) : odoAtDate(dv)));
         return `<div class="sub-r">
           <div class="sub-top">
-            <span class="sub-n"><span class="mc-ic">${itemIcon(x.k)}</span>${esc(itemName(x.k))}</span>
-            <button class="iact sm" data-act="editMaintItem" data-k="${x.k}" aria-label="تعديل">${IC_EDIT}</button>
+            <span class="sub-n" data-act="editMaintItem" data-k="${x.k}"><span class="mc-ic">${itemIcon(x.k)}</span>${esc(itemName(x.k))}</span>
           </div>${partsLine(x.k)}
           <div class="sub-amt"><span class="sub-lbl">سعر القطعة</span><b class="num">${itemPrice(x.k) > 0 ? money(itemPrice(x.k)) : '\u2014'}</b></div>
           <div class="sub-amt"><span class="sub-lbl">مصناعية</span><b class="num">${itemLaborMonth(x.k) > 0 ? money(itemLaborMonth(x.k)) : '\u2014'}</b></div>
@@ -3202,7 +3221,6 @@ function viewFuel(){
               <div class="fl-main">
                 <span class="fl-k">${fuelKindLabel(fuelKindOf(r.f))}</span>
                 <b class="num fl-a">${money(r.amt)}</b>
-                <button class="del" data-act="delFuel" data-id="${r.f.id}" aria-label="حذف">✕</button>
               </div>
             </div>`).join('')}
         </div>`).join('') : '<div class="empty">لسه مفيش تفويلات</div>'}
@@ -3244,8 +3262,6 @@ function viewDebts(){
           <div class="stack" style="flex:1"><div class="t">${esc(x.name)}</div>
             <div class="s">${(Number(x.paid) || 0) > 0 ? 'دفعت ' + money(Number(x.paid) || 0) + ' من ' + money(Number(x.amount) || 0) : (x.due ? 'موعد السداد: ' + esc(x.due) : 'بدون موعد')}</div></div>
           <b class="num">${money(debtRemaining(x))}</b>
-          <button class="iact" data-act="editDebt" data-id="${x.id}" aria-label="تعديل">${IC_EDIT}</button>
-          <button class="del" data-act="delDebt" data-id="${x.id}">✕</button>
         </div>`).join('')}
       ${DB.debts.length ? '' : '<div class="empty">مفيش ديون</div>'}
     </div>
@@ -3365,7 +3381,7 @@ document.addEventListener('click', e => {
     const w = document.getElementById('modalWrap');
     const del = w && w._onDelete;
     if (!del) return;
-    const nm = (w && w._title) ? String(w._title).replace(/^مشتريات · /, '') : '';
+    const nm = (w && w._delMsg) ? String(w._delMsg) : ((w && w._title) ? String(w._title).replace(/^مشتريات · /, '') : '');
     return confirmSheet(nm ? 'احذف «' + nm + '»؟' : 'احذف البند ده؟', () => { closeModal(); del(); });
   }
   if (act === 'modalSave') {
@@ -3521,7 +3537,7 @@ document.addEventListener('click', e => {
   if (act === 'editFixed') {
     const f = DB.fixed.find(x => x.id === el.dataset.id);
     if (!f) return;
-    return modal('تعديل بند', `
+    const mwE = modal('تعديل بند', `
       <div class="field"><label>البند</label><input class="input" data-mk="name" value="${esc(f.name)}"></div>
       <div class="grid2"><div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(f.amount)}"></div>
       <div class="field"><label>التاريخ</label>${dateFieldHTML('date', f.date || todayISO())}</div></div>
@@ -3530,12 +3546,14 @@ document.addEventListener('click', e => {
         f.name = v.name; f.amount = Number(v.amount)||0; f.date = v.date || f.date; if (v.icon) f.icon = v.icon; saveDB(); toast('تم التعديل ✓'); render(); },
       'حفظ',
       () => { DB.fixed = DB.fixed.filter(x => x.id !== f.id); saveDB(); toast('تم الحذف'); render(); });
+    dropCancelBtn(document.getElementById('modalWrap'));
+    return mwE;
   }
   if (act === 'editVar') {
     const v0 = DB.variable.find(x => x.id === el.dataset.id);
     if (!v0) return;
     const subs = Array.isArray(v0.items) ? v0.items.length : 0;
-    return modal(v0.purch ? 'تعديل مشتريات' : 'تعديل مصروف', `
+    const mwV = modal(v0.purch ? 'تعديل مشتريات' : 'تعديل مصروف', `
       <div class="field"><label>البيان</label><input class="input" data-mk="name" value="${esc(v0.name)}"></div>
       <div class="field"><label>${subs ? 'مبلغ البند' : 'المبلغ'}</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(v0.amount)}"></div>
       ${iconPickHTML(v0.icon || expIconKey(v0.name))}`,
@@ -3547,6 +3565,8 @@ document.addEventListener('click', e => {
         saveDB(); toast('تم التعديل ✓'); render(); },
       'حفظ',
       () => { DB.variable = DB.variable.filter(x => x.id !== v0.id); saveDB(); toast('تم الحذف'); render(); });
+    dropCancelBtn(document.getElementById('modalWrap'));
+    return mwV;
   }
   if (act === 'toggleVar') {
     const id = el.dataset.id;
@@ -3569,7 +3589,7 @@ document.addEventListener('click', e => {
     const v0 = DB.variable.find(x => x.id === el.dataset.id);
     const s0 = v0 && (v0.items || []).find(x => x.id === el.dataset.sid);
     if (!s0) return;
-    return modal('تعديل بند', `
+    const mwE = modal('تعديل بند', `
       <div class="field"><label>البند</label><input class="input" data-mk="name" value="${esc(s0.name)}"></div>
       <div class="field" style="margin-bottom:0"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(s0.amount)}"></div>`,
       v => { if (!v.name) { toast('اكتب البند'); return false; }
@@ -3577,6 +3597,10 @@ document.addEventListener('click', e => {
         saveDB(); toast('تم التعديل ✓'); render(); },
       'حفظ',
       () => { v0.items = (v0.items || []).filter(x => x.id !== s0.id); saveDB(); toast('تم الحذف'); render(); });
+    const wEn = document.getElementById('modalWrap');
+    if (wEn) wEn._delMsg = (String(s0.name || '').trim() || 'المبلغ') + ' · ' + money(s0.amount);
+    dropCancelBtn(wEn, 'حذف');
+    return mwEn;
   }
   if (act === 'delSub') return confirmSheet('احذف البند؟', () => {
     const v0 = DB.variable.find(x => x.id === el.dataset.id);
@@ -3593,7 +3617,9 @@ document.addEventListener('click', e => {
       <div class="field" style="margin-bottom:0"><label>موعد السداد</label><input class="input" data-mk="due" value="${esc(t.due||'')}"></div>`,
       v => { if (!v.name) { toast('اكتب الاسم'); return false; }
         t.name = v.name; t.amount = Number(v.amount)||0; t.paid = Number(v.paid)||0; t.due = v.due;
-        saveDB(); toast('تم التعديل ✓'); render(); });
+        saveDB(); toast('تم التعديل ✓'); render(); },
+      'حفظ',
+      () => { DB.debts = DB.debts.filter(x => x.id !== t.id); saveDB(); toast('تم الحذف'); render(); });
   }
   if (act === 'delFixed') return confirmSheet('احذف البند؟', () => {
     DB.fixed = DB.fixed.filter(x => x.id !== el.dataset.id); saveDB(); toast('تم الحذف'); render(); });
@@ -3657,6 +3683,20 @@ document.addEventListener('click', e => {
   if (act === 'addPurchAmount') {
     const vId = el.dataset.id || '';
     const v0 = vId ? DB.variable.find(x => x.id === vId) : null;
+    /* أي مصروف متغير غير المشتريات: «+» بتضيف مبلغ على البند نفسه — مفيش بنود فرعية ولا اسم */
+    if (v0 && !inPurchCard(v0)) {
+      return modal('مبلغ جديد', `
+        <div class="field" style="margin-bottom:0"><label>المبلغ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="amount" placeholder="0" autofocus></div>`,
+        v => {
+          const amt = Number(String(v.amount || '').replace(/[^\d.]/g, '')) || 0;
+          if (!amt) { toast('اكتب المبلغ'); return false; }
+          v0.amount = Math.round(((Number(v0.amount) || 0) + amt) * 100) / 100;
+          v0.date = todayISO();
+          saveDB(); render(); toast('اتضاف \u2713');
+          purchSheet(v0.id);
+          return false;
+        }, 'أضف');
+    }
     return modal('مبلغ جديد', `
       <div class="field"><label>المبلغ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="amount" placeholder="0" autofocus></div>
       <div class="field" style="margin-bottom:0"><label>الاسم (اختياري)</label><input class="input" data-mk="name" placeholder="${esc(v0 ? purchNameOf(v0) : 'مشتريات')}"></div>`,
@@ -3693,14 +3733,18 @@ document.addEventListener('click', e => {
     const v0 = DB.variable.find(x => x.id === el.dataset.id);
     const s0 = v0 && (v0.items || []).find(x => x.id === el.dataset.sid);
     if (!s0) return;
-    return modal('تعديل مشتريات', `
+    const mwEn = modal('تعديل مشتريات', `
       <div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(s0.amount)}"></div>
-      <div class="field"><label>الاسم</label><input class="input" data-mk="name" value="${esc(s0.name || purchNameOf(v0) || 'مشتريات')}"></div>
+      ${inPurchCard(v0) ? `<div class="field"><label>الاسم</label><input class="input" data-mk="name" value="${esc(s0.name || purchNameOf(v0) || 'مشتريات')}"></div>` : ''}
       <div class="field" style="margin-bottom:0"><label>التاريخ</label>${dateFieldHTML('date', s0.date || todayISO())}</div>`,
       v => { s0.amount = Number(v.amount) || 0; s0.name = String(v.name || '').trim() || s0.name; if (v.date) s0.date = v.date; saveDB(); toast('تم التعديل ✓'); render();
         setTimeout(() => purchSheet(v0.id), 40); return false; },
       'حفظ',
       () => { v0.items = (v0.items || []).filter(x => x.id !== s0.id); saveDB(); toast('تم الحذف'); render(); });
+    const wEn = document.getElementById('modalWrap');
+    if (wEn) wEn._delMsg = (String(s0.name || '').trim() || 'المبلغ') + ' · ' + money(s0.amount);
+    dropCancelBtn(wEn, 'حذف');
+    return mwEn;
   }
   if (act === 'delPurchEntry') {
     const v0 = DB.variable.find(x => x.id === el.dataset.id);
