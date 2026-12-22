@@ -35,6 +35,35 @@ function _fixCompound(out){
   return _wordPass(out);
 }
 var AR_CH_PRE = /[\u0600-\u06FF]/;
+/* v301: English labels for the item names the user types. Display only - the stored value never changes. */
+var EN_DATA = {"كهرباء": "Electricity", "إيجار": "Rent", "إيجار الشقة": "Apartment rent", "نت": "Internet", "إنترنت": "Internet", "مشتريات": "Home purchases", "مشتريات البيت": "Home purchases", "خضار": "Vegetables", "فاكهة": "Fruit", "لحمة": "Meat", "لحم": "Meat", "فراخ": "Chicken", "دجاج": "Chicken", "سمك": "Fish", "أرز": "Rice", "رز": "Rice", "سكر": "Sugar", "زيت": "Oil", "زيوت": "Oils", "عيش": "Bread", "خبز": "Bread", "لبن": "Milk", "جبن": "Cheese", "جبنة": "Cheese", "بيض": "Eggs", "مياه": "Water", "غاز": "Gas", "بنزين": "Fuel", "سولار": "Diesel", "مواصلات": "Transport", "موبايل": "Phone", "شحن": "Top-up", "فاتورة": "Bill", "فواتير": "Bills", "مدرسة": "School", "دكتور": "Doctor", "دوا": "Medicine", "علاج": "Treatment", "ملابس": "Clothes", "صيانة": "Maintenance", "تغيير زيت": "Oil change", "فلتر": "Filter", "فلتر زيت": "Oil filter", "فلتر هواء": "Air filter", "فرامل": "Brakes", "إطارات": "Tyres", "كاوتش": "Tyres", "بطارية": "Battery", "سيور": "Belts", "مساحات": "Wipers", "تكييف": "AC", "ردياتير": "Radiator", "ميكانيكا": "Mechanics", "ميكانيكي": "Mechanic", "كهربائي": "Electrician", "سمكري": "Bodywork", "غسيل": "Wash", "قطع غيار": "Spare parts", "سلفة": "Advance", "دين": "Debt", "ديون": "Debts", "قرض": "Loan", "مصاريف": "Expenses", "أوبر": "Uber", "شقة": "Apartment", "بقالة": "Groceries", "منظفات": "Cleaning supplies", "أدوات منزلية": "Household items", "هدوم": "Clothes", "مصاريف البيت": "House expenses", "مصاريف شخصية": "Personal expenses", "تأمين": "Insurance", "اشتراك": "Subscription", "شهر": "Month", "يوم": "Day", "محمد": "Mohamed", "أحمد": "Ahmed", "علي": "Ali", "محمود": "Mahmoud", "مصطفى": "Mostafa", "حسن": "Hassan", "حسين": "Hussein", "إبراهيم": "Ibrahim", "خالد": "Khaled", "عمر": "Omar", "سعيد": "Saeed", "سمير": "Samir", "صابر": "Saber", "عم صابر": "Am Saber", "حمدي": "Hamdy", "عصام": "Essam", "كريم": "Karim", "طارق": "Tarek", "شريف": "Sherif", "عم": "Am", "خال": "Khal", "يوسف": "Youssef", "عبدالله": "Abdullah", "فاطمة": "Fatma", "مريم": "Mariam", "هدى": "Hoda", "سارة": "Sara", "نور": "Noor", "سامي": "Sami", "مينا": "Mina", "جرجس": "Girgis", "م": "M", "ع": "A", "أ": "A", "ا": "A"};
+var _TR = {'ا':'a','أ':'a','إ':'e','آ':'a','ب':'b','ت':'t','ث':'th','ج':'g','ح':'h','خ':'kh','د':'d','ذ':'z','ر':'r','ز':'z','س':'s','ش':'sh','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'q','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','و':'o','ي':'i','ى':'a','ة':'a','ء':'','ؤ':'o','ئ':'e'};
+var _CONS = 'bcdfghjklmnpqrstvwxz';
+function _translit(w){
+  var out = '', i, c;
+  w = w.replace(/[\u064B-\u0652\u0670\u0640]/g, '');
+  for (i=0;i<w.length;i++){ c = w.charAt(i); out += (_TR[c] !== undefined ? _TR[c] : ''); }
+  var res = '';
+  for (i=0;i<out.length;i++){
+    res += out.charAt(i);
+    if (_CONS.indexOf(out.charAt(i)) >= 0 && i+1 < out.length && _CONS.indexOf(out.charAt(i+1)) >= 0 && out.charAt(i) !== out.charAt(i+1)) res += 'a';
+  }
+  res = res.replace(/a{2,}/g,'a').replace(/a+$/,'');
+  if (!res) res = 'X';
+  return res.charAt(0).toUpperCase() + res.slice(1);
+}
+function _dataPass(out){
+  if (!out || !AR_CH_PRE.test(out)) return out;
+  return out.replace(/[\u0600-\u06FF][\u0600-\u06FF\s]*/g, function(m){
+    var k = m.replace(/\s+/g," ").trim();
+    if (EN_DATA[k] !== undefined) return EN_DATA[k];
+    var parts = k.split(" "), changed = false;
+    parts = parts.map(function(w){ if (EN_DATA[w] !== undefined){ changed = true; return EN_DATA[w]; } return w; });
+    if (changed) return parts.join(" ");
+    return k.split(" ").map(_translit).join(" ");
+  });
+}
+function _fin(out){ return _latinDigits(_dataPass(out)); }
 var _AR_D = '٠١٢٣٤٥٦٧٨٩';
 function _latinDigits(str){
   if (!/[\u0660-\u0669]/.test(str)) return str;
@@ -45,20 +74,21 @@ function tAr(s){
   var k = String(s).replace(/\s+/g,' ').trim();
   if (!k) return s;
   if (EN_DICT[k] !== undefined) return EN_DICT[k];
+  if (EN_DATA[k] !== undefined) return EN_DATA[k];
   for (var i=0;i<EN_PATS.length;i++){
     var mm = k.match(new RegExp(EN_PATS[i][0]));
     if (mm){
       if (EN_PATS[i][1] === null){
         var mo = EN_MONTHS[mm[1]] || mm[1];
-        return mo + ' ' + mm[2];
+        return _fin(mo + ' ' + mm[2]);
       }
       var rep = EN_PATS[i][1];
       for (var j=mm.length-1;j>=1;j--){ rep = rep.split('$'+j).join(mm[j]); }
-      return _latinDigits(_fixCompound(rep));
+      return _fin(_fixCompound(rep));
     }
   }
-  if (AR_CH_PRE.test(s)) { var fixed = _fixCompound(s); if (fixed !== s) return _latinDigits(fixed); }
-  return _latinDigits(s);
+  if (AR_CH_PRE.test(s)) { var fixed = _fixCompound(s); if (fixed !== s) return _fin(fixed); }
+  return _fin(s);
 }
 var AR_CH = /[\u0600-\u06FF]/;
 var SKIP_TAGS = {SCRIPT:1,STYLE:1,TEXTAREA:1,INPUT:1,OPTION:1,CODE:1};
