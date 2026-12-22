@@ -1890,3 +1890,41 @@ html[dir="ltr"] .drawer-wrap{justify-content:flex-start}
 html[dir="ltr"] .res-row b, html[dir="ltr"] .between b{text-align:right}
 html[dir="ltr"] .appbar-brand{order:2;margin-inline-start:auto}
 html[dir="ltr"] .res-link>i{transform:scaleX(-1)}
+
+/* ===== v302: الأخضر محجوز للأرباح وزرار الحفظ — باقي الواجهة أزرق ===== */
+:root{--acc:#1F6FE0;--acc-lt:#E7EFFC;--acc-dk:#1A56B8;--acc-line:#BCD2F5}
+html[data-theme="dark"]{--acc:#4C9AFF;--acc-lt:#16202E;--acc-dk:#4C9AFF;--acc-line:#26364D}
+html[data-theme] body .upd-bar i{background:var(--acc)!important}
+html[data-theme] body .drawer-item.ver-check em.vc-ok{color:var(--acc)!important}
+html[data-theme] body .bb-btn.on{background:var(--acc-lt)!important;border-color:var(--acc)!important;color:var(--acc-dk)!important}
+html[data-theme] body .drawer-item.nav.on{color:var(--acc-dk)!important;background:var(--acc-lt)!important}
+html[data-theme] body .drawer-item.nav.on em{color:var(--acc)!important}
+html[data-theme] body .drawer-period .dp-v{color:var(--acc-dk)!important}
+html[data-theme] body .tag, html[data-theme] body .pill.green{background:var(--acc-lt)!important;color:var(--acc-dk)!important}
+html[data-theme] body .chip-edit{background:var(--acc-lt)!important;color:var(--acc-dk)!important}
+html[data-theme] body .chip-pick{color:var(--acc-dk)!important;border-color:var(--acc-line)!important}
+html[data-theme] body .qa-ic, html[data-theme] body .row-ic, html[data-theme] body .purch-ic, html[data-theme] body .c-av, html[data-theme] body .purch-group-h .pgh-ic, html[data-theme] body .log-pill .ic{background:var(--acc-lt)!important;color:var(--acc-dk)!important}
+html[data-theme] body .mc-ic, html[data-theme] body .fsec-h, html[data-theme] body .log-pill-mini{color:var(--acc-dk)!important}
+html[data-theme] body .unit-chip.on, html[data-theme] body .switch.on, html[data-theme] body .chk.on, html[data-theme] body .cal-d.end, html[data-theme] body .gadd{background:var(--acc)!important;border-color:var(--acc)!important;color:#fff!important}
+html[data-theme] body .seg button.on, html[data-theme] body .seg a.on, html[data-theme] body .day-screen .seg a.on{color:var(--acc-dk)!important}
+html[data-theme] body .part.on, html[data-theme] body .icob.on, html[data-theme] body .ipick-b.on, html[data-theme] body .bb-home.on, html[data-theme] body .exp-mini-r.on{border-color:var(--acc)!important;background:var(--acc-lt)!important;color:var(--acc-dk)!important;box-shadow:none!important}
+html[data-theme] body .part.addp{color:var(--acc-dk)!important;border-color:var(--acc-line)!important}
+html[data-theme] body .exp-mini-r.on .exp-mini-t, html[data-theme] body .exp-mini-r.on em{color:var(--acc-dk)!important}
+html[data-theme] body .chev.on{color:var(--acc)!important}
+html[data-theme] body .copy, html[data-theme] body .sheet-add, html[data-theme] body .df-btn{color:var(--acc)!important}
+html[data-theme] body .sheet-add:active, html[data-theme] body .df-btn:active, html[data-theme] body .purch-group-h .pgh-add:active{background:var(--acc-lt)!important}
+html[data-theme] body .purch-group-h .pgh-add{background:var(--acc-lt)!important;color:var(--acc-dk)!important}
+html[data-theme] body .purch-group-h .pgh-tot{color:var(--acc-dk)!important}
+html[data-theme] body .c-type, html[data-theme] body .pr-type.mn{background:var(--acc-lt)!important;color:var(--acc-dk)!important}
+html[data-theme] body .prevfill{background:var(--acc-lt)!important;border-color:var(--acc-line)!important}
+html[data-theme] body .prevfill .pg .v{color:var(--acc-dk)!important}
+html[data-theme] body .qa-sel{background:var(--acc-lt)!important;color:var(--acc-dk)!important}
+html[data-theme] body .fchip.on{border-color:var(--acc)!important;background:var(--acc-lt)!important;color:var(--acc-dk)!important}
+html[data-theme] body .fchip.on i{color:var(--acc-dk)!important;background:var(--acc-lt)!important}
+html[data-theme] body .drawer-item.theme-row .theme-val{color:var(--acc)!important}
+html[data-theme="dark"] .bottombar .bb-btn.on{border-color:var(--acc)!important;color:var(--acc-dk)!important;background:var(--acc-lt)!important}
+html[data-theme="dark"] .bottombar .bb-btn.on svg{color:var(--acc-dk)!important}
+html[data-theme="dark"] .upd-chip{background:var(--acc-lt)!important;color:var(--acc)!important}
+html[data-theme="light"] .upd-chip{background:var(--acc-lt)!important;color:var(--acc-dk)!important}
+html[data-theme] body .drawer-upd.ok .upd-chip{background:var(--acc-lt)!important;color:var(--acc)!important}
+html[data-theme] body .dr-left, html[data-theme] body .dr-left span, html[data-theme] body .day-row .dr-left b{color:var(--acc-dk)!important}
