@@ -1,6 +1,6 @@
 /* مصاريفي وأوبر — service worker */
-const CACHE = 'masarifi-v302';
-const CORE = ['./', 'index.html', 'b/v302/styles.css', 'b/v302/i18n.js', 'b/v302/core.js', 'b/v302/views.js', 'b/v302/backup.js', 'b/v302/hisxlsx.js', 'template.xlsx', 'manifest.webmanifest',
+const CACHE = 'masarifi-v303';
+const CORE = ['./', 'index.html', 'b/v303/styles.css', 'b/v303/i18n.js', 'b/v303/core.js', 'b/v303/views.js', 'b/v303/backup.js', 'b/v303/hisxlsx.js', 'template.xlsx', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/splash-mark.png',
   'fonts/cairo-var-ar.woff2', 'fonts/cairo-var-lat.woff2'];
 const HEAVY = ['xlsx.full.min.js'];
