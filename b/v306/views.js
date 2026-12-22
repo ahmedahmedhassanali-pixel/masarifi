@@ -3987,7 +3987,7 @@ document.addEventListener('click', e => {
       }, 'احفظ');
   }
   if (act === 'dayToday') { S.draft = blankDay(); render(); return; }
-  if (act === 'toggleTheme') { toggleTheme(); return; }
+  if (act === 'toggleTheme') { return; } /* v306: مفيش وضع غامق */
     if (act === 'toggleLang') { toggleLang(); return; }
   if (act === 'goBackup') return go('#/backup');
   if (act === 'verCheck') return verCheck(true);
@@ -4110,24 +4110,15 @@ function updateDrawerPeriod(){
   const el = document.getElementById('drawerPeriod');
   if (el) el.textContent = periodLabel();
 }
-/* ===== الثيم: غامق (افتراضي) / فاتح — الاختيار محفوظ على الموبايل ===== */
-function currentTheme(){ return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'; }
-function applyTheme(t){
-  t = (t === 'light') ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', t);
-  try { localStorage.setItem('masarifi.theme', t); } catch(e){}
+/* ===== v306: ثيم فاتح دايمًا — الوضع الغامق اتشال بالكامل ===== */
+function currentTheme(){ return 'light'; }
+function applyTheme(){
+  document.documentElement.setAttribute('data-theme', 'light');
+  try { localStorage.removeItem('masarifi.theme'); } catch(e){}
   var mt = document.querySelector('meta[name="theme-color"]');
-  if (mt) mt.setAttribute('content', t === 'dark' ? '#0E0F11' : '#136F54');
-  var val = document.getElementById('themeVal');
-  if (val) val.textContent = (t === 'dark') ? 'غامق' : 'فاتح';
-  var btn = document.getElementById('themeBtn');
-  if (btn) btn.setAttribute('aria-pressed', (t === 'dark') ? 'true' : 'false');
+  if (mt) mt.setAttribute('content', '#136F54');
 }
-function toggleTheme(){
-  var next = (currentTheme() === 'dark') ? 'light' : 'dark';
-  applyTheme(next);
-  try { toast(next === 'dark' ? 'الثيم الغامق' : 'الثيم الفاتح'); } catch(e){}
-}
+function toggleTheme(){ /* اتشال: مفيش وضع غامق */ }
 function openDrawer(){
   try { applyTheme(currentTheme()); } catch(e){}
   try { initI18n(); } catch(e){}

@@ -10,9 +10,9 @@
 <link rel="manifest" href="manifest.webmanifest?v=109">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=109">
 <link rel="preload" as="font" type="font/woff2" href="fonts/cairo-var-ar.woff2" crossorigin>
-<link rel="stylesheet" href="b/v305/styles.css" onerror="this.onerror=null;this.href='styles.css'">
+<link rel="stylesheet" href="b/v306/styles.css" onerror="this.onerror=null;this.href='styles.css'">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="build" content="v305">
+<meta name="build" content="v306">
 <style>
 html{background:#136F54}
 /* شاشة الفتح: خضرا بلوجو التطبيق من أول لحظة — من غير أي ملف خارجي */
@@ -21,10 +21,6 @@ html{background:#136F54}
 #splash.out{opacity:0;pointer-events:none}
 #splash img{width:190px;height:190px;display:block;animation:splashIn .45s ease both}
 #splash .sp-dk{display:none}
-html[data-theme="dark"]{background:#0E0F11}
-html[data-theme="dark"] #splash{background:#0E0F11}
-html[data-theme="dark"] #splash .sp-lt{display:none}
-html[data-theme="dark"] #splash .sp-dk{display:block}
 
 @keyframes splashIn{from{transform:scale(.9);opacity:.55}to{transform:scale(1);opacity:1}}
 </style>
@@ -33,18 +29,15 @@ html[data-theme="dark"] #splash .sp-dk{display:block}
 (function(){try{document.documentElement.classList.add('theme-b');}catch(e){}})();
 </script>
 <script>
-/* الثيم: غامق افتراضي — الاختيار محفوظ على الموبايل وبيتحط قبل أول رسم */
+/* v306: ثيم فاتح دايمًا — الوضع الغامق اتشال بالكامل */
 (function(){
-  var t='dark';
-  try{ t = localStorage.getItem('masarifi.theme') || 'dark'; }catch(e){}
-  if (t!=='light') t='dark';
-  document.documentElement.setAttribute('data-theme', t);
+  try{ localStorage.removeItem('masarifi.theme'); }catch(e){}
+  document.documentElement.setAttribute('data-theme', 'light');
   try{
     var mt=document.querySelector('meta[name="theme-color"]');
-    if(mt) mt.setAttribute('content', t==='dark' ? '#0E0F11' : '#136F54');
+    if(mt) mt.setAttribute('content', '#136F54');
   }catch(e){}
 })();
-
 </script>
 <script>
 /* التسجيل يبدأ فورًا مش بعد load: عشان الكاش يتعمل حتى لو التحميل اتقطع */
@@ -168,7 +161,7 @@ setTimeout(function(){ try { window.__appReady(); } catch(e){} }, 4000);
         <div class="drawer-upd" id="updCard">
           <button class="upd-main" id="verBtn" type="button" title="فحص التحديث">
             <span class="upd-top">
-              <span class="upd-t">الإصدار 1 · <span id="verBuild">v305</span></span>
+              <span class="upd-t">الإصدار 1 · <span id="verBuild">v306</span></span>
               <span class="upd-chip" id="updChip">فحص</span>
             </span>
             <span class="upd-bar"><i id="updBar"></i></span>
@@ -183,7 +176,6 @@ setTimeout(function(){ try { window.__appReady(); } catch(e){} }, 4000);
         <span class="dp-v" id="drawerPeriod">—</span>
         <em>‹</em>
       </button>
-      <button class="drawer-item theme-row" type="button" data-act="toggleTheme"><span>تغيير الثيم</span><span class="theme-val" id="themeVal">غامق</span></button>
         <button class="drawer-item theme-row" type="button" data-act="toggleLang"><span>اللغة</span><span class="theme-val" id="langVal">عربي</span></button>
       <a class="drawer-item nav" href="#/result" data-nav="result"><span>النتيجة</span><em>‹</em></a>
       <a class="drawer-item nav" href="#/maint" data-nav="maint"><span>الصيانة والزيوت</span><em>‹</em></a>
@@ -194,11 +186,11 @@ setTimeout(function(){ try { window.__appReady(); } catch(e){} }, 4000);
 
   <div class="toast" id="toast" hidden></div>
 </div>
-<script src="b/v305/i18n.js"></script>
-<script src="b/v305/core.js"></script>
-<script src="b/v305/hisxlsx.js"></script>
-<script src="b/v305/backup.js"></script>
-<script src="b/v305/views.js"></script>
+<script src="b/v306/i18n.js"></script>
+<script src="b/v306/core.js"></script>
+<script src="b/v306/hisxlsx.js"></script>
+<script src="b/v306/backup.js"></script>
+<script src="b/v306/views.js"></script>
 <script>
 /* لو ملفات النسخة مفتحتش (نت واقف أو أول فتحة): نحمّل الملفات المدمجة بنفس الترتيب */
 (function(){
