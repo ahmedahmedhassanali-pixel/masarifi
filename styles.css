@@ -1883,7 +1883,7 @@ html[data-theme="dark"] .drawer-item.theme-row .theme-val{color:#4C9AFF!importan
 /* رسالة البانر: الصندوق الصغير بتاع ✕ بقى جوه البانر */
 .remind .remind-x{align-self:center}
 /* ===== v300: LTR (English) layout ===== */
-html[dir="ltr"] .chev, html[dir="ltr"] .drawer-item em, html[dir="ltr"] .drawer-item .rc, html[dir="ltr"] .ev-c, html[dir="ltr"] .res-link>i, html[dir="ltr"] .cal-nav{transform:scaleX(-1)}
+html[dir="ltr"] .chev, html[dir="ltr"] .drawer-item em, html[dir="ltr"] .drawer-period em, html[dir="ltr"] .drawer-item .rc, html[dir="ltr"] .ev-c, html[dir="ltr"] .res-link>i, html[dir="ltr"] .cal-nav{transform:scaleX(-1)}
 html[dir="ltr"] .chev.on{transform:scaleX(-1) rotate(180deg)}
 html[dir="ltr"] .drawer{left:0;right:auto}
 html[dir="ltr"] .drawer-wrap{justify-content:flex-start}
