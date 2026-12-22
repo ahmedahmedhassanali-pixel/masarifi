@@ -4,7 +4,7 @@ set -e
 V="$1"
 [ -n "$V" ] || { echo "usage: ./build.sh v248"; exit 1; }
 mkdir -p "b/$V"
-for f in core.js views.js hisxlsx.js backup.js styles.css; do cp "$f" "b/$V/$f"; done
+for f in core.js views.js hisxlsx.js backup.js styles.css i18n.js; do cp "$f" "b/$V/$f"; done
 # الخطوط بتتقرا من المسار الأصلي مش من مجلد النسخة
 sed -i "s#url(fonts/#url(../fonts/#g" "b/$V/styles.css"
 python3 - "$V" <<'PY'
@@ -14,13 +14,13 @@ h = open('index.html', encoding='utf-8').read()
 h = re.sub(r'<meta name="build" content="[^"]*">', f'<meta name="build" content="{V}">', h)
 h = re.sub(r'(<span id="verBuild">)[^<]*(</span>)', r'\g<1>' + V + r'\g<2>', h)
 h = re.sub(r'(<link rel="stylesheet" href=")[^"]*(")', r'\g<1>b/' + V + r'/styles.css\g<2>', h, count=1)
-for f in ('core.js', 'hisxlsx.js', 'backup.js', 'views.js'):
+for f in ('i18n.js', 'core.js', 'hisxlsx.js', 'backup.js', 'views.js'):
     h = re.sub(r'<script src="[^"]*' + re.escape(f) + r'"></script>',
                f'<script src="b/{V}/{f}"></script>', h, count=1)
 open('index.html', 'w', encoding='utf-8').write(h)
 s = open('sw.js', encoding='utf-8').read()
 s = re.sub(r"const CACHE = '[^']*';", f"const CACHE = 'masarifi-{V}';", s)
-CORE = ("const CORE = ['./', 'index.html', 'b/{v}/styles.css', 'b/{v}/core.js', 'b/{v}/views.js', 'b/{v}/backup.js', 'b/{v}/hisxlsx.js', 'template.xlsx', 'manifest.webmanifest',\n"
+CORE = ("const CORE = ['./', 'index.html', 'b/{v}/styles.css', 'b/{v}/i18n.js', 'b/{v}/core.js', 'b/{v}/views.js', 'b/{v}/backup.js', 'b/{v}/hisxlsx.js', 'template.xlsx', 'manifest.webmanifest',\n"
         "  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/splash-mark.png',\n"
         "  'fonts/cairo-var-ar.woff2', 'fonts/cairo-var-lat.woff2'];").replace('{v}', V)
 s = re.sub(r"const CORE = \[[^\]]*\];", CORE, s, count=1, flags=re.S)

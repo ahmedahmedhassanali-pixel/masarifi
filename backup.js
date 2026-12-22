@@ -96,7 +96,7 @@ function buildWorkbook(){
 
   const sum = [
     ['مصاريفي وأوبر — الملخص', ''],
-    ['تاريخ التصدير', new Date().toLocaleString('ar-EG')],
+    ['تاريخ التصدير', new Date().toLocaleString((typeof currentLang==='function'&&currentLang()==='en')?'en-GB':'ar-EG')],
     ['', ''],
     ['كيلومترات الفترة', t.km],
     ['أيام العمل', t.days],
@@ -445,7 +445,7 @@ function viewBackup(){
         <div class="item">
           <div class="avatar gray">↺</div>
           <div class="stack" style="flex:1">
-            <div class="t" style="font-size:15px">${new Date(s.at).toLocaleString('ar-EG',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div>
+            <div class="t" style="font-size:15px">${new Date(s.at).toLocaleString((typeof currentLang==='function'&&currentLang()==='en')?'en-GB':'ar-EG',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div>
             <div class="s">${esc(s.reason)}</div>
           </div>
           <button class="btn sm soft" data-act="restoreSnap" data-i="${i}">استرجاع</button>

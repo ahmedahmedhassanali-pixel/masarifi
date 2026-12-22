@@ -880,7 +880,6 @@ function backupReminderHTML(){
       <button class="remind-main" data-act="goBackup">
         <span class="ri">!</span>
         <span class="rt"><b>لسه ما نزّلتش نسخة النهاردة</b><i>نزّل نسخة الإكسل بإيدك</i></span>
-        <span class="rc">\u2039</span>
       </button>
       <button class="remind-x" data-act="snoozeRemind" aria-label="بعدين">✕</button>
     </div>`;
@@ -3988,6 +3987,8 @@ document.addEventListener('click', e => {
       }, 'احفظ');
   }
   if (act === 'dayToday') { S.draft = blankDay(); render(); return; }
+  if (act === 'toggleTheme') { toggleTheme(); return; }
+    if (act === 'toggleLang') { toggleLang(); return; }
   if (act === 'goBackup') return go('#/backup');
   if (act === 'verCheck') return verCheck(true);
   if (act === 'snoozeRemind') {
@@ -4109,7 +4110,27 @@ function updateDrawerPeriod(){
   const el = document.getElementById('drawerPeriod');
   if (el) el.textContent = periodLabel();
 }
+/* ===== الثيم: غامق (افتراضي) / فاتح — الاختيار محفوظ على الموبايل ===== */
+function currentTheme(){ return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'; }
+function applyTheme(t){
+  t = (t === 'light') ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', t);
+  try { localStorage.setItem('masarifi.theme', t); } catch(e){}
+  var mt = document.querySelector('meta[name="theme-color"]');
+  if (mt) mt.setAttribute('content', t === 'dark' ? '#0E0F11' : '#136F54');
+  var val = document.getElementById('themeVal');
+  if (val) val.textContent = (t === 'dark') ? 'غامق' : 'فاتح';
+  var btn = document.getElementById('themeBtn');
+  if (btn) btn.setAttribute('aria-pressed', (t === 'dark') ? 'true' : 'false');
+}
+function toggleTheme(){
+  var next = (currentTheme() === 'dark') ? 'light' : 'dark';
+  applyTheme(next);
+  try { toast(next === 'dark' ? 'الثيم الغامق' : 'الثيم الفاتح'); } catch(e){}
+}
 function openDrawer(){
+  try { applyTheme(currentTheme()); } catch(e){}
+  try { initI18n(); } catch(e){}
   updateDrawerPeriod();
   if (!drawer.hidden && drawer.style.display !== 'none') return;
   drawer.hidden = false;
@@ -4249,7 +4270,7 @@ function boot(){
     const fixedUp = typeof migrateVarItems === 'function' && migrateVarItems();
     if (fixedUp) {
       saveDB({ noSnap: true });
-      const when = fixedUp[0].at ? new Date(fixedUp[0].at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '';
+      const when = fixedUp[0].at ? new Date(fixedUp[0].at).toLocaleTimeString((typeof currentLang==='function'&&currentLang()==='en')?'en-GB':'ar-EG', { hour: '2-digit', minute: '2-digit' }) : '';
       setTimeout(() => toast('رجّعت مبلغ «' + fixedUp[0].name + '»: ' + money(fixedUp[0].amount) + (when ? ' من نسخة ' + when : '')), 900);
     }
   } catch(e){}
@@ -4283,8 +4304,15 @@ function boot(){
   const q = new URLSearchParams(location.search);
   /* ثيم واحد بس: فاتح */
   document.documentElement.classList.add('theme-b');
+  try { applyTheme(currentTheme()); } catch(e){}
   if (q.get('demo') === 'menu') drawer.hidden = false;
   /* مفيش نسخ تلقائية: التنزيل بإيده، والتطبيق بس بيفكّره */
   try { localStorage.removeItem('masarifi.daily.v1'); } catch(e){}
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+/* v300: ترجمة فورية بعد كل رسم */
+try {
+  var _origRender = render;
+  render = function(){ var r = _origRender.apply(this, arguments); try { if (window.__i18nSync) window.__i18nSync(); } catch(e){} return r; };
+} catch(e){}
+
