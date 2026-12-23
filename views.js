@@ -1250,6 +1250,95 @@ function fixedSheet(id){
   tapTitleToEdit(document.getElementById('modalWrap'), 'editFixed', f.id);
   return mwF;
 }
+
+/* ================= v307: تذكير لكل مصروف ================= */
+const BELL_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
+function remAll(){ if (!DB.reminders || typeof DB.reminders !== 'object') DB.reminders = {}; return DB.reminders; }
+function remKeyOf(kind, id){ return (kind === 'fix' ? 'f:' : 'v:') + id; }
+function remName(key){
+  const k = String(key || ''), id = k.slice(2);
+  if (k.slice(0, 2) === 'f:') { const f = (DB.fixed || []).filter(x => x.id === id)[0]; return f ? String(f.name || '') : ''; }
+  const v = (DB.variable || []).filter(x => x.id === id)[0]; return v ? String(v.name || '') : '';
+}
+function remAmt(key){
+  const k = String(key || ''), id = k.slice(2);
+  if (k.slice(0, 2) === 'f:') { const f = (DB.fixed || []).filter(x => x.id === id)[0]; return f ? Number(f.amount) || 0 : 0; }
+  const v = (DB.variable || []).filter(x => x.id === id)[0]; return v ? Number(v.amount) || 0 : 0;
+}
+/* الوقت بيتكتب 09:00 والتاريخ 25/12 — أرقام بس، مفيش حروف عربي في الوضع الإنجليزي */
+function remClock(t){ const s = String(t || '09:00').split(':'); return (s[0] || '09') + ':' + (s[1] || '00'); }
+function remWhen(r){ if (!r || !r.date) return ''; const d = String(r.date).split('-'); return (d[2] || '') + '/' + (d[1] || '') + ' · ' + remClock(r.time); }
+function remActive(){
+  const all = remAll();
+  return Object.keys(all).filter(k => all[k] && all[k].on && all[k].date)
+    .sort((a, b) => String(all[a].date + ' ' + (all[a].time || '09:00')).localeCompare(String(all[b].date + ' ' + (all[b].time || '09:00'))));
+}
+function remMillis(r){
+  try { const d = new Date(String(r.date) + 'T' + remClock(r.time) + ':00'); return isNaN(d.getTime()) ? 0 : d.getTime(); } catch(e){ return 0; }
+}
+function remBody(key){ const n = remName(key), a = remAmt(key); return n + (a ? ' · ' + money(a) + ' ج.م' : ''); }
+/* المزامنة مع الموبايل: بنبعت القايمة كلها مرة واحدة، والموبايل يمسح القديم ويركّب الجديد — مفيش إشعار مكرر */
+function remSyncNative(){
+  try {
+    if (!window.AndroidNotify || typeof window.AndroidNotify.sync !== 'function') return;
+    const list = remActive().map(k => ({ key: k, at: remMillis(remAll()[k]), title: 'مصاريفي', body: remBody(k) }));
+    window.AndroidNotify.sync(JSON.stringify(list));
+  } catch(e){}
+}
+function remBell(key){
+  const r = remAll()[key], on = !!(r && r.on && r.date);
+  return '<span class="rem-bell' + (on ? ' on' : '') + '" data-act="remindSheet" data-key="' + esc(key) + '" role="button" aria-label="تذكير" title="' + (on ? remWhen(r) : '') + '">' + BELL_SVG + '</span>';
+}
+function remindSheet(key){
+  const nm = remName(key) || 'بند';
+  const r = remAll()[key] || {};
+  const had = dropModalDom();
+  const wrap = document.createElement('div');
+  wrap.className = 'drawer-wrap'; wrap.id = 'modalWrap';
+  wrap.innerHTML = `
+    <div class="drawer-bg" data-act="closeModal"></div>
+    <div class="sheet">
+      <div class="sheet-h"><span>تذكير</span><span class="rem-name">${esc(nm)}</span><button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button></div>
+      <div class="sheet-b">
+        <div class="rem-toggle">
+          <span>التذكير</span>
+          <button class="sw${r.on ? ' on' : ''}" type="button" data-act="remSwitch" aria-pressed="${r.on ? 'true' : 'false'}"><i></i></button>
+        </div>
+        <label class="rem-fld"><span>اليوم</span><input type="date" id="remDate" value="${esc(r.date || todayISO())}"></label>
+        <label class="rem-fld"><span>الساعة</span><input type="time" id="remTime" value="${esc(r.time || '09:00')}"></label>
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn" data-act="remSave" data-key="${esc(key)}">حفظ</button>
+          ${r.on ? `<button class="btn ghost" data-act="remClear" data-key="${esc(key)}">إلغاء التذكير</button>` : `<button class="btn ghost" data-act="closeModal">إلغاء</button>`}
+        </div>
+      </div>
+    </div>`;
+  document.getElementById('app').appendChild(wrap);
+  if (!had) sheetHistoryPush();
+}
+function remSave(key){
+  const sw = document.querySelector('[data-act="remSwitch"]');
+  const on = sw ? sw.classList.contains('on') : true;
+  const dEl = document.getElementById('remDate'), tEl = document.getElementById('remTime');
+  const d = dEl ? String(dEl.value || '') : '';
+  const t = tEl ? String(tEl.value || '09:00') : '09:00';
+  if (!on) { delete remAll()[key]; saveDB(); closeModal(); remSyncNative(); render(); return toast('اتشال'); }
+  if (!d) return toast('اختار اليوم');
+  remAll()[key] = { on: true, date: d, time: t, set: todayISO() };
+  saveDB(); closeModal(); remSyncNative(); render(); toast('تمام');
+}
+function remClear(key){
+  delete remAll()[key]; saveDB(); closeModal(); remSyncNative(); render(); toast('اتشال');
+}
+function remCardHTML(){
+  const ks = remActive();
+  if (!ks.length) return '';
+  const rows = ks.slice(0, 4).map(k => {
+    const r = remAll()[k];
+    return `<button class="rem-row" data-act="remindSheet" data-key="${esc(k)}"><span class="rem-row-n">${esc(remName(k))}</span><b class="rem-row-t num">${remWhen(r)}</b></button>`;
+  }).join('');
+  return `<div class="rem-card"><div class="rem-card-h"><span>تذكيرات</span><b class="num">${ks.length}</b></div>${rows}</div>`;
+}
+
 function expensesHTML(){
   const per = periodGet();
   const ranged = !!(per.from && per.to);   /* المصاريف بتتبع الشهر المختار في «اليوم» */
@@ -1264,6 +1353,7 @@ function expensesHTML(){
   const varTile = v => {
     const tv = vAmt(v), cnt = purchCount(v);
     return `<button class="pg-tile" data-act="purchSheet" data-id="${v.id}">
+      ${remBell(remKeyOf('var', v.id))}
       <span class="pg-ic">${expIconSvg(v.icon || expIconKey(v.name, v.purch ? 'cart' : 'receipt'), 22)}</span>
       <span class="pg-n">${esc(v.name)}</span>
       <b class="num pg-v${tv ? '' : ' z'}">${tv ? money(tv) : '\u2014'}</b>
@@ -1278,6 +1368,7 @@ function expensesHTML(){
         <div class="exp-mini-r"><span class="exp-mini-t">الثابتة</span><b class="num">${money(fx)}</b><em>${DB.fixed.length} بند</em></div>
       </div>
     </div>
+    ${remCardHTML()}
 
     <div class="exp-sec-h">المتغيرة</div>
     <div class="card">
@@ -1299,6 +1390,7 @@ function expensesHTML(){
       ${DB.fixed.length ? `<div class="pgrid">${DB.fixed.map(f => {
         const paid = fixedPaid(f, monthKeyNow());
         return `<button class="pg-tile fx-tile${paid ? ' paid' : ''}" data-act="fixedSheet" data-id="${f.id}">
+          ${remBell(remKeyOf('fix', f.id))}
           <span class="pg-ic fx-ic">${expIconSvg(f.icon || expIconKey(f.name), 22)}${paid ? '<i class="fx-chk"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></i>' : ''}</span>
           <span class="pg-n">${esc(f.name)}</span>
           <b class="num pg-v">${money(f.amount)}</b>
@@ -3375,6 +3467,10 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act;
+  if (act === 'remindSheet') return remindSheet(el.dataset.key);
+  if (act === 'remSwitch') { el.classList.toggle('on'); el.setAttribute('aria-pressed', el.classList.contains('on') ? 'true' : 'false'); return; }
+  if (act === 'remSave') return remSave(el.dataset.key);
+  if (act === 'remClear') return remClear(el.dataset.key);
   if (act === 'closeModal') return closeModal(false, true);
   if (act === 'modalDelete') {
     const w = document.getElementById('modalWrap');
@@ -4299,6 +4395,7 @@ function boot(){
   if (q.get('demo') === 'menu') drawer.hidden = false;
   /* مفيش نسخ تلقائية: التنزيل بإيده، والتطبيق بس بيفكّره */
   try { localStorage.removeItem('masarifi.daily.v1'); } catch(e){}
+  try { remSyncNative(); } catch(e){}
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 /* v300: ترجمة فورية بعد كل رسم */

@@ -1890,3 +1890,22 @@ html[dir="ltr"] .drawer-wrap{justify-content:flex-start}
 html[dir="ltr"] .res-row b, html[dir="ltr"] .between b{text-align:right}
 html[dir="ltr"] .appbar-brand{order:2;margin-inline-start:auto}
 html[dir="ltr"] .res-link>i{transform:scaleX(-1)}
+
+/* ================= v307: تذكير ================= */
+.pg-tile{position:relative}
+.rem-bell{position:absolute;top:5px;inset-inline-start:5px;width:20px;height:20px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;background:#F1F5F8;color:#9AA7AF;line-height:1}
+.rem-bell.on{background:var(--green);color:#fff;box-shadow:0 2px 6px rgba(19,111,84,.28)}
+.rem-bell svg{display:block}
+.rem-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;margin-bottom:12px;box-shadow:var(--shadow)}
+.rem-card-h{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:800;color:var(--muted);margin-bottom:2px}
+.rem-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:none;border:0;padding:9px 0;font-family:inherit;font-size:14.5px;font-weight:800;color:var(--ink);border-top:1px solid var(--line);cursor:pointer}
+.rem-row:first-of-type{border-top:0}
+.rem-row-t{font-size:12.5px;font-weight:800;color:var(--green)}
+.sheet-h .rem-name{font-size:14px;font-weight:800;color:var(--muted);margin-inline-start:8px;flex:1;text-align:start}
+.rem-toggle{display:flex;align-items:center;justify-content:space-between;background:#F5F8FA;border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:15px;font-weight:800}
+.sw{width:52px;height:30px;border-radius:99px;border:0;background:#CBD5DB;position:relative;transition:background .18s;flex:0 0 auto;cursor:pointer}
+.sw i{position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:99px;background:#fff;transition:inset-inline-start .18s;box-shadow:0 1px 3px rgba(0,0,0,.22)}
+.sw.on{background:var(--green)}
+.sw.on i{inset-inline-start:25px}
+.rem-fld{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#F5F8FA;border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-top:10px;font-size:15px;font-weight:800}
+.rem-fld input{border:0;background:transparent;font-family:inherit;font-size:15px;font-weight:800;color:var(--ink);padding:0;text-align:end;font-variant-numeric:tabular-nums}
