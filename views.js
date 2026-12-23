@@ -1281,8 +1281,9 @@ function remBody(key){ const n = remName(key), a = remAmt(key); return n + (a ? 
 function remSyncNative(){
   try {
     if (!window.AndroidNotify || typeof window.AndroidNotify.sync !== 'function') return;
-    const list = remActive().map(k => ({ key: k, at: remMillis(remAll()[k]), title: 'مصاريفي', body: remBody(k) }));
-    window.AndroidNotify.sync(JSON.stringify(list));
+    /* سطر لكل تذكير: key|at|title|body — الموبايل يمسح القديم ويركّب ده */
+    const lines = remActive().map(k => [k, remMillis(remAll()[k]), 'مصاريفي', remBody(k)].join('|'));
+    window.AndroidNotify.sync(lines.join('\n'));
   } catch(e){}
 }
 function remBell(key){
