@@ -1926,12 +1926,11 @@ function uberLogHTML(){
   const t = dayTotals(days);
   const rows = days.map(d => {
     const c = calcDay(d);
-    return `<button class="exG-lrow" type="button" data-act="editDay" data-date="${d.date}">
+    return `<div class="exG-lrow" role="button" tabindex="0" data-act="editDay" data-date="${d.date}">
       <span class="exG-ld"><b>${dmy(d.date)}</b><em>${dayName(d.date)}</em></span>
-      <span class="exG-lk"><i>كم</i><b class="num">${money(c.km)}</b></span>
-      <span class="exG-lk"><i>أوبر</i><b class="num">${money(d.uber)}</b></span>
-      <span class="exG-lp ${c.profit >= 0 ? 'pos' : 'neg'}"><i>صافي</i><b class="num">${money(c.profit)}</b></span>
-    </button>`;
+      <span class="exG-lp ${c.profit >= 0 ? 'pos' : 'neg'}"><i>صافي الربح</i><b class="num">${money(c.profit)}</b></span>
+      <button class="exG-leye" type="button" data-act="openDay" data-date="${d.date}" aria-label="افتح اليوم في أوبر"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    </div>`;
   }).join('');
   return `<details class="exG-log">
       <summary class="exG-lsum">
@@ -4351,6 +4350,18 @@ document.addEventListener('click', e => {
   });
   if (act === 'editDay') {
     return daySheet(el.dataset.date);
+  }
+  if (act === 'openDay') {
+    const iso = el.dataset.date;
+    const rec = (DB.days || []).filter(x => x.date === iso)[0];
+    S.draft = rec
+      ? { id: rec.id, date: rec.date, start: rec.start, end: rec.end, uber: rec.uber, gasPaid: numv(rec.gasPaid) || 0 }
+      : { date: iso, start: '', end: '', uber: '', gasPaid: '' };
+    S.fuelPick = ''; S.fuelPend = null; S.viewBack = iso;
+    go('#/today');
+    render();
+    window.scrollTo(0, 0);
+    return;
   }
   if (act === 'viewDay') {
     const iso = el.dataset.date;
