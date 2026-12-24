@@ -71,10 +71,10 @@ function atRoot(){
    الشيت المفتوح بيتسجل عليه الشاشة اللي اتفتح منها (SHEET_SCREEN)، وأول رجوع بيقفل الشيتات
    كلها ويرجّع نفس الشاشة للهيستوري، فالضغطة ما بتاكلش شاشة والشاشات ما بتتكررش. */
 let SHEET_SCREEN = '';
-function armBack(){ BACK_ARMED = true; SHEET_SCREEN = location.hash || '#/result'; }
+function armBack(){ BACK_ARMED = true; SHEET_SCREEN = location.hash || homeRoute(); }
 function dropBackArm(){ BACK_ARMED = false; SHEET_SCREEN = ''; }
 function absorbBack(){
-  try { history.pushState(null, '', SHEET_SCREEN || location.hash || '#/result'); } catch(e){}
+  try { history.pushState(null, '', SHEET_SCREEN || location.hash || homeRoute()); } catch(e){}
   SHEET_SCREEN = '';
 }
 function syncBackGuard(){
@@ -87,6 +87,7 @@ function sheetHistoryPop(){ dropBackArm(); }
 function closeAllSheets(){
   const all = document.querySelectorAll('#app .drawer-wrap:not(#drawer)');
   if (!all.length) return false;
+  expScrollSave();
   all.forEach(n => n.remove());
   if (typeof syncSheetLock === 'function') syncSheetLock();
   if (typeof syncBackGuard === 'function') syncBackGuard();
@@ -106,6 +107,8 @@ function closeModal(fromBack, restore){
   }
   closeAllSheets();
   if (!fromBack) dropBackArm();
+  /* شاشة الثابتة اللي تحتها بترجع تفتح لوحدها بعد قفل شيت البند */
+  if (!fromBack && S.expWasOpen && S.seg) setTimeout(() => { try { reopenExpSheet(); } catch(e){} }, 40);
 }
 /* استبدال شاشة بشاشة: بنشيل القديمة من غير history.back() عشان الـpopstate ميقفلش الجديدة */
 function dropModalDom(){
@@ -376,14 +379,28 @@ function render(){
   pinUndatedPayments();
   pinUndatedVariable();
   varOrderOnce();
+  fixKindOnce();
   /* الشهر الميلادي هو حدود الحساب: أول ما الشهر يتغيّر نبدأ شهر جديد من صفر تلقائي */
   try { if (ensureCurMonth()) setTimeout(() => toast('شهر جديد: ' + monthLabel(periodGet().from) + ' — الأرقام بدأت من صفر'), 700); } catch(e){}
-  if (!location.hash) { try { history.replaceState(null, '', '#/result'); } catch(e){} }
+  if (!location.hash) { try { history.replaceState(null, '', homeRoute()); } catch(e){} }
   const h = location.hash || '#/result';
   const parts = h.replace(/^#\//,'').split('/');
   const route = parts[0] || 'result';
   document.getElementById('barTitle').textContent = TITLES[route] || 'مصاريفي';
+  /* الشكل الجديد صفحة واحدة: مفيش شريط تابات سفلي في أي صفحة */
+  try { const _ex = expVariant(); document.body.classList.toggle('sp-one', _ex === 'G' || _ex === 'H' || _ex === 'I'); } catch(e){}
   viewEl.classList.toggle('day-screen', route === 'today' || route === 'log');
+  /* ارتفاع الهيدر الحقيقي (بيختلف مع النوتش) + قفل سكرول الصفحة في الرئيسية */
+  try {
+    const hd = document.querySelector('header.appbar');
+    const hh = hd ? Math.round(hd.getBoundingClientRect().height) : 62;
+    document.documentElement.style.setProperty('--hdr', (hh + 12) + 'px');
+  } catch(e){}
+  try {
+    const lock = route === 'expenses';
+    document.documentElement.classList.toggle('exp-lock', lock);
+    document.body.classList.toggle('exp-lock', lock);
+  } catch(e){}
   const tabRoute = route;
   document.querySelectorAll('.drawer-item[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === tabRoute));
   const bbHome = document.querySelector('.bb-home'); if (bbHome) bbHome.classList.toggle('on', tabRoute === 'result');
@@ -401,7 +418,11 @@ function render(){
   }
   (map[route] || viewToday)();
   refreshExp();
-  window.scrollTo(0,0);
+  /* شاشة المصاريف المفتوحة تفضل مفتوحة حتى لو حصل render جوه شيت جواها */
+  try { if (S.expWasOpen && S.seg && !document.getElementById('expSheet')) openExp(true); } catch(e){}
+
+  if (S.expAddOpen) { try { renderExpAdd(); } catch(e){} }
+  if (entering) window.scrollTo(0,0);
   syncBackGuard();
 }
 
@@ -640,10 +661,248 @@ function watchSheets(){
 }
 if (document.body) watchSheets(); else window.addEventListener('DOMContentLoaded', watchSheets);
 function refreshLog(){ const b = document.getElementById('logBody'); if (b) b.innerHTML = logRowsHTML(); }
-function openExp(){
+
+/* ================= v349: الثابتة — كارت الجمعية وكارت الباقة بالسلكتور ================= */
+/* الباقة بتتعرف من الاسم (باقة / نت / انترنت / واي فاي / داتا)، وأي بند ممكن يتحدد نوعه من شيت التعديل */
+/* الاسم بيدل على النوع بس لو بيقولها صريح: «باقة» أو «جمعية». أي اسم تاني (نت/انترنت/…) ميتخمنش — النوع بيتحدد بإيده */
+const PKG_NAME_RE = /باق[ةه]/;
+function fixKind(f){
+  const k = f && f.kind;
+  if (k === 'jam' || k === 'pkg' || k === 'plain') return k;
+  const nm = String((f && f.name) || '').trim();
+  if (nm.indexOf('جمعية') >= 0 || nm.indexOf('جمعيه') >= 0) return 'jam';
+  if (PKG_NAME_RE.test(nm)) return 'pkg';
+  return 'plain';
+}
+/* النوع بيتثبت مرة واحدة من الاسم — بعد كده تغيير الاسم مينقلش البند من مكانه */
+function fixKindOnce(){
+  /* كل بند مالوش نوع متسجل: نثبتله نوعه من اسمه مرة واحدة وبعدها الاسم ملوش دعوة */
+  let changed = false;
+  (DB.fixed || []).forEach(f => {
+    if (!f || f.kind) return;
+    f.kind = fixKind(f);
+    changed = true;
+  });
+  if (changed) { try { saveDB({ noSnap: true }); } catch(e){ try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch(e2){} } }
+  return changed;
+}
+function fixJamList(){ return (DB.fixed || []).filter(f => fixKind(f) === 'jam'); }
+function fixPkgList(){ return (DB.fixed || []).filter(f => fixKind(f) === 'pkg'); }
+function fixPlainList(){ return (DB.fixed || []).filter(f => fixKind(f) === 'plain'); }
+function fixPayDay(f){
+  const d = Number(f && f.day);
+  if (d >= 1 && d <= 31) return d;
+  const n = Number(String((f && f.date) || '').slice(8, 10));
+  return (n >= 1 && n <= 31) ? n : 1;
+}
+function fixNextPay(f){
+  const day = fixPayDay(f);
+  const t = todayISO();
+  const y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7)), d = Number(t.slice(8, 10));
+  const dim = new Date(y, m, 0).getDate();
+  const dd = Math.min(day, dim);
+  if (d <= dd) return t.slice(0, 7) + '-' + String(dd).padStart(2, '0');
+  const ny = (m === 12) ? y + 1 : y, nm = (m === 12) ? 1 : m + 1;
+  const dim2 = new Date(ny, nm, 0).getDate();
+  return ny + '-' + String(nm).padStart(2, '0') + '-' + String(Math.min(day, dim2)).padStart(2, '0');
+}
+function fixDayText(iso){
+  const s = String(iso || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '\u2014';
+  return Number(s.slice(8, 10)) + ' ' + (AR_MONTHS[Number(s.slice(5, 7)) - 1] || '');
+}
+/* شهور الجمعية من أول شهر قبض لحد شهر القبض (آخر شهر) */
+function jamRun(f){
+  const j = jamOf(f);
+  const end = /^\d{4}-\d{2}$/.test(String(j.end || '')) ? String(j.end) : '';
+  const paidSet = Array.isArray(f && f.paidMonths) ? f.paidMonths : [];
+  /* البداية: أقدم حاجة معروفة — تاريخ البند أو أقدم شهر مدفوع */
+  const marks = paidSet.slice();
+  if (f && f.date) marks.push(String(f.date).slice(0, 7));
+  marks.sort();
+  const startMk = marks.filter(x => /^\d{4}-\d{2}$/.test(x))[0] || todayISO().slice(0, 7);
+  const paysAll = jamPayList(f);
+  const lastPay = paysAll.length ? paysAll[paysAll.length - 1] : '';
+  const runEnd = (end && lastPay) ? (end > lastPay ? end : lastPay) : (end || lastPay);
+  if (!runEnd) return { cells: [], paid: 0, end: '', startMk, paidSet };
+  let y = Number(startMk.slice(0, 4)), m = Number(startMk.slice(5, 7));
+  const ey = Number(runEnd.slice(0, 4)), em = Number(runEnd.slice(5, 7));
+  const cells = [];
+  while ((y * 12 + m) <= (ey * 12 + em) && cells.length < 24) {
+    cells.push(y + '-' + String(m).padStart(2, '0'));
+    m++; if (m > 12) { m = 1; y++; }
+  }
+  const paid = cells.filter(mk => paidSet.indexOf(mk) >= 0).length;
+  return { cells, paid, end, startMk, paidSet };
+}
+/* الباقة: مدة (28/30) + آخر دفعة + تذكير — التنتهي محسوبة من آخر دفعة + المدة */
+function pkgOf(f){ return (f && f.pkg && typeof f.pkg === 'object') ? f.pkg : {}; }
+function pkgDur(f){ const d = Number(pkgOf(f).dur); return (d === 28 || d === 30) ? d : 30; }
+function pkgLast(f){ const l = String(pkgOf(f).last || ''); return /^\d{4}-\d{2}-\d{2}$/.test(l) ? l : ''; }
+function pkgEnd(f){
+  const l = pkgLast(f);
+  if (!l) return '';
+  const d = new Date(l + 'T00:00:00');
+  if (isNaN(d)) return '';
+  d.setDate(d.getDate() + pkgDur(f));
+  return isoOf(d.getFullYear(), d.getMonth(), d.getDate());
+}
+function pkgRem(f){ const r = String(pkgOf(f).rem || ''); return (r === 'd1' || r === 'd3' || r === 'd0') ? r : 'd3'; }
+function pkgDaysLeft(f){
+  const e = pkgEnd(f);
+  if (!e) return null;
+  const a = new Date(todayISO() + 'T00:00:00'), b = new Date(e + 'T00:00:00');
+  return Math.round((b - a) / 86400000);
+}
+function pkgStatus(f){
+  const dl = pkgDaysLeft(f);
+  if (dl === null) return { txt: 'حدّد آخر دفعة', cls: ' off' };
+  if (dl < 0) return { txt: 'خلصت', cls: ' warn' };
+  if (dl === 0) return { txt: 'هتخلص النهاردة', cls: ' warn' };
+  if (dl === 1) return { txt: 'هتخلص بكرة', cls: ' warn' };
+  if (dl <= 5) return { txt: 'هتخلص بعد ' + dl + ' أيام', cls: ' warn' };
+  return { txt: 'باقي ' + dl + ' يوم', cls: '' };
+}
+function fxcSel(list, selId, kind){
+  /* واحد بس: اسم البند سطر صغير — مفيش سلكتور على زرار واحد */
+  if (list.length < 2) return `<div class="fxc-one">${esc((list[0] || {}).name || '')}</div>`;
+  return `<div class="fxc-sw">${list.map(f => `<button type="button" class="${f.id === selId ? 'on' : ''}" data-act="fixSel" data-k="${kind}" data-id="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>`;
+}
+function fxcJamBody(f){
+  const run = jamRun(f);
+  const day = fixPayDay(f);
+  /* شهور القبض: ممكن أكتر من شهر — لو مفيش، بنعرض شهر النهاية */
+  const pays = jamPayList(f);
+  const paySet = pays.length ? pays : (run.end ? [run.end] : []);
+  const nowMk = todayISO().slice(0, 7);
+  let nearest = '';
+  for (let i = 0; i < paySet.length; i++) if (paySet[i] >= nowMk) { nearest = paySet[i]; break; }
+  if (!nearest && paySet.length) nearest = paySet[paySet.length - 1];
+  const left = nearest ? jamLeftText(nearest) : '';
+  /* الشهر الجاي = أول شهر مش مدفوع من الشهر الحالي — لو كله مدفوع، أول واحد مش مدفوع */
+  let nextIdx = -1;
+  run.cells.forEach((mk, i) => { if (nextIdx < 0 && mk >= nowMk && run.paidSet.indexOf(mk) < 0) nextIdx = i; });
+  if (nextIdx < 0) run.cells.forEach((mk, i) => { if (nextIdx < 0 && run.paidSet.indexOf(mk) < 0) nextIdx = i; });
+  const months = run.cells.map((mk, i) => {
+    const isPay = paySet.indexOf(mk) >= 0, isPaid = run.paidSet.indexOf(mk) >= 0;
+    let cls = '', lab = String(i + 1);
+    if (isPay) { cls = 'pay'; lab = '\u2605'; }
+    else if (isPaid) cls = 'on';
+    else if (i === nextIdx) cls = 'next';
+    return `<div class="${cls}">${lab}</div>`;
+  }).join('');
+  const tag = run.cells.length ? (run.paid + ' من ' + run.cells.length + ' مدفوع') : 'حدّد الشهور';
+  const chips = paySet.length
+    ? paySet.map(mk => `<button class="fxc-p two" type="button" data-act="jamPick" data-id="${esc(f.id)}" data-which="pay">${jamMonthLabel(mk)}</button>`).join('')
+    : `<button class="fxc-p two" type="button" data-act="jamPick" data-id="${esc(f.id)}" data-which="pay">اختار الشهر</button>`;
+  const leftTxt = left ? (left === 'خلصت' ? ' · خلصت' : ' · باقي ' + left) : '';
+  const more = nearest ? `<div class="fxc-more">أقرب قبض ${jamMonthLabel(nearest)}${leftTxt}</div>` : '';
+  return `<div class="fxc-hd">
+      <span class="fxc-ic">${expIconSvg(f.icon || expIconKey(f.name), 18)}</span>
+      <button class="fxc-amt" type="button" data-act="fixedSheet" data-id="${esc(f.id)}">${money(Number(f.amount) || 0)} <i>ج.م</i></button>
+      <span class="fxc-tag${run.cells.length ? '' : ' off'}">${tag}</span>
+    </div>
+    ${months ? `<div class="fxc-months">${months}</div>` : ''}
+    <div class="fxc-ln"><s>يوم الدفع</s><div class="ctl">${[1, 5, 10, 15, 25].map(d => `<button class="fxc-p${d === day ? ' on' : ''}" type="button" data-act="fixDay" data-id="${esc(f.id)}" data-d="${d}">${d}</button>`).join('')}</div></div>
+    <div class="fxc-ln"><s>شهر القبض</s><div class="ctl">${chips}</div></div>
+    ${more}
+    <div class="fxc-ln"><s>الجاية</s><div class="ctl"><b>${fixDayText(fixNextPay(f))}</b></div></div>`;
+}
+function fxcPkgBody(f){
+  const dur = pkgDur(f), last = pkgLast(f), end = pkgEnd(f), rem = pkgRem(f);
+  const st = pkgStatus(f);
+  const remOpts = [['d1', 'قبل يوم'], ['d3', 'قبل 3 أيام'], ['d0', 'يوم الخلاص']];
+  return `<div class="fxc-hd">
+      <span class="fxc-ic">${expIconSvg(f.icon || expIconKey(f.name), 18)}</span>
+      <button class="fxc-amt" type="button" data-act="fixedSheet" data-id="${esc(f.id)}">${money(Number(f.amount) || 0)} <i>ج.م</i></button>
+      <span class="fxc-tag${st.cls}">${st.txt}</span>
+    </div>
+    <div class="fxc-ln"><s>المدة</s><div class="ctl"><div class="fxc-seg">${[28, 30].map(d => `<button type="button" class="${d === dur ? 'on' : ''}" data-act="pkgDur" data-id="${esc(f.id)}" data-d="${d}">${d} يوم</button>`).join('')}</div></div></div>
+    <div class="fxc-ln"><s>آخر دفعة</s><div class="ctl"><button class="fxc-p two" type="button" data-act="pkgLast" data-id="${esc(f.id)}">${last ? dmy(last) : 'اختار التاريخ'}</button></div></div>
+    ${end ? `<div class="fxc-ln"><s>تنتهي</s><div class="ctl"><b class="g">${dmy(end)}</b></div></div>` : ''}
+    <div class="fxc-ln"><s>التذكير</s><div class="ctl"><div class="fxc-seg">${remOpts.map(o => `<button type="button" class="${o[0] === rem ? 'on' : ''}" data-act="pkgRem" data-id="${esc(f.id)}" data-r="${o[0]}">${o[1]}</button>`).join('')}</div></div></div>`;
+}
+function expFixedCardsHTML(){
+  const D = expData();
+  const total = Number(D.fx) || 0;
+  const jams = fixJamList(), pkgs = fixPkgList(), plain = fixPlainList();
+  const jid = jams.some(f => f.id === S.jamSel) ? S.jamSel : (jams[0] ? jams[0].id : '');
+  const pid = pkgs.some(f => f.id === S.pkgSel) ? S.pkgSel : (pkgs[0] ? pkgs[0].id : '');
+  const badge = [jams.length ? jams.length + ' جمعية' : '', pkgs.length ? pkgs.length + (pkgs.length > 1 ? ' باقات' : ' باقة') : ''].filter(Boolean).join(' \u00B7 ');
+  const one = (list, id) => list.filter(f => f.id === id)[0] || list[0];
+  return `<div class="fxc">
+    <div class="fxc-sec"><b>الثابتة</b>${badge ? `<span>${badge}</span>` : ''}</div>
+    ${jams.length ? `<div class="fxc-card">${fxcSel(jams, jid, 'jam')}${fxcJamBody(one(jams, jid))}</div>` : ''}
+    ${pkgs.length ? `<div class="fxc-card">${fxcSel(pkgs, pid, 'pkg')}${fxcPkgBody(one(pkgs, pid))}</div>` : ''}
+    ${plain.length ? `<div class="fxc-rest">${plain.map(f => `<button class="fxc-rw" type="button" data-act="fixedSheet" data-id="${esc(f.id)}">
+        <span class="fxc-rwl"><b>${esc(f.name)}</b><s>يوم الدفع ${fixPayDay(f)} من كل شهر</s></span>
+        <b class="num fxc-rwa">${money(Number(f.amount) || 0)} <i>ج.م</i></b>
+      </button>`).join('')}</div>` : ''}
+    ${(!jams.length && !pkgs.length && !plain.length) ? '<div class="empty">مفيش بنود ثابتة</div>' : ''}
+    <div class="fxc-tot"><span>إجمالي الثابتة</span><b class="num">${money(total)} <i>ج.م</i></b></div>
+  </div>`;
+}
+/* آخر دفعة للباقة — تقويم زي باقي التطبيق */
+function pkgLastSheet(id){
+  const f = (DB.fixed || []).filter(x => x.id === id)[0];
+  if (!f) return;
+  const cur = pkgLast(f) || todayISO();
+  return modal('آخر دفعة', `
+    <div class="field"><label>تاريخ آخر دفعة</label>${dateFieldHTML('last', cur)}</div>
+    <div class="field" style="margin-bottom:0"><label>المدة</label><div class="fxc-seg">${[28, 30].map(d => `<button type="button" class="${d === pkgDur(f) ? 'on' : ''}" data-act="pkgDur" data-id="${esc(f.id)}" data-d="${d}">${d} يوم</button>`).join('')}</div></div>`,
+    v => {
+      const iso = String(v.last || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) { toast('اختار التاريخ'); return false; }
+      if (!f.pkg || typeof f.pkg !== 'object') f.pkg = {};
+      f.pkg.last = iso;
+      saveDB(); refreshExpKeep(); keepExpSoon(); toast('تمام');
+    }, 'حفظ');
+}
+/* قفل أي مودال بيقفل كل الشيتات — بنرجّع شاشة الثابتة بعدها */
+function keepExpSoon(){ setTimeout(() => { try { reopenExpSheet(); } catch(e){} }, 40); }
+function refreshExpKeep(){
+  const b = document.getElementById('expBody');
+  if (!b) return;
+  const y = b.scrollTop;
+  b.innerHTML = expSheetBodyHTML();
+  b.scrollTop = y;
+}
+
+/* شيت المصاريف في الشكل الجديد (صفحة واحدة): تابات ثابتة/متغيرة وقايمة بنود */
+function expSegSheetHTML(){
+  const { D, fix, vr } = expItemsSorted();
+  const seg = (S.seg === 'fixed') ? 'fixed' : 'var';
+  if (seg === 'fixed') return expFixedCardsHTML();
+  const rows = vr;
+  const total = seg === 'fixed' ? (Number(D.fx) || 0) : (Number(D.vr) || 0);
+  const row = it => `<button class="exE-row" data-act="${it.act}" data-id="${esc(it.id || '')}">
+      <span class="exE-ic">${it.icon}</span>
+      <span class="exE-n">
+        <span class="exE-nm">${esc(it.name)}</span>
+        <span class="exE-meta">
+          <b class="num">${it.amount ? money(it.amount) : '\u2014'}</b><i class="exE-cur">ج.م</i>
+          ${it.status ? `<span class="exE-st ${it.status === 'مدفوع' ? 'ok' : 'due'}">${it.status}</span>` : ''}
+          ${(it.details || []).filter(Boolean).map(x => `<span class="exE-dt">${x}</span>`).join('')}
+        </span>
+      </span>
+      ${it.bell ? `<span class="exE-bell">${remBell(it.bell)}</span>` : ''}
+    </button>`;
+  return `<div class="exS">
+    <div class="exS-tot"><span>إجمالي المتغيرة</span><b class="num">${money(total)} <i>ج.م</i></b></div>
+    <div class="exS-list">${rows.length ? rows.map(row).join('') : '<div class="empty">مفيش بنود</div>'}</div>
+    <button class="exS-add" type="button" data-act="addVar">+ مصروف جديد</button>
+  </div>`;
+}
+function expSheetBodyHTML(){
+  const ex = expVariant();
+  if (ex === 'G' || ex === 'H' || ex === 'I') return expSegSheetHTML();
+  return expensesHTML();
+}
+function openExp(noPush){
   const old = document.getElementById('expSheet');
   if (old) old.remove();
   S.seg = S.seg || 'var';
+  S.expWasOpen = true;
   const wrap = document.createElement('div');
   wrap.className = 'drawer-wrap'; wrap.id = 'expSheet';
   wrap.innerHTML = `
@@ -653,15 +912,24 @@ function openExp(){
         <div class="sheet-h">المصاريف</div>
         <button class="x" data-act="closeExp">✕</button>
       </div>
-      <div class="log-body" id="expBody">${expensesHTML()}</div>
+      <div class="log-body" id="expBody">${expSheetBodyHTML()}</div>
     </div>`;
   document.getElementById('app').appendChild(wrap);
-  sheetHistoryPush();
+  if (!noPush) { S.expScroll = 0; sheetHistoryPush(); }
 }
-function closeExp(){ const w = document.getElementById('expSheet'); if (!w) return; w.remove(); sheetHistoryPop(); }
+/* مكان التنزيل في شاشة المصاريف بيفضل زي ما هو */
+function expScrollSave(){ const b = document.getElementById('expBody'); if (b) S.expScroll = b.scrollTop; }
+function expScrollRestore(){ const b = document.getElementById('expBody'); if (b && typeof S.expScroll === 'number') b.scrollTop = S.expScroll; }
+/* أي حفظ جوه شاشة الثابتة: الشاشة تفضل مفتوحة زي ما هي */
+function reopenExpSheet(){ if (S.seg && !document.getElementById('expSheet')) { openExp(true); expScrollRestore(); } }
+function closeExp(){ const w = document.getElementById('expSheet'); if (!w) return; S.expWasOpen = false; S.expScroll = 0; w.remove(); sheetHistoryPop(); }
 function refreshExp(){
   const b = document.getElementById('expBody');
-  if (b) b.innerHTML = expensesHTML();
+  if (!b) return;
+  /* من غير ما نرجّعه لأول الشاشة */
+  const y = b.scrollTop;
+  b.innerHTML = expSheetBodyHTML();
+  b.scrollTop = y;
 }
 
 /* ================= تقويم الفترة ================= */
@@ -906,28 +1174,34 @@ function monthClosedSheet(rng){
 }
 function daySheet(date){
   const d = DB.days.find(x => x.date === date);
-  if (!d) return;
-  const rec = { date:d.date, start:d.start, end:d.end, uber:d.uber, gasPaid:d.gasPaid };
-  return modal('تعديل يوم ' + dmy(rec.date), `
+  /* مفيش يوم مسجل بالتاريخ ده: بنفتح شيت فاضي وبنسجله أول ما يحفظ */
+  const rec = d ? { date:d.date, start:d.start, end:d.end, uber:d.uber, gasPaid:d.gasPaid }
+                : { date: date || todayISO(), start: '', end: '', uber: '', gasPaid: '' };
+  const isNew = !d;
+  return modal((isNew ? 'سجّل يوم ' : 'تعديل يوم ') + dmy(rec.date), `
     <div class="date-row"><span class="lbl">التاريخ</span>${dateFieldHTML('', rec.date, 'data-mk="date"')}</div>
     <div class="grid2">
       <div class="field"><label>بداية اليوم (كم)</label><input class="input" type="text" inputmode="numeric" value="${fmtOdo(rec.start)}" data-mk="start" placeholder="0"></div>
       <div class="field"><label>نهاية اليوم (كم)</label><input class="input" type="text" inputmode="numeric" value="${fmtOdo(rec.end)}" data-mk="end" placeholder="0"></div>
     </div>
-    <div class="grid2">
-      <div class="field" style="margin-bottom:0"><label>إجمالي أوبر</label><input class="input" type="text" inputmode="decimal" value="${rec.uber}" data-mk="uber" placeholder="0"></div>
-      <div class="field" style="margin-bottom:0"><label>غاز وبنزين مدفوع</label><input class="input" type="text" inputmode="decimal" value="${rec.gasPaid}" data-mk="gasPaid" placeholder="0"></div>
-    </div>`,
+    <div class="field" style="margin-bottom:0"><label>إجمالي أوبر</label><input class="input" type="text" inputmode="decimal" value="${rec.uber}" data-mk="uber" placeholder="0"></div>`,
     v => {
       const st = numv(v.start), en = numv(v.end);
       if (v.start === '' || v.end === '' || !(en > st)) { toast('كمّل بداية ونهاية اليوم'); return false; }
       const target = v.date || rec.date;
+      if (isNew) {
+        DB.days.push({ id: uid('d'), date: target, start: st, end: en, uber: numv(v.uber) || 0, gasPaid: 0 });
+        DB.days.sort((a,b) => a.date < b.date ? -1 : 1);
+        saveDB(); closeModal(); toast('اتسجل يوم ' + dmy(target) + ' ✓'); render();
+        return;
+      }
       const i = DB.days.findIndex(x => x.date === rec.date);
       if (i < 0) return;
-      DB.days[i] = Object.assign({}, DB.days[i], { date: target, start: st, end: en, uber: numv(v.uber) || 0, gasPaid: numv(v.gasPaid) || 0 });
+      /* الغاز والبنزين بيتعدلوا من شيت التفويلة بس — بنسيب اللي متسجل زي ما هو */
+      DB.days[i] = Object.assign({}, DB.days[i], { date: target, start: st, end: en, uber: numv(v.uber) || 0 });
       /* لو اللي اتعدل هو يوم النهاردة نفسه: بار اليوم يفضل مطابق — غير كده ملموسش */
       if (target === todayISO() && S.draft && S.draft.date === target) {
-        S.draft = { date: target, start: st, end: en, uber: numv(v.uber) || 0, gasPaid: numv(v.gasPaid) || 0, _startTouched: true };
+        S.draft = { date: target, start: st, end: en, uber: numv(v.uber) || 0, gasPaid: numv(rec.gasPaid) || 0, _startTouched: true };
       }
       saveDB(); render(); toast('اتحفظ ✓');
     }, 'حفظ',
@@ -1200,6 +1474,7 @@ function expIconKey(name, fallback){
     [/مشتريات البيت|بقالة|سوبر ماركت|سوبرماركت|هايبر|جملة/, 'cart'],
     [/مياه|مياه الشرب|مياه معدنية/, 'water'],
     [/شاي|شاى/, 'tea'],
+    [/باق[ةه]/, 'phone'],
     [/لحمة|لحم|فراخ|دجاج|سمك|كفتة/, 'meat'],
     [/خضار|خضرة|طماطم|بطاطس|بصل/, 'veg']
   ];
@@ -1239,16 +1514,169 @@ function fixedSheet(id){
   if (!f) return;
   const mk = monthKeyNow();
   const paid = fixedPaid(f, mk);
+  const j = jamOf(f);
+  const jamBlock = isJam(f) ? `
+    <div class="jam-box">
+      <div class="jam-cell jam-tap" data-act="jamPick" data-id="${f.id}" data-which="pay"><span>هقبض في</span><b class="num jam-pays">${jamPayText(f)}</b></div>
+      <div class="jam-cell jam-tap" data-act="jamPick" data-id="${f.id}" data-which="end"><span>هتنتهي في</span><b class="num">${jamMonthLabel(j.end)}</b></div>
+      ${jamLeftText(j.end) ? `<div class="jam-left"><span>فاضل</span><b>${jamLeftText(j.end)}</b></div>` : ''}
+    </div>` : '';
+  const pencil = `<button class="sheet-edit" type="button" data-act="editFixed" data-id="${esc(f.id)}" aria-label="تعديل">`
+    + '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l4 4"/></svg></button>';
   const mwF = modal(f.name, `
     <div class="pg-sum"><span>المبلغ الشهري</span><b class="num">${money(f.amount)} ج.م</b></div>
     <div class="pg-sum" style="margin-top:8px"><span>الشهر</span><b>${AR_MONTHS[Number(mk.slice(5,7))-1]} ${mk.slice(0,4)}</b></div>
+    ${jamBlock}
     <div style="margin-top:12px"><button class="btn sm ${paid ? 'ghost' : 'soft'}" data-act="fixedPayToggle" data-id="${f.id}">${paid ? 'رجّعه لسه' : 'علّمه مدفوع ✓'}</button></div>
     `,
     null, 'تمام',
     () => { confirmSheet('احذف بند ' + esc(f.name) + '؟', () => { DB.fixed = DB.fixed.filter(x => x.id !== f.id); saveDB(); render(); toast('اتشال'); }); },
-    false);
+    pencil);
   tapTitleToEdit(document.getElementById('modalWrap'), 'editFixed', f.id);
   return mwF;
+}
+
+
+/* ================= v308: الجمعية — هقبض إمتى وهتنتهي إمتى ================= */
+function isJam(f){ return !!(f && String(f.name || '').indexOf('جمعية') >= 0); }
+function jamOf(f){ return (f && f.jam && typeof f.jam === 'object') ? f.jam : {}; }
+/* شهور القبض: واحدة أو أكتر — بنقبل القديم اللي كان شهر واحد */
+function jamPayList(f){
+  const j = jamOf(f);
+  let arr = j.pay;
+  if (typeof arr === 'string') arr = [arr];
+  if (!Array.isArray(arr)) return [];
+  const seen = {};
+  return arr.map(x => String(x || '')).filter(x => /^\d{4}-\d{2}$/.test(x) && !seen[x] && (seen[x] = 1)).sort();
+}
+function jamPayText(f){
+  const l = jamPayList(f);
+  /* كل شهر في سطر لوحده — أوضح من الفصل بعلامة وسط الأرقام */
+  return l.length ? l.map(jamMonthLabel).join('<br>') : '\u2014';
+}
+function jamMonthLabel(mk){
+  const s = String(mk || '');
+  if (!/^\d{4}-\d{2}$/.test(s)) return '\u2014';
+  const m = Number(s.slice(5, 7));
+  return (AR_MONTHS[m - 1] || '') + ' ' + s.slice(0, 4);
+}
+function jamMonthsLeft(mk){
+  const s = String(mk || '');
+  if (!/^\d{4}-\d{2}$/.test(s)) return null;
+  const now = todayISO();
+  const ny = Number(now.slice(0, 4)), nm = Number(now.slice(5, 7));
+  const ey = Number(s.slice(0, 4)), em = Number(s.slice(5, 7));
+  return (ey * 12 + em) - (ny * 12 + nm) + 1;
+}
+function jamPickSheet(id, which){
+  const f = (DB.fixed || []).filter(x => x.id === id)[0];
+  if (!f) return;
+  const j = jamOf(f);
+  const had = dropModalDom();
+  const wrap = document.createElement('div');
+  wrap.className = 'drawer-wrap'; wrap.id = 'modalWrap';
+  if (which === 'pay') {
+    /* القبض: ممكن شهر واحد أو أكتر — بنضيف شهر شهر ونشيل اللي مش عايزه */
+    const list = jamPayList(f);
+    const chips = list.length
+      ? list.map(mk => `<span class="jam-chip"><b>${jamMonthLabel(mk)}</b><i data-act="jamDelPay" data-id="${esc(id)}" data-mk="${esc(mk)}" role="button" aria-label="شيل">✕</i></span>`).join('')
+      : '<span class="jam-empty">—</span>';
+    wrap.innerHTML = `
+      <div class="drawer-bg" data-act="closeModal"></div>
+      <div class="sheet">
+        <div class="sheet-h"><span>هقبض في</span><span class="rem-name">${esc(f.name)}</span><button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button></div>
+        <div class="sheet-b">
+          <div class="jam-chips">${chips}</div>
+          <label class="rem-fld"><span>الشهر</span><input type="month" id="jamMonth" value=""></label>
+          <div class="btn-row" style="margin-top:12px">
+            <button class="btn" data-act="jamAddPay" data-id="${esc(id)}">أضف</button>
+            <button class="btn ghost" data-act="closeModal">تمام</button>
+          </div>
+        </div>
+      </div>`;
+  } else {
+    const cur = j.end || '';
+    wrap.innerHTML = `
+      <div class="drawer-bg" data-act="closeModal"></div>
+      <div class="sheet">
+        <div class="sheet-h"><span>هتنتهي في</span><span class="rem-name">${esc(f.name)}</span><button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button></div>
+        <div class="sheet-b">
+          <label class="rem-fld"><span>الشهر</span><input type="month" id="jamMonth" value="${esc(cur)}"></label>
+          <div class="btn-row" style="margin-top:12px">
+            <button class="btn" data-act="jamSave" data-id="${esc(id)}" data-which="end">حفظ</button>
+            <button class="btn ghost" data-act="jamClear" data-id="${esc(id)}" data-which="end">مسح</button>
+          </div>
+        </div>
+      </div>`;
+  }
+  document.getElementById('app').appendChild(wrap);
+  if (!had) sheetHistoryPush();
+}
+function jamAddPay(id){
+  const f = (DB.fixed || []).filter(x => x.id === id)[0];
+  if (!f) return;
+  const el = document.getElementById('jamMonth');
+  const val = el ? String(el.value || '') : '';
+  if (!/^\d{4}-\d{2}$/.test(val)) return toast('اختار الشهر');
+  const list = jamPayList(f);
+  if (list.indexOf(val) < 0) list.push(val);
+  list.sort();
+  if (!f.jam || typeof f.jam !== 'object') f.jam = {};
+  f.jam.pay = list;
+  saveDB(); render(); jamPickSheet(id, 'pay');
+}
+function jamDelPay(id, mk){
+  const f = (DB.fixed || []).filter(x => x.id === id)[0];
+  if (!f || !f.jam) return;
+  f.jam.pay = jamPayList(f).filter(x => x !== mk);
+  if (!f.jam.pay.length) delete f.jam.pay;
+  saveDB(); render(); jamPickSheet(id, 'pay');
+}
+function jamSave(id, which){
+  const f = (DB.fixed || []).filter(x => x.id === id)[0];
+  if (!f) return;
+  const el = document.getElementById('jamMonth');
+  const val = el ? String(el.value || '') : '';
+  if (!/^\d{4}-\d{2}$/.test(val)) return toast('اختار الشهر');
+  if (!f.jam || typeof f.jam !== 'object') f.jam = {};
+  if (which === 'end') f.jam.end = val; else f.jam.pay = val;
+  saveDB(); closeModal(); render(); toast('تمام');
+}
+function jamClear(id, which){
+  const f = (DB.fixed || []).filter(x => x.id === id)[0];
+  if (!f || !f.jam) return closeModal();
+  if (which === 'end') delete f.jam.end; else delete f.jam.pay;
+  saveDB(); closeModal(); render(); toast('اتشال');
+}
+function jamLeftText(mk){
+  const n = jamMonthsLeft(mk);
+  if (n === null) return '';
+  if (n < 1) return 'خلصت';
+  if (n === 1) return 'شهر واحد';
+  if (n === 2) return 'شهرين';
+  return n + ' شهور';
+}
+function jamNextPay(f){
+  const l = jamPayList(f);
+  if (!l.length) return '';
+  const now = todayISO().slice(0, 7);
+  for (let i = 0; i < l.length; i++) if (l[i] >= now) return l[i];
+  return l[l.length - 1];
+}
+/* سطر واحد لكل جمعية: الاسم + أقرب شهر قبض + فاضل كام شهر. التفاصيل في شيت البند نفسه */
+function jamCardHTML(){
+  const rows = (DB.fixed || []).filter(isJam);
+  if (!rows.length) return '';
+  const lines = rows.map(f => {
+    const nx = jamNextPay(f);
+    const left = jamLeftText(jamOf(f).end);
+    const now = nx && nx === todayISO().slice(0, 7);
+    return `<button class="jam-line" data-act="fixedSheet" data-id="${esc(f.id)}">
+      <span class="jam-n">${esc(f.name)}</span>
+      <span class="jam-meta"><b class="num${now ? ' now' : ''}">${nx ? jamMonthLabel(nx) : '\u2014'}</b>${left ? `<i>${left}</i>` : ''}</span>
+    </button>`;
+  }).join('');
+  return `<div class="jam-card">${lines}</div>`;
 }
 
 /* ================= v307: تذكير لكل مصروف ================= */
@@ -1340,17 +1768,52 @@ function remCardHTML(){
   return `<div class="rem-card"><div class="rem-card-h"><span>تذكيرات</span><b class="num">${ks.length}</b></div>${rows}</div>`;
 }
 
-function expensesHTML(){
+function expData(){
   const per = periodGet();
-  const ranged = !!(per.from && per.to);   /* المصاريف بتتبع الشهر المختار في «اليوم» */
+  const ranged = !!(per.from && per.to);
   const fx = ranged ? fixedIn(per.from, per.to) : fixedTotal();
   const vr = ranged ? varIn(per.from, per.to) : varTotal();
-  /* كل بنود المتغيرة بتظهر دايمًا — اللي ملوش مبلغ في الشهر ده بيظهر «—» بدل ما يختفي */
   const varRows = DB.variable.slice().sort(varByOrd);
   const purchRows = varRows.filter(inPurchCard);
   const otherRows = varRows.filter(v => !inPurchCard(v));
   const vAmt = v => (ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v));
   const purchTotal = Math.round(purchRows.reduce((a, v) => a + vAmt(v), 0) * 100) / 100;
+  return { per, ranged, fx, vr, varRows, purchRows, otherRows, vAmt, purchTotal };
+}
+function homeRoute(){ try { const ex = expVariant(); return (ex === 'G' || ex === 'H' || ex === 'I') ? '#/expenses' : '#/result'; } catch(e){ return '#/result'; } }
+try{document.documentElement.dataset.font=(new URLSearchParams(location.search).get('nofont')==='1')?'old':'new';}catch(e){}
+try{document.documentElement.dataset.totc=(new URLSearchParams(location.search).get('totc')||'1');}catch(e){}
+function expVariant(){ try { return (new URLSearchParams(location.search).get('ex') || 'G').toUpperCase(); } catch(e){ return 'G'; } }
+function expensesHTML(){
+  const ex = expVariant();
+  try { document.body.classList.toggle('sp-one', ex === 'G' || ex === 'H' || ex === 'I'); } catch(e){}
+  if (ex === 'B') return expensesB();
+  if (ex === 'C') return expensesC();
+  if (ex === 'D') return expensesD();
+  if (ex === 'E') return expensesE();
+  if (ex === 'F') return expensesF();
+  if (ex === 'G') return expensesG();
+  if (ex === 'H') return expensesH();
+  if (ex === 'I') return expensesI();
+  return expensesA();
+}
+/* بار النسبة بين الثابت والمتغير — تحت الإجمالي على طول */
+function splitBarHTML(fx, vr){
+  const tot = Number(fx || 0) + Number(vr || 0);
+  const pv = tot ? Math.round((Number(vr) || 0) / tot * 100) : 0;
+  const pf = tot ? 100 - pv : 0;
+  return `<div class="split">
+    <div class="split-track"><i class="split-f" style="width:${pf}%"></i><i class="split-v" style="width:${pv}%"></i></div>
+    <div class="split-legend">
+      <span><i class="dot-f"></i>الثابتة <b class="num">${money(fx)}</b><em class="num">${pf}%</em></span>
+      <span><i class="dot-v"></i>المتغيرة <b class="num">${money(vr)}</b><em class="num">${pv}%</em></span>
+    </div>
+  </div>`;
+}
+/* ============ A: الشكل القديم اللي متعوّد عليه + كارت الجمعية المختصر ============ */
+function expensesA(){
+  const D = expData();
+  const fx = D.fx, vr = D.vr, purchRows = D.purchRows, otherRows = D.otherRows, purchTotal = D.purchTotal, vAmt = D.vAmt;
   const varTile = v => {
     const tv = vAmt(v), cnt = purchCount(v);
     return `<button class="pg-tile" data-act="purchSheet" data-id="${v.id}">
@@ -1369,6 +1832,7 @@ function expensesHTML(){
         <div class="exp-mini-r"><span class="exp-mini-t">الثابتة</span><b class="num">${money(fx)}</b><em>${DB.fixed.length} بند</em></div>
       </div>
     </div>
+    ${jamCardHTML()}
     ${remCardHTML()}
 
     <div class="exp-sec-h">المتغيرة</div>
@@ -1402,6 +1866,505 @@ function expensesHTML(){
       <div class="between"><b>إجمالي الثابت</b><b class="num">${money(fx)} ج.م</b></div>
     </div>`;
 }
+/* ============ B: هادي — سطر إجمالي واحد + بطاقات واسعة بعمودين ============ */
+function expensesB(){
+  const D = expData();
+  const fx = D.fx, vr = D.vr, purchRows = D.purchRows, otherRows = D.otherRows, purchTotal = D.purchTotal, vAmt = D.vAmt;
+  const tile = (id, act, name, amount, icon, extra, paid) => `<button class="exB-tile${paid ? ' paid' : ''}" data-act="${act}" data-id="${id}">
+      ${remBell(remKeyOf(act === 'fixedSheet' ? 'fix' : 'var', id))}
+      <span class="exB-ic">${icon}</span>
+      <span class="exB-n">${esc(name)}</span>
+      <b class="num exB-v${amount ? '' : ' z'}">${amount ? money(amount) : '\u2014'}</b>
+      ${extra ? `<em class="exB-c">${extra}</em>` : ''}
+    </button>`;
+  return `<div class="exB">
+    <div class="exB-sum">
+      <span class="exB-sum-l">إجمالي مصاريف الفترة</span>
+      <b class="num exB-sum-v">${money(fx+vr)} <i>ج.م</i></b>
+      ${splitBarHTML(fx, vr)}
+    </div>
+    ${jamCardHTML()}
+    ${remCardHTML()}
+    <div class="exB-h">المتغيرة</div>
+    <div class="exB-grid">
+      ${purchRows.length ? tile('', 'purchGroup', 'مشتريات', purchTotal, IC_CART, purchRows.length > 1 ? purchRows.length + ' بنود' : '') : ''}
+      ${otherRows.map(v => tile(v.id, 'purchSheet', v.name, vAmt(v), expIconSvg(v.icon || expIconKey(v.name, 'receipt'), 20), purchCount(v) > 1 ? purchCount(v) + ' مرات' : '')).join('')}
+      ${(!purchRows.length && !otherRows.length) ? '<div class="empty">مفيش مصاريف متغيرة</div>' : ''}
+    </div>
+    <div class="exB-total"><span>إجمالي المتغير</span><b class="num">${money(vr)} <i>ج.م</i></b></div>
+    <div class="exB-h">الثابتة</div>
+    <div class="exB-grid">
+      ${DB.fixed.map(f => tile(f.id, 'fixedSheet', f.name, f.amount, expIconSvg(f.icon || expIconKey(f.name), 20), fixedPaid(f, monthKeyNow()) ? 'مدفوع' : 'لسه', fixedPaid(f, monthKeyNow()))).join('')}
+      ${!DB.fixed.length ? '<div class="empty">مفيش بنود ثابتة</div>' : ''}
+    </div>
+    <div class="exB-total"><span>إجمالي الثابت</span><b class="num">${money(fx)} <i>ج.م</i></b></div>
+  </div>`;
+}
+/* ============ C: دفتر — كل حاجة في ورقة واحدة سطر سطر ============ */
+function expensesC(){
+  const D = expData();
+  const fx = D.fx, vr = D.vr, purchRows = D.purchRows, otherRows = D.otherRows, purchTotal = D.purchTotal, vAmt = D.vAmt;
+  const row = (act, id, kind, name, amount, icon, sub) => `<button class="exC-row" data-act="${act}" data-id="${id}">
+      ${remBell(remKeyOf(kind, id))}
+      <span class="exC-ic">${icon}</span>
+      <span class="exC-n">${esc(name)}${sub ? `<em>${sub}</em>` : ''}</span>
+      <b class="num exC-v${amount ? '' : ' z'}">${amount ? money(amount) : '\u2014'}</b>
+    </button>`;
+  const jams = (DB.fixed || []).filter(isJam);
+  return `<div class="exC">
+    <div class="exC-top">
+      <span>إجمالي مصاريف الفترة</span>
+      <b class="num">${money(fx+vr)} <i>ج.م</i></b>
+      ${splitBarHTML(fx, vr)}
+    </div>
+    ${remCardHTML()}
+    <div class="exC-sheet">
+      ${jams.length ? `<div class="exC-sec">الجمعية</div>${jams.map(f => {
+        const nx = jamNextPay(f), left = jamLeftText(jamOf(f).end);
+        return `<button class="exC-row" data-act="fixedSheet" data-id="${esc(f.id)}">
+          <span class="exC-ic">${expIconSvg(f.icon || expIconKey(f.name), 20)}</span>
+          <span class="exC-n">${esc(f.name)}<em>${nx ? jamMonthLabel(nx) : '\u2014'}${left ? ' · ' + left : ''}</em></span>
+          <b class="num exC-v">${money(f.amount)}</b>
+        </button>`;
+      }).join('')}` : ''}
+      <div class="exC-sec">المتغيرة</div>
+      ${purchRows.length ? row('purchGroup', '', 'var', 'مشتريات', purchTotal, IC_CART, purchRows.length > 1 ? purchRows.length + ' بنود' : '') : ''}
+      ${otherRows.map(v => row('purchSheet', v.id, 'var', v.name, vAmt(v), expIconSvg(v.icon || expIconKey(v.name, 'receipt'), 20), purchCount(v) > 1 ? purchCount(v) + ' مرات' : '')).join('')}
+      ${(!purchRows.length && !otherRows.length) ? '<div class="empty">مفيش مصاريف متغيرة</div>' : ''}
+      <div class="exC-sub"><span>إجمالي المتغير</span><b class="num">${money(vr)} ج.م</b></div>
+      <div class="exC-sec">الثابتة</div>
+      ${DB.fixed.filter(f => !isJam(f)).map(f => row('fixedSheet', f.id, 'fix', f.name, f.amount, expIconSvg(f.icon || expIconKey(f.name), 20), fixedPaid(f, monthKeyNow()) ? 'مدفوع' : 'لسه')).join('')}
+      ${!DB.fixed.filter(f => !isJam(f)).length ? '<div class="empty">مفيش بنود ثابتة</div>' : ''}
+      <div class="exC-sub"><span>إجمالي الثابت</span><b class="num">${money(fx)} ج.م</b></div>
+    </div>
+  </div>`;
+}
+
+/* ============ D: دونات + ترتيب بالأكبر ============ */
+function donutHTML(fx, vr, size){
+  const f0 = Number(fx) || 0, v0 = Number(vr) || 0, tot = f0 + v0;
+  const R = 64, C = 2 * Math.PI * R;
+  const pf = tot ? f0 / tot * C : 0, pv = tot ? v0 / tot * C : 0;
+  return `<svg class="exD-donut" viewBox="0 0 160 160" width="${size||178}" height="${size||178}" aria-hidden="true">
+    <circle cx="80" cy="80" r="${R}" fill="none" stroke="#E9F1ED" stroke-width="17"/>
+    ${pf ? `<circle cx="80" cy="80" r="${R}" fill="none" stroke="#136F54" stroke-width="17" stroke-dasharray="${pf.toFixed(2)} ${(C - pf).toFixed(2)}" transform="rotate(-90 80 80)"/>` : ''}
+    ${pv ? `<circle cx="80" cy="80" r="${R}" fill="none" stroke="#8FD3B8" stroke-width="17" stroke-dasharray="${pv.toFixed(2)} ${(C - pv).toFixed(2)}" stroke-dashoffset="${(-pf).toFixed(2)}" transform="rotate(-90 80 80)"/>` : ''}
+    <text class="exD-cv" x="80" y="84" text-anchor="middle">${money(tot)}</text>
+    <text class="exD-cl" x="80" y="104" text-anchor="middle">ج.م</text>
+  </svg>`;
+}
+function jamSub(f){
+  const nx = jamNextPay(f), left = jamLeftText(jamOf(f).end);
+  return (nx ? jamMonthLabel(nx) : '') + (left ? ' · ' + left : '');
+}
+function expensesD(){
+  const D = expData();
+  const fx = D.fx, vr = D.vr, purchRows = D.purchRows, otherRows = D.otherRows, purchTotal = D.purchTotal, vAmt = D.vAmt;
+  const tot = (Number(fx) || 0) + (Number(vr) || 0);
+  const pf = tot ? Math.round((Number(fx) || 0) / tot * 100) : 0;
+  const rowHTML = it => {
+    const pc = tot ? Math.round(it.amount / tot * 100) : 0;
+    return `<button class="exD-row" data-act="${it.act}" data-id="${esc(it.id || '')}">
+      <span class="exD-top">
+        <span class="exD-ic${it.kind === 'fix' ? ' f' : ''}">${it.icon}</span>
+        <span class="exD-n">${esc(it.name)}${it.sub ? `<em>${it.sub}</em>` : ''}</span>
+        <b class="num exD-v${it.amount ? '' : ' z'}">${it.amount ? money(it.amount) : '\u2014'}</b>
+        <span class="exD-bell">${it.bell ? remBell(it.bell) : ''}</span>
+      </span>
+      <span class="exD-bar"><i class="trk"><b class="${it.kind === 'fix' ? 'f' : 'v'}" style="width:${pc}%"></b></i><em class="num">${pc}%</em></span>
+    </button>`;
+  };
+  const fixItems = DB.fixed.map(f => ({ act: 'fixedSheet', id: f.id, kind: 'fix', name: f.name, amount: Number(f.amount) || 0,
+    icon: expIconSvg(f.icon || expIconKey(f.name), 20),
+    sub: isJam(f) ? jamSub(f) : (fixedPaid(f, monthKeyNow()) ? 'مدفوع' : 'لسه'),
+    bell: remKeyOf('fix', f.id) })).sort((a, b) => b.amount - a.amount);
+  const varItems = [];
+  if (purchRows.length) varItems.push({ act: 'purchGroup', id: '', kind: 'var', name: 'مشتريات', amount: purchTotal, icon: IC_CART,
+    sub: purchRows.length > 1 ? purchRows.length + ' بنود' : '', bell: '' });
+  otherRows.forEach(v => varItems.push({ act: 'purchSheet', id: v.id, kind: 'var', name: v.name, amount: vAmt(v),
+    icon: expIconSvg(v.icon || expIconKey(v.name, 'receipt'), 20), sub: purchCount(v) > 1 ? purchCount(v) + ' مرات' : '',
+    bell: remKeyOf('var', v.id) }));
+  varItems.sort((a, b) => b.amount - a.amount);
+  const acc = (title, cls, total, pct, n, body) => `<details class="exD-acc">
+      <summary class="exD-sum">
+        <i class="exD-dot ${cls}"></i>
+        <span class="exD-acc-t">${title}<em>${n} ${n === 1 ? 'بند' : 'بنود'} · <b class="num">${pct}%</b></em></span>
+        <b class="num exD-acc-v">${money(total)} <i>ج.م</i></b>
+        <svg class="exD-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </summary>
+      <div class="exD-acc-b">${body}</div>
+    </details>`;
+  return `<div class="exD">
+    <div class="exD-hero"><span>إجمالي مصاريف الفترة</span>${donutHTML(fx, vr)}</div>
+    ${remCardHTML()}
+    ${acc('المتغيرة', 'v', vr, 100 - pf, varItems.length, varItems.length ? varItems.map(rowHTML).join('') : '<div class="empty">مفيش مصاريف متغيرة</div>')}
+    ${acc('الثابتة', 'f', fx, pf, fixItems.length, fixItems.length ? fixItems.map(rowHTML).join('') : '<div class="empty">مفيش بنود ثابتة</div>')}
+  </div>`;
+}
+/* ============ E: تابات وقايمة واسعة ============ */
+function expensesE(){
+  const D = expData();
+  const fx = D.fx, vr = D.vr, purchRows = D.purchRows, otherRows = D.otherRows, purchTotal = D.purchTotal, vAmt = D.vAmt;
+  const row = (act, id, name, amount, icon, sub, bell) => `<button class="exE-row" data-act="${act}" data-id="${esc(id || '')}">
+      ${bell ? remBell(bell) : ''}
+      <span class="exE-ic">${icon}</span>
+      <span class="exE-n">${esc(name)}${sub ? `<em>${sub}</em>` : ''}</span>
+      <b class="num exE-v${amount ? '' : ' z'}">${amount ? money(amount) : '\u2014'}</b>
+    </button>`;
+  const varRowsHTML = [
+    purchRows.length ? row('purchGroup', '', 'مشتريات', purchTotal, IC_CART, purchRows.length > 1 ? purchRows.length + ' بنود' : '', '') : '',
+    otherRows.map(v => row('purchSheet', v.id, v.name, vAmt(v), expIconSvg(v.icon || expIconKey(v.name, 'receipt'), 20), purchCount(v) > 1 ? purchCount(v) + ' مرات' : '', remKeyOf('var', v.id))).join('')
+  ].join('');
+  const fixRowsHTML = DB.fixed.map(f => row('fixedSheet', f.id, f.name, Number(f.amount) || 0, expIconSvg(f.icon || expIconKey(f.name), 20),
+    isJam(f) ? jamSub(f) : (fixedPaid(f, monthKeyNow()) ? 'مدفوع' : 'لسه'), remKeyOf('fix', f.id))).join('');
+  return `<div class="exE">
+    <div class="exE-top">
+      <span>إجمالي مصاريف الفترة</span>
+      <b class="num exE-tot">${money(fx + vr)} <i>ج.م</i></b>
+      <div class="exE-mini"><span>الثابتة <b class="num">${money(fx)}</b></span><i></i><span>المتغيرة <b class="num">${money(vr)}</b></span></div>
+    </div>
+    ${remCardHTML()}
+    <input type="radio" name="exEtab" id="exEt1" checked><input type="radio" name="exEtab" id="exEt2"><input type="radio" name="exEtab" id="exEt3">
+    <div class="exE-tabs"><label for="exEt1">الكل</label><label for="exEt2">المتغيرة</label><label for="exEt3">الثابتة</label></div>
+    <div class="exE-pane p1">${fixRowsHTML}${varRowsHTML}${(!DB.fixed.length && !otherRows.length && !purchRows.length) ? '<div class="empty">مفيش بنود</div>' : ''}</div>
+    <div class="exE-pane p2">${varRowsHTML || '<div class="empty">مفيش مصاريف متغيرة</div>'}</div>
+    <div class="exE-pane p3">${fixRowsHTML || '<div class="empty">مفيش بنود ثابتة</div>'}</div>
+  </div>`;
+}
+/* ============ F: أظرف — كل قسم ظرف، وكل بند شريط من الظرف ============ */
+function expensesF(){
+  const D = expData();
+  const fx = D.fx, vr = D.vr, purchRows = D.purchRows, otherRows = D.otherRows, purchTotal = D.purchTotal, vAmt = D.vAmt;
+  const env = (title, total, inner, base) => `<div class="exF-env">
+      <div class="exF-head"><span>${title}</span><b class="num">${money(total)} <i>ج.م</i></b></div>
+      <div class="exF-body">${inner}</div>
+    </div>`;
+  const varLines = [
+    purchRows.length ? `<button class="exF-row" data-act="purchGroup"><span class="exF-top"><span class="exF-ic">${IC_CART}</span><span class="exF-n">مشتريات${purchRows.length > 1 ? `<em>${purchRows.length} بنود</em>` : ''}</span><b class="num exF-v">${money(purchTotal)}</b></span><span class="exF-bar"><i style="width:${vr ? Math.round(purchTotal / vr * 100) : 0}%"></i></span></button>` : '',
+    ...otherRows.map(v => `<button class="exF-row" data-act="purchSheet" data-id="${esc(v.id)}">
+      ${remBell(remKeyOf('var', v.id))}
+      <span class="exF-top"><span class="exF-ic">${expIconSvg(v.icon || expIconKey(v.name, 'receipt'), 19)}</span><span class="exF-n">${esc(v.name)}${purchCount(v) > 1 ? `<em>${purchCount(v)} مرات</em>` : ''}</span><b class="num exF-v${vAmt(v) ? '' : ' z'}">${vAmt(v) ? money(vAmt(v)) : '\u2014'}</b></span>
+      <span class="exF-bar"><i style="width:${vr ? Math.round(vAmt(v) / vr * 100) : 0}%"></i></span>
+    </button>`)
+  ].join('');
+  const fixLines = DB.fixed.map(f => `<button class="exF-row" data-act="fixedSheet" data-id="${esc(f.id)}">
+      ${remBell(remKeyOf('fix', f.id))}
+      <span class="exF-top"><span class="exF-ic">${expIconSvg(f.icon || expIconKey(f.name), 19)}</span><span class="exF-n">${esc(f.name)}<em>${isJam(f) ? jamSub(f) : (fixedPaid(f, monthKeyNow()) ? 'مدفوع' : 'لسه')}</em></span><b class="num exF-v">${money(f.amount)}</b></span>
+      <span class="exF-bar"><i style="width:${fx ? Math.round((Number(f.amount) || 0) / fx * 100) : 0}%"></i></span>
+    </button>`).join('');
+  return `<div class="exF">
+    <div class="exF-hero">
+      <span>إجمالي مصاريف الفترة</span>
+      <b class="num">${money(fx + vr)} <i>ج.م</i></b>
+    </div>
+    ${remCardHTML()}
+    ${env('الثابتة', fx, fixLines || '<div class="empty">مفيش بنود ثابتة</div>')}
+    ${env('المتغيرة', vr, varLines || '<div class="empty">مفيش مصاريف متغيرة</div>')}
+  </div>`;
+}
+
+/* ============ v308: صفحة واحدة بدون تابات — G / H / I ============ */
+function uberToday(){
+  const rec = (DB.days || []).filter(x => x.date === todayISO())[0] || blankDay();
+  const c = calcDay(rec);
+  return { rec, c, profit: c.profit, km: c.km, uber: Number(rec.uber) || 0 };
+}
+function expItemsSorted(){
+  const D = expData();
+  const tot = (Number(D.fx) || 0) + (Number(D.vr) || 0);
+  const mkNow = monthKeyNow();
+  const monName = AR_MONTHS[Math.max(0, Number(String(mkNow).slice(5, 7)) - 1)] || '';
+  const mk = (act, id, kind, name, amount, icon, sub, bell, status, details) =>
+    ({ act, id, kind, name, amount, icon, sub, bell, status: status || '', details: details || [] });
+  const fix = DB.fixed.map(f => {
+    const j = isJam(f);
+    const paid = fixedPaid(f, mkNow);
+    const rem = (DB.reminders || {})['f:' + f.id];
+    const det = [];
+    if (j) {
+      const nx = jamNextPay(f);
+      if (nx) det.push('أقرب قبض ' + jamMonthLabel(nx));
+      const lf = jamLeftText(jamOf(f).end);
+      if (lf) det.push(lf);
+    } else det.push(monName);
+    if (rem && rem.on && rem.date) det.push('تذكير ' + dmy(rem.date));
+    return mk('fixedSheet', f.id, 'fix', f.name, Number(f.amount) || 0,
+      expIconSvg(f.icon || expIconKey(f.name), 20),
+      j ? jamSub(f) : (paid ? 'مدفوع' : 'لسه'),
+      remKeyOf('fix', f.id),
+      j ? '' : (paid ? 'مدفوع' : 'لسه'),
+      det);
+  }).sort((a, b) => b.amount - a.amount);
+  const vr = [];
+  if (D.purchRows.length) {
+    const lastDate = D.purchRows.map(x => x.date).filter(Boolean).sort().pop();
+    const det = [];
+    if (D.purchRows.length > 1) det.push(D.purchRows.length + ' بنود');
+    if (lastDate) det.push('آخر مرة ' + dmy(lastDate));
+    vr.push(mk('purchGroup', '', 'var', 'مشتريات', D.purchTotal, IC_CART,
+      D.purchRows.length > 1 ? D.purchRows.length + ' بنود' : '', '', '', det));
+  }
+  D.otherRows.forEach(v => {
+    const cnt = purchCount(v);
+    const rem = (DB.reminders || {})['v:' + v.id];
+    const det = [];
+    if (cnt > 1) det.push(cnt + ' مرات');
+    if (v.date) det.push(dmy(v.date));
+    if (rem && rem.on && rem.date) det.push('تذكير ' + dmy(rem.date));
+    vr.push(mk('purchSheet', v.id, 'var', v.name, D.vAmt(v),
+      expIconSvg(v.icon || expIconKey(v.name, 'receipt'), 20),
+      cnt > 1 ? cnt + ' مرات' : '', remKeyOf('var', v.id), '', det));
+  });
+  vr.sort((a, b) => b.amount - a.amount);
+  return { D, tot, fix, vr };
+}
+function oneRow(it, tot){
+  const pc = tot ? Math.round(it.amount / tot * 100) : 0;
+  return `<button class="one-row" data-act="${it.act}" data-id="${esc(it.id || '')}">
+      <span class="one-ic">${it.icon}</span>
+      <span class="one-n">${esc(it.name)}${it.sub ? `<em>${it.sub}</em>` : ''}</span>
+      <b class="num one-v${it.amount ? '' : ' z'}">${it.amount ? money(it.amount) : '\u2014'}</b>
+      <span class="one-bell">${it.bell ? remBell(it.bell) : ''}</span>
+    </button>`;
+}
+function oneAcc(cls, title, sub, value, body, extra){
+  return `<details class="one-acc ${cls}">
+      <summary class="one-sum">
+        <i class="one-dot"></i>
+        <span class="one-t">${title}${sub ? `<em>${sub}</em>` : ''}</span>
+        <b class="num one-accv">${value}</b>
+        <svg class="one-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </summary>
+      <div class="one-body">${body}${extra || ''}</div>
+    </details>`;
+}
+/* G: رئيسية واحدة — الحلقة يمين، وجوّاها صافي الربح والمتبقي، وتحتها الثابتة يمين والمتغيرة شمال */
+function ringHero(fx, vr, profit, left){
+  const f0 = Number(fx) || 0, v0 = Number(vr) || 0, tot = f0 + v0;
+  /* v350: دايرة أكبر وبار أتخن */
+  const R = 60, C = 2 * Math.PI * R, SW = 19;
+  const pf = tot ? f0 / tot * C : 0, pv = tot ? v0 / tot * C : 0;
+  const lc = left < 0 ? '#D0342C' : '#136F54';
+  return `<span class="exG-wrap"><svg class="exG-svg" viewBox="0 0 160 160" width="172" height="172" aria-hidden="true">
+    <circle cx="80" cy="80" r="${R}" fill="none" stroke="#E9F1ED" stroke-width="${SW}"/>
+    ${pf ? `<circle cx="80" cy="80" r="${R}" fill="none" stroke="#136F54" stroke-width="${SW}" stroke-dasharray="${pf.toFixed(2)} ${(C - pf).toFixed(2)}" transform="rotate(-90 80 80)"/>` : ''}
+    ${pv ? `<circle cx="80" cy="80" r="${R}" fill="none" stroke="#8FD3B8" stroke-width="${SW}" stroke-dasharray="${pv.toFixed(2)} ${(C - pv).toFixed(2)}" stroke-dashoffset="${(-pf).toFixed(2)}" transform="rotate(-90 80 80)"/>` : ''}
+  </svg>
+  <div class="exG-center">
+    <span class="exG-cl">صافي ربح الفترة</span>
+    <b class="num exG-cp">${money(profit)}</b>
+    <span class="exG-cl">المتبقي</span>
+    <b class="num exG-cr" style="color:${lc}">${money(left)}</b>
+  </div>`;
+}
+function fillLineHTML(){
+  const st = fuelRangeState();
+  if (!st) {
+    const typed = fuelFillDays().filter(x => x.typed && x.odo);
+    const lastNum = typed.length ? typed[typed.length - 1].odo : 0;
+    return `<div class="exG-fill"><span>عداد التفويلة</span><b class="num">${money(lastNum)} <i>كم</i></b></div>`;
+  }
+  const expected = st.expected || 100;
+  const left = Math.round((expected - st.km) * 10) / 10;
+  const pct = Math.max(0, Math.min(100, Math.round(st.km / expected * 100)));
+  const neg = left < 0;
+  const num = neg ? '\u2212' + money(Math.abs(left)) : money(left);
+  return `<div class="exG-fill${neg ? ' neg' : ''}"><span>فاضل للتفويلة</span><b class="num">${num} <i>كم</i></b><em class="exG-fillbar"><i style="width:${pct}%"></i></em></div>`;
+}
+function expensesG(){
+  const { D, tot, fix, vr } = expItemsSorted();
+  const u = uberToday();
+  const per = periodGet();
+  const r = reportRange(per.from, per.to);
+  const profit = Number(r.t.profit) || 0;
+  const left = profit - tot;
+  return `<div class="exG${(S.dayDate || S.expAddOpen) ? ' dayf-open' : ''}">
+    <div class="exG-hero">
+      <div class="exG-top">
+        <div class="exG-ringcol">
+          <span class="exG-per">${periodLabel()}</span>
+          <div class="exG-ring" role="img" aria-label="صافي ربح الفترة والمتبقي">${ringHero(D.fx, D.vr, profit, left)}</div>
+        </div>
+        <div class="exG-left">
+          <div class="exG-side tot">
+            <i class="one-dot"></i><span>إجمالي المصاريف</span><b class="num">${money(tot)}</b><em class="num">100%</em>
+          </div>
+          <div class="exG-side f" data-act="openExpSeg" data-seg="fixed" role="button" tabindex="0">
+            <i class="one-dot"></i><span>الثابتة</span><b class="num">${money(D.fx)}</b><em class="num">${tot ? Math.round((Number(D.fx) || 0) / tot * 100) : 0}%</em>
+          </div>
+          <div class="exG-side v" data-act="openExpSeg" data-seg="var" role="button" tabindex="0">
+            <i class="one-dot"></i><span>المتغيرة</span><b class="num">${money(D.vr)}</b><em class="num">${tot ? 100 - Math.round((Number(D.fx) || 0) / tot * 100) : 0}%</em>
+          </div>
+        </div>
+      </div>
+      ${dayHeroHTML()}
+      ${dayFormHTML()}
+      ${expAddPanelHTML()}
+      ${uberLogHTML()}
+    </div>
+  </div>`;
+}
+/* كارت أوبر القديم بكل تفاصيله — نفس شاشة أوبر في v307 */
+function dayHeroHTML(){
+  const today = todayISO();
+  const iso = S.heroDate || today;
+  const other = iso !== today;
+  const rec = (DB.days || []).filter(x => x.date === iso)[0];
+  const draft = rec ? { id: rec.id, date: rec.date, start: rec.start, end: rec.end, uber: rec.uber, gasPaid: numv(rec.gasPaid) || 0 }
+    : (iso === today ? blankDay() : { date: iso, start: '', end: '', uber: '', gasPaid: 0 });
+  S.draft = draft;
+  const c2 = calcDay(draft);
+  return `<div class="big-card day-hero${other ? ' other' : ''}">
+      <div class="hero-top">
+        <div class="hero-profit">
+          <div class="k">صافي ربح ${other ? `<b class="num">${iso.slice(8)}/${iso.slice(5, 7)}</b>` : 'اليوم'} <button class="exG-uadd hero-add" type="button" data-act="dayForm" data-date="${iso}" aria-label="سجّل يوم أوبر">+</button></div>
+          <div class="v"><span class="num" id="hProfit">${money(c2.profit)}</span> <span class="egp">ج.م</span></div>
+        </div>
+        ${fillStripHTML(iso)}
+      </div>
+      <div class="hero-grid">
+        <div class="hc"><span>الكيلومترات</span><b class="num" id="hKm">${money(c2.km)}</b></div>
+        <div class="hc"><span>إجمالي أوبر</span><b class="num" id="hUber">${money(draft.uber || 0)}</b></div>
+        <div class="hc"><span>صيانة وزيوت</span><b class="num" id="hMaint">${money(c2.maintTotal)}</b></div>
+      </div>
+      ${gasFiguresHTML(iso)}
+    </div>`;
+}
+/* شريط التفويلة في كارت أوبر: الضغط عليه بيفتح تعديل التفويلات */
+function fillStripHTML(iso){
+  return fuelRangeHTML().replace('<div class="fill-strip', '<div id="hFill" data-act="fillEdit" data-date="' + (iso || todayISO()) + '" class="fill-strip');
+}
+/* تسجيل اليوم تحت كارت أوبر في نفس الصفحة — النتيجة بتتحدّث وهو بيكتب */
+function dayFormHTML(){
+  if (!S.dayDate) return '';
+  const rec = (DB.days || []).filter(x => x.date === S.dayDate)[0];
+  const d = S.dayDraft || (rec ? { start: rec.start, end: rec.end, uber: rec.uber } : { start: lastEndKm(S.dayDate), end: '', uber: '' });
+  const c = calcDay({ date: S.dayDate, start: d.start, end: d.end, uber: d.uber });
+  const paid = gasPaidOn(S.dayDate);
+  const left = Math.round(((Number(c.fuel) || 0) - paid) * 100) / 100;
+  return `<div class="dayf">
+    <div class="dayf-h">
+      <span>${rec ? 'تعديل يوم ' : 'سجّل يوم '}<b class="num">${dmy(S.dayDate)}</b></span>
+      <button class="dayf-x" type="button" data-act="dayFormClose" aria-label="قفل">✕</button>
+    </div>
+    <div class="dayf-g">
+      <label class="dayf-f"><span>بداية اليوم (كم)</span><input class="input" type="text" inputmode="numeric" id="dfStart" value="${fmtOdo(d.start)}" placeholder="0"></label>
+      <label class="dayf-f"><span>نهاية اليوم (كم)</span><input class="input" type="text" inputmode="numeric" id="dfEnd" value="${fmtOdo(d.end)}" placeholder="0"></label>
+    </div>
+    <label class="dayf-f"><span>إجمالي أوبر</span><input class="input" type="text" inputmode="decimal" id="dfUber" value="${d.uber}" placeholder="0"></label>
+    <div class="dayf-res">
+      <div class="dfr"><span>صافي الربح</span><b class="num${c.profit < 0 ? ' neg' : ''}" id="dfProfit">${money(c.profit)}</b></div>
+      <div class="dfr"><span>الكيلومترات</span><b class="num" id="dfKm">${money(c.km)}</b></div>
+      <div class="dfr"><span>تكلفة الغاز</span><b class="num" id="dfFuel">${money(c.fuel)}</b></div>
+      <div class="dfr"><span>الباقي</span><b class="num${left < 0 ? ' neg' : ''}" id="dfLeft">${money(left)}</b></div>
+    </div>
+    <div class="dayf-b">
+      <button class="btn" type="button" data-act="dayFormSave">حفظ</button>
+      <button class="btn ghost" type="button" data-act="dayFormClose">إلغاء</button>
+    </div>
+  </div>`;
+}
+function dayFormLive(){
+  if (!S.dayDate) return;
+  const gv = id => { const e = document.getElementById(id); return e ? e.value : ''; };
+  const d = { start: gv('dfStart'), end: gv('dfEnd'), uber: gv('dfUber') };
+  S.dayDraft = d;
+  const c = calcDay({ date: S.dayDate, start: d.start, end: d.end, uber: d.uber });
+  const paid = gasPaidOn(S.dayDate);
+  const left = Math.round(((Number(c.fuel) || 0) - paid) * 100) / 100;
+  const put = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  put('dfProfit', money(c.profit)); put('dfKm', money(c.km)); put('dfFuel', money(c.fuel)); put('dfLeft', money(left));
+  const pl = document.getElementById('dfProfit'); if (pl) pl.classList.toggle('neg', c.profit < 0);
+  const ll = document.getElementById('dfLeft'); if (ll) ll.classList.toggle('neg', left < 0);
+  /* الكارت فوق بيعرض نفس اليوم — يتحدّث معاه */
+  if (S.dayDate === (S.heroDate || todayISO())) {
+    S.draft = { date: S.dayDate, start: d.start, end: d.end, uber: d.uber, gasPaid: paid };
+    put('hProfit', money(c.profit)); put('hKm', money(c.km)); put('hUber', money(d.uber || 0)); put('hMaint', money(c.maintTotal));
+    const hf = document.getElementById('hFill');
+    if (hf) hf.outerHTML = fillStripHTML(S.heroDate || todayISO());
+    const gc = document.getElementById('gFigCost'); if (gc) gc.textContent = money(c.fuel);
+    const gl = document.getElementById('gFigLeft'); if (gl) { gl.textContent = money(left); gl.classList.toggle('neg', left < 0); }
+  }
+}
+const LOG_EYE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+/* سجل أوبر: أيامه على الرئيسية نفسها — العين بتفتح اليوم في مكانه من غير أي صفحة تانية */
+function uberLogHTML(){
+  const days = (DB.days || []).filter(d => d && d.date).slice().sort((a,b)=> a.date < b.date ? 1 : -1);
+  const shown = S.heroDate || todayISO();
+  const rows = !S.logOpen ? '' : (days.length ? days.map(d => {
+    const c = calcDay(d);
+    const on = d.date === shown;
+    return `<button class="exG-lrow${on ? ' on' : ''}" type="button" data-act="heroDay" data-date="${d.date}">
+        <span class="exG-ld"><b>${dmy(d.date)}</b><em>${dayName(d.date)}</em></span>
+        <span class="exG-lp ${c.profit >= 0 ? 'pos' : 'neg'}"><i>صافي الربح</i><b class="num">${money(c.profit)}</b></span>
+        <span class="exG-leye${on ? ' on' : ''}">${LOG_EYE}</span>
+      </button>`;
+  }).join('') : '<div class="empty">مفيش أيام</div>');
+  return `<div class="exG-days${S.logOpen ? ' open' : ''}">
+      <button class="exG-days-h" type="button" data-act="logToggle" aria-expanded="${S.logOpen ? 'true' : 'false'}">
+        <span>سجل أوبر</span>
+        <svg class="one-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      ${S.logOpen ? `<div class="exG-days-list">${rows}</div>` : ''}
+    </div>`;
+}
+function jamCountText(){
+  const n = (DB.fixed || []).filter(isJam).length;
+  return n ? n + (n === 1 ? ' جمعية' : ' جمعيات') : '';
+}
+function jamNextText(){
+  const rows = (DB.fixed || []).filter(isJam);
+  if (!rows.length) return '\u2014';
+  const nx = rows.map(f => jamNextPay(f)).filter(Boolean).sort()[0];
+  return nx ? jamMonthLabel(nx) : '\u2014';
+}
+/* H: أوبر فوق ككارت كبير، وتحته المصاريف بحلقة صغيرة، وزر لاصق تحت */
+function expensesH(){
+  const { D, tot, fix, vr } = expItemsSorted();
+  const u = uberToday();
+  const pf = tot ? Math.round((Number(D.fx) || 0) / tot * 100) : 0;
+  return `<div class="exH">
+    <div class="exH-uber">
+      <div class="exH-uber-h"><span>أوبر · النهاردة</span><a href="#/today">افتح</a></div>
+      <b class="num exH-uber-v">${money(u.profit)} <i>ج.م</i></b>
+      <div class="exH-uber-r"><span>صافي الربح</span><i>·</i><span>${money(u.km)} كم</span><i>·</i><span>أوبر ${money(u.uber)}</span></div>
+    </div>
+    <div class="exH-sum">
+      <div class="exH-ring">${donutHTML(D.fx, D.vr, 104)}</div>
+      <div class="exH-sum-l">
+        <span>إجمالي المصاريف</span>
+        <b class="num">${money(tot)} <i>ج.م</i></b>
+        <em>ثابتة <b class="num">${pf}%</b> · متغيرة <b class="num">${100 - pf}%</b></em>
+      </div>
+    </div>
+    ${oneAcc('v', 'المتغيرة', vr.length + ' بنود · <b class="num">' + (100 - pf) + '%</b>', money(D.vr) + ' <i>ج.م</i>', vr.length ? vr.map(it => oneRow(it, tot)).join('') : '<div class="empty">مفيش مصاريف متغيرة</div>')}
+    ${oneAcc('f', 'الثابتة', fix.length + ' بنود · <b class="num">' + pf + '%</b>', money(D.fx) + ' <i>ج.م</i>', fix.length ? fix.map(it => oneRow(it, tot)).join('') : '<div class="empty">مفيش بنود ثابتة</div>')}
+    ${oneAcc('j', 'الجمعية', jamCountText() + (jamCountText() ? ' · أقرب قبض' : ''), jamNextText(), jamCardHTML())}
+    <button class="exH-add" data-act="addVar"><span class="exH-add-i">+</span><span>سجّل مصروف</span></button>
+  </div>`;
+}
+/* I: بيان مسطّح — شريط علوي بحلقة صغيرة وزر إضافة مربع، وتحته سطور */
+function expensesI(){
+  const { D, tot, fix, vr } = expItemsSorted();
+  const u = uberToday();
+  const pf = tot ? Math.round((Number(D.fx) || 0) / tot * 100) : 0;
+  return `<div class="exI">
+    <div class="exI-top">
+      <div class="exI-ring">${donutHTML(D.fx, D.vr, 78)}</div>
+      <div class="exI-tl"><span>إجمالي المصاريف</span><b class="num">${money(tot)} <i>ج.م</i></b></div>
+      <button class="exI-add" data-act="addVar" aria-label="إضافة مصروف">+</button>
+    </div>
+    <div class="exI-bar"><i class="f" style="width:${pf}%"></i><i class="v" style="width:${100 - pf}%"></i></div>
+    <div class="exI-list">
+      ${oneAcc('u', 'أوبر', 'صافي ربح النهاردة', money(u.profit) + ' <i>ج.م</i>',
+        `<div class="one-kv"><div><span>الكيلومترات</span><b class="num">${money(u.km)}</b></div><div><span>إجمالي أوبر</span><b class="num">${money(u.uber)}</b></div></div>
+         <a class="one-link" href="#/today"><span>افتح شاشة أوبر</span><i>‹</i></a>`)}
+      ${oneAcc('j', 'الجمعية', jamCountText() + (jamCountText() ? ' · أقرب قبض' : ''), jamNextText(), jamCardHTML())}
+      ${oneAcc('v', 'المتغيرة', vr.length + ' بنود', money(D.vr) + ' <i>ج.م</i>', vr.length ? vr.map(it => oneRow(it, tot)).join('') : '<div class="empty">مفيش مصاريف متغيرة</div>')}
+      ${oneAcc('f', 'الثابتة', fix.length + ' بنود', money(D.fx) + ' <i>ج.م</i>', fix.length ? fix.map(it => oneRow(it, tot)).join('') : '<div class="empty">مفيش بنود ثابتة</div>')}
+    </div>
+  </div>`;
+}
 /* ================= إضافة مصروف: اختار من بنودك أو بند جديد ================= */
 /* البنزين والغاز ليهم مسارهم في التفويلة — مش بيظهروا في قايمة إضافة مصروف */
 function isFuelName(name){
@@ -1422,7 +2385,7 @@ function expNameList(){
     const n = String(v.name || '').trim();
     if (!n || seen[n] || isFuelName(n)) return;
     seen[n] = 1;
-    out.push({ n, icon: v.icon || expIconKey(n), kind:'var' });
+    out.push({ n, icon: v.icon || expIconKey(n), kind:'var', id: v.id });
   });
   (DB.fixed || []).forEach(f => {
     const n = String(f.name || '').trim();
@@ -1432,20 +2395,24 @@ function expNameList(){
   });
   return out;
 }
-function expAddSheet(){
-  S.expAdd = { step:1, name:'', icon:'', kind:'var', id:'' };
-  const hadSheet = dropModalDom();
-  const wrap = document.createElement('div');
-  wrap.className = 'drawer-wrap'; wrap.id = 'modalWrap';
-  wrap.innerHTML = `
-    <div class="drawer-bg" data-act="closeModal"></div>
-    <div class="sheet expadd-sheet">
-      <div class="sheet-h"><span>إضافة مصروف</span><button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button></div>
-      <div class="sheet-b" id="expAddBody"></div>
-    </div>`;
-  document.getElementById('app').appendChild(wrap);
-  if (!hadSheet) sheetHistoryPush();
-  renderExpAdd();
+function expAddSheet(only){
+  /* شاشة الإضافة بقت في نفس الصفحة (مش منبثقة) */
+  S.expAdd = { step:1, name:'', icon:'', kind: only === 'fixed' ? 'fix' : 'var', id:'', only: only || '' };
+  S.expAddOpen = true;
+  S.dayDate = null; S.dayDraft = null;
+  /* لو قايمة المصاريف مفتوحة، بنقفلها عشان شاشة الإضافة تبان في الصفحة */
+  const sx = document.getElementById('expSheet');
+  if (sx) { sx.remove(); if (typeof syncSheetLock === 'function') syncSheetLock(); if (typeof syncBackGuard === 'function') syncBackGuard(); }
+  render();
+}
+function expAddPanelHTML(){
+  if (!S.expAddOpen) return '';
+  const st = S.expAdd || {};
+  const title = st.only === 'fixed' ? 'علم على مصروف ثابت' : st.only === 'var' ? 'مصروف متغير' : 'إضافة مصروف';
+  return `<div class="dayf expadd-inline">
+    <div class="dayf-h"><span>${title}</span><button class="dayf-x" type="button" data-act="expAddClose" aria-label="قفل">✕</button></div>
+    <div class="expadd-body" id="expAddBody"></div>
+  </div>`;
 }
 function renderExpAdd(){
   const b = document.getElementById('expAddBody');
@@ -1483,14 +2450,37 @@ function renderExpAdd(){
     return;
   }
   const list = expNameList();
-  const vars = list.filter(x => x.kind === 'var'), fixes = list.filter(x => x.kind === 'fix');
-  const tile = x => `<button class="qa-t" data-act="expPick" data-kind="${x.kind}" data-n="${esc(x.n)}"${x.id ? ` data-id="${x.id}"` : ''}>
-      <span class="qa-ic">${expIconSvg(x.icon, 20)}</span><span class="qa-n">${esc(x.n)}</span></button>`;
+  const only = st.only || '';
+  const vars = list.filter(x => x.kind === 'var' && only !== 'fixed'), fixes = list.filter(x => x.kind === 'fix' && only !== 'var');
+  const D = expData();
+  const editing = st.mode === 'edit';
+  const tile = x => {
+    let done = false, amt = 0, status = '';
+    if (x.kind === 'fix' && x.id) {
+      const f = (DB.fixed || []).filter(y => y.id === x.id)[0];
+      done = !!(f && fixedPaid(f, monthKeyNow()));
+      amt = f ? (Number(f.amount) || 0) : 0;
+      status = done ? 'مدفوع' : 'لسه';
+    } else {
+      const v = (DB.variable || []).filter(y => !y.purch && String(y.name || '').trim() === x.n)[0];
+      amt = v ? D.vAmt(v) : 0;
+    }
+    const act = editing ? (x.kind === 'fix' ? 'fixedSheet' : 'purchSheet') : 'expPick';
+    return `<button class="qa-t${done ? ' done' : ''}" data-act="${act}" data-kind="${x.kind}" data-n="${esc(x.n)}"${x.id ? ` data-id="${x.id}"` : ''}>
+      <span class="qa-ic">${expIconSvg(x.icon, 20)}</span><span class="qa-n">${esc(x.n)}</span>
+      <span class="qa-v"><b class="num">${amt ? money(amt) : '0'}</b><i>ج.م</i></span>
+      ${status ? `<span class="qa-st ${done ? 'ok' : 'due'}">${status}</span>` : ''}
+      ${done ? '<span class="qa-done">✓</span>' : ''}</button>`;
+  };
   b.innerHTML = `
+    ${editing ? '<div class="qa-edit-h">دوس على البند اللي عايز تعدله</div>' : ''}
     ${vars.length ? `<div class="qa-h">المتغيرة</div><div class="qa-grid">${vars.map(tile).join('')}</div>` : ''}
     ${fixes.length ? `<div class="qa-h">الثابتة</div><div class="qa-grid">${fixes.map(tile).join('')}</div>` : ''}
     ${(!vars.length && !fixes.length) ? '<div class="empty">مفيش بنود محفوظة</div>' : ''}
-    <button class="btn soft" style="margin-top:14px" data-act="expNew">+ بند جديد</button>`;
+    ${editing
+      ? '<button class="btn ghost" style="margin-top:14px" data-act="expPickMode" data-m="add">خلاص</button>'
+      : `<button class="btn soft" style="margin-top:14px" data-act="expNew">+ بند جديد</button>
+         ${(vars.length || fixes.length) ? '<button class="btn ghost" style="margin-top:8px" data-act="expPickMode" data-m="edit">تعديل بند موجود</button>' : ''}`}`;
 }
 function expAddPick(kind, name, id){
   const st = S.expAdd || (S.expAdd = {});
@@ -1498,9 +2488,13 @@ function expAddPick(kind, name, id){
     const f = (DB.fixed || []).filter(x => x.id === id)[0];
     if (f) {
       const mk = monthKeyNow();
-      if (fixedPaid(f, mk)) { closeModal(); toast(esc(f.name) + ' مدفوع خلاص'); return; }
-      setFixedPaid(f, mk, true);
-      closeModal(); render(); toast(esc(f.name) + ' مدفوع ✓');
+      const wasPaid = fixedPaid(f, mk);
+      /* علامة ✓ بالتبديل: تدوس يتعلم مدفوع، وتدوس تاني تتمسح ويرجع «لسه» */
+      setFixedPaid(f, mk, !wasPaid);
+      render();
+      if (document.getElementById('expSheet')) refreshExp();
+      renderExpAdd();
+      toast(esc(f.name) + (wasPaid ? ' رجع لسه' : ' مدفوع ✓'));
       return;
     }
   }
@@ -1512,7 +2506,7 @@ function expAddNewNext(){
   const inp = document.getElementById('expAddName');
   const nm = inp ? String(inp.value || '').trim() : '';
   if (!nm) { toast('اكتب اسم البند'); if (inp) inp.focus(); return; }
-  const hid = document.querySelector('#modalWrap [data-mk="icon"]');
+  const hid = document.querySelector('#modalWrap [data-mk="icon"]') || document.querySelector('[data-mk="icon"]');
   const st = S.expAdd || (S.expAdd = {});
   st.name = nm; st.kind = st.kind || 'var'; st.id = '';
   st.icon = (hid && hid.value) ? hid.value : expIconKey(nm);
@@ -1529,7 +2523,10 @@ function expAddSave(){
   } else {
     DB.variable.push({ id:uid('v'), date: todayISO(), name: st.name, amount: amt, icon: st.icon || expIconKey(st.name), ord: nextVarOrd() });
   }
-  saveDB(); closeModal(); toast('تمت الإضافة ✓'); render();
+  saveDB();
+  S.expAddOpen = false; S.expAdd = null;
+  toast('تمت الإضافة ✓');
+  render();
 }
 function viewExpenses(){
   const q = new URLSearchParams(location.search);
@@ -1734,11 +2731,13 @@ const IC_CHEV = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" str
 }
 function contactById(id){ return allContacts().filter(x => x.id === id)[0] || null; }
 /* خانة اختيار من الكونتاكتس: بتفتح ليستة جواها صنايعية وقطع غيار */
-function contactPickerHTML(mk, selId, label, only){
+function contactPickerHTML(mk, selId, label, only, compact){
   const cur = selId ? contactById(selId) : null;
   const one = (id, name, kind) => `<button type="button" class="pick-row" data-act="pickContact" data-target="${mk}" data-id="${esc(id)}" data-name="${esc(name)}"><span class="pr-nm">${esc(name)}</span>${kind ? `<span class="pr-type ${kind === 'parts' ? 'tr' : 'mn'}">${kind === 'parts' ? 'تاجر' : 'صانيعي'}</span>` : ''}</button>`;
   const block = (list, lab, kind) => list.length ? `<div class="pick-lab">${lab}</div>` + list.map(c => one(c.id, c.name, kind)).join('') : '';
-  return `<div class="field"><label>${label} <span class="fopt">اختياري</span></label>
+  const cls = compact ? 'field mbar pick' : 'field';
+  const lab = compact ? `<span class="mbar-l">${label}</span>` : `<label>${label} <span class="fopt">اختياري</span></label>`;
+  return `<div class="${cls}">${lab}
     <input type="hidden" data-mk="${mk}" value="${cur ? esc(cur.id) : ''}">
     <button type="button" class="pick-field" data-act="togglePick" data-target="${mk}"><span class="pf-val">${cur ? esc(cur.name) : 'بدون'}</span><span class="pf-ar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#8A9AA3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button>
     <div class="pick-list" id="pick-${mk}" style="display:none">
@@ -2108,15 +3107,15 @@ function editMaintItemSheet(k){
       })()}
       <div class="field"><label>كل كم</label><input class="input" type="text" inputmode="numeric" data-mk="km" value="${ev.km || ''}" placeholder="\u2014"></div>
 
-      <div class="frow2">
-        ${contactPickerHTML('src', ((DB.settings.maintSrc || {})[k]) || '', 'التاجر', 'parts')}
-        <div class="field"><label>سعر القطعة (إجباري)</label><input class="input" type="text" inputmode="decimal" data-mk="price" value="${itemPrice(k) ? money(itemPrice(k)) : ''}" placeholder="\u2014"></div>
+      <div class="mbar-row">
+        ${contactPickerHTML('src', ((DB.settings.maintSrc || {})[k]) || '', 'التاجر', 'parts', true)}
+        <div class="mbar"><span class="mbar-l">سعر القطعة</span><input class="input" type="text" inputmode="decimal" data-mk="price" value="${itemPrice(k) ? money(itemPrice(k)) : ''}" placeholder="0"></div>
       </div>
       ${k === 'oil' ? `<div class="field"><label>سعر فلتر الزيت (اختياري)</label><input class="input" type="text" inputmode="decimal" data-mk="filter" value="${oilFilterAmt(k) ? money(oilFilterAmt(k)) : ''}" placeholder="\u2014"></div>
 ` : ''}
-      <div class="frow2">
-        ${contactPickerHTML('mech', ((DB.settings.maintMech || {})[k]) || '', 'الصانيعي', 'mech')}
-        <div class="field"><label>مصناعية (إجباري)</label><input class="input" type="text" inputmode="decimal" data-mk="labor" value="${itemLabor(k) ? money(itemLabor(k)) : ''}" placeholder="\u2014"></div>
+      <div class="mbar-row">
+        ${contactPickerHTML('mech', ((DB.settings.maintMech || {})[k]) || '', 'الصنايعي', 'mech', true)}
+        <div class="mbar"><span class="mbar-l">مصناعية</span><input class="input" type="text" inputmode="decimal" data-mk="labor" value="${itemLabor(k) ? money(itemLabor(k)) : ''}" placeholder="0"></div>
       </div>
       <div class="field"><label>عداد الكيلومتر (اختياري)</label>
         <div class="odobox">العداد الحالي ${money(sheetOdo.cur)} كم · القادم للتغيير ${sheetOdo.next == null ? '\u2014' : money(sheetOdo.next) + ' كم'}</div>
@@ -3453,6 +4452,7 @@ document.addEventListener('input', e => {
 document.addEventListener('input', function(e){
   const t0 = e.target;
   if (!t0 || !t0.closest) return;
+  if (t0.id === 'dfStart' || t0.id === 'dfEnd' || t0.id === 'dfUber') { dayFormLive(); return; }
   if (t0.closest('#modalWrap') && document.getElementById('fuelPreview')) paintFuelPreview();
   /* المبلغ اللي بيكتبه في «مبلغ جديد» بيتحسب في الإجمالي فورًا — مش بعد ما يحفظ */
   if (t0.dataset && t0.dataset.mk === 'amount' && t0.closest('#modalWrap')) {
@@ -3468,6 +4468,11 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act;
+  if (act === 'jamAddPay') { jamAddPay(el.dataset.id); return reopenExpSheet(); }
+  if (act === 'jamDelPay') { jamDelPay(el.dataset.id, el.dataset.mk); return reopenExpSheet(); }
+  if (act === 'jamPick') return jamPickSheet(el.dataset.id, el.dataset.which);
+  if (act === 'jamSave') { jamSave(el.dataset.id, el.dataset.which); return reopenExpSheet(); }
+  if (act === 'jamClear') { jamClear(el.dataset.id, el.dataset.which); return reopenExpSheet(); }
   if (act === 'remindSheet') return remindSheet(el.dataset.key);
   if (act === 'remSwitch') { el.classList.toggle('on'); el.setAttribute('aria-pressed', el.classList.contains('on') ? 'true' : 'false'); return; }
   if (act === 'remSave') return remSave(el.dataset.key);
@@ -3530,11 +4535,44 @@ document.addEventListener('click', e => {
     const k = el.dataset.s;
     S.seg = (S.seg === k) ? null : k;
     if (/^#\/expenses\/.+/.test(location.hash)) history.replaceState(null, '', '#/expenses');
+    if (document.getElementById('expSheet')) { S.seg = k; return refreshExp(); }
     return render();
   }
   if (act === 'toggleFixed') {
     const f = DB.fixed.find(x => x.id === el.dataset.id) || DB.fixed[Number(el.dataset.i)];
     if (f) { const mk = monthKeyNow(); const on = !fixedPaid(f, mk); setFixedPaid(f, mk, on); toast(on ? 'مدفوع ✓' : 'اتشال'); render(); }
+    return;
+  }
+  if (act === 'fixSel') {
+    if (el.dataset.k === 'jam') S.jamSel = el.dataset.id; else S.pkgSel = el.dataset.id;
+    return refreshExpKeep();
+  }
+  if (act === 'fixDay') {
+    const f = DB.fixed.find(x => x.id === el.dataset.id);
+    if (!f) return;
+    f.day = Number(el.dataset.d) || 1;
+    saveDB(); return refreshExpKeep();
+  }
+  if (act === 'pkgDur') {
+    const f = DB.fixed.find(x => x.id === el.dataset.id);
+    if (!f) return;
+    if (!f.pkg || typeof f.pkg !== 'object') f.pkg = {};
+    f.pkg.dur = (Number(el.dataset.d) === 28) ? 28 : 30;
+    saveDB(); return refreshExpKeep();
+  }
+  if (act === 'pkgLast') return pkgLastSheet(el.dataset.id);
+  if (act === 'pkgRem') {
+    const f = DB.fixed.find(x => x.id === el.dataset.id);
+    if (!f) return;
+    if (!f.pkg || typeof f.pkg !== 'object') f.pkg = {};
+    f.pkg.rem = el.dataset.r || 'd3';
+    saveDB(); return refreshExpKeep();
+  }
+  if (act === 'fixKindSet') {
+    const f = DB.fixed.find(x => x.id === el.dataset.id);
+    if (!f) return;
+    f.kind = el.dataset.k || 'plain';
+    saveDB(); closeModal(); refreshExpKeep(); render(); reopenExpSheet(); keepExpSoon(); toast('تمام');
     return;
   }
   if (act === 'fixedSheet') return fixedSheet(el.dataset.id);
@@ -3584,6 +4622,9 @@ document.addEventListener('click', e => {
   if (act === 'fuelSlot') {
     const iso = (S.draft && S.draft.date) ? S.draft.date : todayISO();
     return fuelModal(el.dataset.k, null, iso);
+  }
+  if (act === 'fillEdit') {
+    return fillQuickModal(el.dataset.date || (S.draft && S.draft.date) || todayISO());
   }
   if (act === 'fillNow') {
     /* «فولت»: بيسجّل العداد اللي مكتوب دلوقتي ويبدأ العد من جديد */
@@ -3637,8 +4678,11 @@ document.addEventListener('click', e => {
       <div class="field"><label>البند</label><input class="input" data-mk="name" value="${esc(f.name)}"></div>
       <div class="grid2"><div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(f.amount)}"></div>
       <div class="field"><label>التاريخ</label>${dateFieldHTML('date', f.date || todayISO())}</div></div>
+      <div class="field"><label>النوع</label><div class="fxc-seg">${[['plain', 'عادي'], ['jam', 'جمعية'], ['pkg', 'باقة']].map(o => `<button type="button" class="${fixKind(f) === o[0] ? 'on' : ''}" data-act="fixKindSet" data-id="${esc(f.id)}" data-k="${o[0]}">${o[1]}</button>`).join('')}</div></div>
       ${iconPickHTML(f.icon || expIconKey(f.name))}`,
       v => { if (!v.name) { toast('اكتب اسم البند'); return false; }
+        /* النوع يتثبت قبل تغيير الاسم — عشان الباقة تفضل باقة والجمعية تفضل جمعية */
+        if (!f.kind) f.kind = fixKind(f);
         f.name = v.name; f.amount = Number(v.amount)||0; f.date = v.date || f.date; if (v.icon) f.icon = v.icon; saveDB(); toast('تم التعديل ✓'); render(); },
       'حفظ',
       () => { DB.fixed = DB.fixed.filter(x => x.id !== f.id); saveDB(); toast('تم الحذف'); render(); });
@@ -3748,6 +4792,66 @@ document.addEventListener('click', e => {
   if (act === 'editDay') {
     return daySheet(el.dataset.date);
   }
+  if (act === 'dayForm') {
+    const iso = el.dataset.date || todayISO();
+    if (S.dayDate === iso) { S.dayDate = null; S.dayDraft = null; render(); return; }
+    S.dayDate = iso;
+    S.expAddOpen = false; S.expAdd = null;
+    const rec = (DB.days || []).filter(x => x.date === iso)[0];
+    S.dayDraft = rec ? { start: rec.start, end: rec.end, uber: rec.uber } : { start: lastEndKm(iso), end: '', uber: '' };
+    render();
+    /* v347: النموذج يفتح على «نهاية اليوم» — البداية بتيجي متعبّية من آخر يوم */
+    setTimeout(() => {
+      const e = document.getElementById('dfEnd');
+      if (e) { try { e.focus(); e.select(); e.scrollIntoView({ block: 'center' }); } catch (x) {} }
+    }, 60);
+    return;
+  }
+  if (act === 'dayFormClose') {
+    S.dayDate = null; S.dayDraft = null; render(); return;
+  }
+  if (act === 'dayFormSave') {
+    const iso = S.dayDate;
+    if (!iso) return;
+    const gv = id => { const e = document.getElementById(id); return e ? e.value : ''; };
+    const st = numv(gv('dfStart')), en = numv(gv('dfEnd'));
+    if (!st || !en || !(en > st)) { toast('كمّل بداية ونهاية اليوم'); return; }
+    const uber = numv(gv('dfUber')) || 0;
+    const rec = (DB.days || []).filter(x => x.date === iso)[0];
+    if (rec) {
+      /* الغاز والبنزين من شيت التفويلة بس — بنسيب اللي متسجل زي ما هو */
+      DB.days[DB.days.findIndex(x => x.date === iso)] = Object.assign({}, rec, { start: st, end: en, uber: uber });
+      toast('اتحفظ ✓');
+    } else {
+      DB.days.push({ id: uid('d'), date: iso, start: st, end: en, uber: uber, gasPaid: 0 });
+      DB.days.sort((a,b) => a.date < b.date ? -1 : 1);
+      toast('اتسجل يوم ' + dmy(iso) + ' ✓');
+    }
+    saveDB();
+    S.dayDate = null; S.dayDraft = null;
+    render();
+    return;
+  }
+  if (act === 'logToggle') {
+    S.logOpen = !S.logOpen;
+    if (!S.logOpen) S.logDay = null;
+    render();
+    return;
+  }
+  if (act === 'heroDay') {
+    const iso = el.dataset.date || todayISO();
+    /* العين بالتبديل: نفس اليوم المفتوح تتضغط تاني → ترجع للنهاردة */
+    S.heroDate = (iso === todayISO() || S.heroDate === iso) ? null : iso;
+    S.dayDate = null; S.dayDraft = null;
+    render();
+    return;
+  }
+  if (act === 'heroToday') {
+    S.heroDate = null;
+    S.dayDate = null; S.dayDraft = null;
+    render();
+    return;
+  }
   if (act === 'viewDay') {
     const iso = el.dataset.date;
     const rec = (DB.days || []).filter(x => x.date === iso)[0];
@@ -3770,7 +4874,7 @@ document.addEventListener('click', e => {
       <div class="grid2"><div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount"></div>
       <div class="field"><label>التاريخ</label>${dateFieldHTML('date', todayISO())}</div></div>`,
       v => { if (!v.name) { toast('اكتب اسم البند'); return false; }
-        DB.fixed.push({ id:uid('f'), name:v.name, amount:Number(v.amount)||0, paid:false, date:v.date || todayISO() });
+        DB.fixed.push({ id:uid('f'), name:v.name, amount:Number(v.amount)||0, paid:false, date:v.date || todayISO(), kind:fixKind({ name:v.name }) });
         saveDB(); toast('تمت الإضافة ✓'); render(); });
   if (act === 'togglePurch') { S.purchOpen = !S.purchOpen; return render(); }
   if (act === 'purchFolder') return purchFolder();
@@ -3865,9 +4969,15 @@ document.addEventListener('click', e => {
   if (act === 'goToday') return go('#/today');
   if (act === 'goExpenses') return go('#/expenses');
   if (act === 'goResult') return go('#/result');
-  if (act === 'addVar') return expAddSheet();
+  if (act === 'addVar') return expAddSheet(el.dataset.only || '');
+  if (act === 'expAddClose') { S.expAddOpen = false; S.expAdd = null; render(); return; }
   if (act === 'expPick') return expAddPick(el.dataset.kind, el.dataset.n, el.dataset.id || '');
   if (act === 'expNew') { S.expAdd = { step:3, name:'', icon:'', kind:'var', id:'' }; return renderExpAdd(); }
+  if (act === 'expPickMode') {
+    const st = S.expAdd || (S.expAdd = { step: 1 });
+    st.mode = el.dataset.m === 'edit' ? 'edit' : '';
+    return renderExpAdd();
+  }
   if (act === 'expKind') {
     const k = el.dataset.k === 'fix' ? 'fix' : 'var';
     const nm = document.getElementById('expAddName');
@@ -4367,10 +5477,10 @@ function boot(){
   /* أي تغيير في الهاش من برّه (لينك مباشر/اختبار) بيعيد ضبط خطوة الرجوع */
   window.addEventListener('hashchange', function(){ BACK_ARMED = false; render(); });
   /* الرئيسية هي النتيجة: أي شاشة قديمة محفوظة في اللينك من آخر مرة تتشال وقت الفتح */
-  try { if (location.hash && location.hash !== '#/result') history.replaceState(null, '', '#/result'); } catch(e){}
+  try { if (location.hash && location.hash !== homeRoute()) history.replaceState(null, '', homeRoute()); } catch(e){}
   /* خطوة احتياطية واحدة وقت الفتح: عشان الرجوع والشيت مفتوح يقفل الشيت بدل ما يخرج من التطبيق.
      الشيتات نفسها مش بتضيف أي خطوة، فالشاشات ما بتتكررش في الهيستوري. */
-  try { if (!history.state || !history.state.appRoot) history.pushState({ appRoot:1 }, '', '#/result'); } catch(e){}
+  try { if (!history.state || !history.state.appRoot) history.pushState({ appRoot:1 }, '', homeRoute()); } catch(e){}
   render();
   /* شاشة الفتح بتتشال أول ما التطبيق يرسم — باللوجو مش بشاشة بيضا */
   try { if (window.__appReady) requestAnimationFrame(function(){ window.__appReady(); }); } catch(e){}
@@ -4382,8 +5492,8 @@ function boot(){
     _hidAt = 0;
     if (!drawer.hidden) return;
     if (document.querySelector('#app .drawer-wrap:not(#drawer)')) return;
-    if (routeNow() === 'result') return;
-    try { history.replaceState(null, '', '#/result'); } catch(e){}
+    if (routeNow() === 'result' || routeNow() === 'expenses') return;
+    try { history.replaceState(null, '', homeRoute()); } catch(e){}
     render(); syncBackGuard();
   });
   new MutationObserver(syncSheetLock).observe(document.getElementById('app'), { childList: true });

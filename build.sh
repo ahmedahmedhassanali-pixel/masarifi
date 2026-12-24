@@ -6,7 +6,8 @@ V="$1"
 mkdir -p "b/$V"
 for f in core.js views.js hisxlsx.js backup.js styles.css i18n.js; do cp "$f" "b/$V/$f"; done
 # الخطوط بتتقرا من المسار الأصلي مش من مجلد النسخة
-sed -i "s#url(fonts/#url(../fonts/#g" "b/$V/styles.css"
+# الخطوط في جذر الموقع (fonts/) — من b/vNNN/ المسار الصح ../../fonts/
+sed -i "s#url(fonts/#url(../../fonts/#g" "b/$V/styles.css"
 python3 - "$V" <<'PY'
 import sys, re
 V = sys.argv[1]
