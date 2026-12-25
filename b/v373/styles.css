@@ -2903,3 +2903,6 @@ html,body{max-width:100%;overflow-x:hidden}
 .vx-ent em{font-style:normal;font-size:10.5px;font-weight:800;color:var(--muted)}
 html[data-theme="dark"] .vx-card{background:#1C1F23;border-color:#30343A}
 html[data-theme="dark"] .vx-ent{background:#171A1E}
+/* v373: نجمة شهر القبض في الركن — الرقم بيفضل ظاهر */
+.fxc-months div .py{position:absolute;top:1px;right:3px;font-size:7.5px;font-style:normal;line-height:1;color:var(--green-dk);opacity:.85}
+.fxc-months div.now .py{color:#fff;opacity:1}

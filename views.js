@@ -848,9 +848,11 @@ function fxcJamBody(f){
     /* v363: 3 حالات بس — فات (✓) / عليه الدور / جاي. مفيش تحكم بالإيد */
     const isPast = mk < nowMk, isNow = mk === nowMk;
     const cls = isPast ? 'done' : (isNow ? 'now' : 'soon');
-    const lab = isPay ? '\u2605' : String(i + 1);
+    /* v373: الرقم = شهر تقويمي حقيقي بالتسلسل من شهر البداية (٨، ٩، ١٠ …) */
+    const lab = String(Number(mk.slice(5, 7)));
+    const star = isPay ? '<i class="py">\u2605</i>' : '';
     const tick = isPast ? '<i class="tk">\u2713</i>' : '';
-    return `<div class="${cls}">${lab}${tick}</div>`;
+    return `<div class="${cls}">${lab}${star}${tick}</div>`;
   }).join('');
   /* v363: عدّاد المدفوع = الشهور اللي فاتت (مفيش تحكم بالإيد) */
   const paidCount = run.cells.filter(x => x < nowMk).length;
