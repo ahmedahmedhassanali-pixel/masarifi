@@ -601,6 +601,7 @@ function logRowsHTML(all){
         <div class="dr-top">
           <div class="d"><b class="num">${dmy(d.date)}</b><span>${dayName(d.date)}</span></div>
           <button class="show-chip" data-act="viewDay" data-date="${d.date}" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>عرض</span></button>
+          <button class="dr-del" data-act="delDay" data-date="${d.date}" type="button" aria-label="حذف اليوم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v5M14 11v5"/></svg></button>
           <div class="p ${c.profit>=0?'pos':'neg'}"><em class="dr-p-l">صافي الربح</em><span class="pv"><b class="num">${money(c.profit)}</b><i>ج.م</i></span></div>
         </div>
         <div class="dr-grid">

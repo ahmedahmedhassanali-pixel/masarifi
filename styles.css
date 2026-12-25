@@ -2965,3 +2965,9 @@ html[data-theme="dark"] .vx-elist{background:#171A1E}
 .vb-del svg{width:15px;height:15px}
 .vb-del:active{background:#F9DCD8}
 html[data-theme="dark"] .vb-del{background:#2A1B1A!important;border-color:#5A2A26!important;color:#FF8C78!important}
+
+/* v383: علامة حذف اليوم جنب «عرض» في صف سجل أوبر */
+.dr-del{width:27px;height:27px;flex:0 0 27px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:#FDECEA;border:1.5px solid #F3C9C4;color:#B3261E;padding:0;margin-inline-start:2px}
+.dr-del svg{width:14px;height:14px}
+.dr-del:active{background:#F9DCD8}
+html[data-theme="dark"] .dr-del{background:#2A1B1A;border-color:#5A2A26;color:#FF8C78}
