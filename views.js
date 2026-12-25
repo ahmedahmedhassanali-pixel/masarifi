@@ -843,19 +843,17 @@ function fxcJamBody(f){
   run.cells.forEach((mk, i) => { if (nextIdx < 0 && mk >= nowMk && run.paidSet.indexOf(mk) < 0) nextIdx = i; });
   if (nextIdx < 0) run.cells.forEach((mk, i) => { if (nextIdx < 0 && run.paidSet.indexOf(mk) < 0) nextIdx = i; });
   const months = run.cells.map((mk, i) => {
-    const isPay = paySet.indexOf(mk) >= 0, isPaid = run.paidSet.indexOf(mk) >= 0;
-    const isPast = mk < nowMk;
-    let cls = '', lab = String(i + 1);
-    if (isPay) lab = '\u2605';
-    /* v357: المتقبض أخضر غامق، واللي ميعاده جه ومتقبضش لونه مختلف، والباقي جاي */
-    if (isPaid) cls = 'on';
-    else if (isPast) cls = 'past';
-    else if (i === nextIdx) cls = 'next';
-    else if (isPay) cls = 'pay';
-    /* v358: دوس على الشهر يتحول مدفوع/مش مدفوع فورًا */
-    return `<button type="button" class="${cls}" data-act="jamTogglePaid" data-id="${esc(f.id)}" data-mk="${mk}" aria-label="${jamMonthLabel(mk)} — ${isPaid ? 'مدفوع' : 'مش مدفوع'}">${lab}</button>`;
+    const isPay = paySet.indexOf(mk) >= 0;
+    /* v363: 3 حالات بس — فات (✓) / عليه الدور / جاي. مفيش تحكم بالإيد */
+    const isPast = mk < nowMk, isNow = mk === nowMk;
+    const cls = isPast ? 'done' : (isNow ? 'now' : 'soon');
+    const lab = isPay ? '\u2605' : String(i + 1);
+    const tick = isPast ? '<i class="tk">\u2713</i>' : '';
+    return `<div class="${cls}">${lab}${tick}</div>`;
   }).join('');
-  const tag = run.cells.length ? (run.paid + ' من ' + run.cells.length + ' مدفوع') : 'حدّد الشهور';
+  /* v363: عدّاد المدفوع = الشهور اللي فاتت (مفيش تحكم بالإيد) */
+  const paidCount = run.cells.filter(x => x < nowMk).length;
+  const tag = run.cells.length ? (paidCount + ' من ' + run.cells.length + ' مدفوع') : 'حدّد الشهور';
   const chips = paySet.length
     ? paySet.map(mk => `<button class="fxc-p two" type="button" data-act="jamPick" data-id="${esc(f.id)}" data-which="pay">${jamMonthLabel(mk)}</button>`).join('')
     : `<button class="fxc-p two" type="button" data-act="jamPick" data-id="${esc(f.id)}" data-which="pay">اختار الشهر</button>`;

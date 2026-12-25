@@ -2816,3 +2816,14 @@ html[data-theme="dark"] .fxc-months button.past{background:#2A1A17;border-color:
 .fxc-edit .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 html[data-theme="dark"] .fxc-edit{background:#1A1D22;border-color:#30343A}
 html[data-theme="dark"] .fxc-ed{background:#1C1F23;border-color:#30343A;color:#F5F6F7}
+
+/* ===== v363: شهور الجمعية ٣ حالات: فات ✓ / عليه الدور / جاي ===== */
+.fxc-months div{flex:1;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+  position:relative;font-size:10.5px;font-weight:800;font-family:inherit}
+.fxc-months div.done{background:#EAF4EE;border:1px solid #CFE3DA;color:#1E7A55}
+.fxc-months div.now{background:var(--green);border:1px solid var(--green);color:#fff}
+.fxc-months div.soon{background:#F1F5F3;border:1px solid #E4EBE7;color:#7C8F87}
+.fxc-months div .tk{position:absolute;bottom:1px;left:50%;transform:translateX(-50%);font-size:8.5px;font-style:normal;line-height:1;color:#1E7A55}
+.fxc-months div.now .tk{color:#fff}
+html[data-theme="dark"] .fxc-months div.done{background:#16241C;border-color:#2C4A38;color:#7FD1A6}
+html[data-theme="dark"] .fxc-months div.soon{background:#1C1F23;border-color:#30343A;color:#8A97A0}
