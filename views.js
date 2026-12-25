@@ -1697,7 +1697,8 @@ function fixEditHTML(f){
     mid = dayRow + `<div class="field"><label>التاريخ</label>${dateFieldHTML('date', f.date || todayISO())}</div>`;
   }
   const kindRow = `<div class="field"><label>النوع</label><div class="fxc-seg">${[['plain', 'عادي'], ['jam', 'جمعية'], ['pkg', 'باقة']].map(o => `<button type="button" class="${fixKind(f) === o[0] ? 'on' : ''}" data-act="fixKindSet" data-id="${esc(f.id)}" data-k="${o[0]}">${o[1]}</button>`).join('')}</div></div>`;
-  return nameRow + amtRow + mid + kindRow + iconPickHTML(f.icon || expIconKey(f.name));
+  /* v366: اختيار الأيقونة اتشال — الأيقونة بتيجي من النوع/الاسم تلقائي */
+  return nameRow + amtRow + mid + kindRow;
 }
 function iconPickHTML(cur){
   return `<div class="field"><label>الأيقونة</label>
@@ -2696,7 +2697,6 @@ function renderExpAdd(){
         </div>
       </div>
       <div class="field"><label>اسم البند</label><input class="input" id="expAddName" value="${esc(st.name || '')}"></div>
-      ${iconPickHTML(st.icon || '')}
       <div class="btn-row" style="margin-top:2px">
         <button class="btn" data-act="expNewNext">التالي</button>
         <button class="btn ghost" data-act="expBack">‹ رجوع</button>
@@ -5056,8 +5056,7 @@ document.addEventListener('click', e => {
     const subs = Array.isArray(v0.items) ? v0.items.length : 0;
     const mwV = modal(v0.purch ? 'تعديل مشتريات' : 'تعديل مصروف', `
       <div class="field"><label>البيان</label><input class="input" data-mk="name" value="${esc(v0.name)}"></div>
-      <div class="field"><label>${subs ? 'مبلغ البند' : 'المبلغ'}</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(v0.amount)}"></div>
-      ${iconPickHTML(v0.icon || expIconKey(v0.name))}`,
+      <div class="field"><label>${subs ? 'مبلغ البند' : 'المبلغ'}</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(v0.amount)}"></div>`,
       v => { if (!v.name) { toast('اكتب البيان'); return false; }
         v0.name = v.name;
         v0.amount = Number(v.amount)||0;
