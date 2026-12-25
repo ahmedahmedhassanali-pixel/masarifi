@@ -10,9 +10,9 @@
 <link rel="manifest" href="manifest.webmanifest?v=109">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=109">
 <link rel="preload" as="font" type="font/woff2" href="fonts/cairo-var-ar.woff2" crossorigin>
-<link rel="stylesheet" href="b/v358/styles.css" onerror="this.onerror=null;this.href='styles.css'">
+<link rel="stylesheet" href="b/v359/styles.css" onerror="this.onerror=null;this.href='styles.css'">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="build" content="v358">
+<meta name="build" content="v359">
 <style>
 html{background:#136F54}
 /* شاشة الفتح: خضرا بلوجو التطبيق من أول لحظة — من غير أي ملف خارجي */
@@ -76,6 +76,22 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && !
     });
   }).catch(function () {});
   /* مسح الكاش وإعادة التحميل على لينك جديد — من غير مس أي بيانات */
+  /* v359: بعد التحديث بنتوقع نسخة معيّنة — لو الصفحة فتحت على نسخة أقدم بنعيد المحاولة لوحدنا */
+  var EXPECT_KEY = 'masarifi.expectBuild';
+  try {
+    var exp = sessionStorage.getItem(EXPECT_KEY) || '';
+    if (exp && exp !== BUILD) {
+      var tries = Number(sessionStorage.getItem(EXPECT_KEY + '.t') || 0) || 0;
+      if (tries < 3) {
+        sessionStorage.setItem(EXPECT_KEY + '.t', String(tries + 1));
+        setTimeout(function () { location.replace('index.html?u=' + Date.now()); }, 700);
+      } else {
+        sessionStorage.removeItem(EXPECT_KEY); sessionStorage.removeItem(EXPECT_KEY + '.t');
+      }
+    } else if (exp && exp === BUILD) {
+      sessionStorage.removeItem(EXPECT_KEY); sessionStorage.removeItem(EXPECT_KEY + '.t');
+    }
+  } catch (e) {}
   var hardRefresh = function () {
     return caches.keys()
       .then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })
@@ -89,6 +105,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && !
       .then(function (j) {
         if (j && j.build && j.build !== BUILD) {
           if (!once(j.build)) return;
+          try { sessionStorage.setItem('masarifi.expectBuild', j.build); sessionStorage.setItem('masarifi.expectBuild.t', '0'); } catch (e) {}
           return hardRefresh();
         }
         return navigator.serviceWorker.getRegistrations()
@@ -161,7 +178,7 @@ setTimeout(function(){ try { window.__appReady(); } catch(e){} }, 4000);
         <div class="drawer-upd" id="updCard">
           <button class="upd-main" id="verBtn" type="button" title="فحص التحديث">
             <span class="upd-top">
-              <span class="upd-t">الإصدار 1 · <span id="verBuild">v358</span></span>
+              <span class="upd-t">الإصدار 1 · <span id="verBuild">v359</span></span>
               <span class="upd-chip" id="updChip">فحص</span>
             </span>
             <span class="upd-bar"><i id="updBar"></i></span>
@@ -186,11 +203,11 @@ setTimeout(function(){ try { window.__appReady(); } catch(e){} }, 4000);
 
   <div class="toast" id="toast" hidden></div>
 </div>
-<script src="b/v358/i18n.js"></script>
-<script src="b/v358/core.js"></script>
-<script src="b/v358/hisxlsx.js"></script>
-<script src="b/v358/backup.js"></script>
-<script src="b/v358/views.js"></script>
+<script src="b/v359/i18n.js"></script>
+<script src="b/v359/core.js"></script>
+<script src="b/v359/hisxlsx.js"></script>
+<script src="b/v359/backup.js"></script>
+<script src="b/v359/views.js"></script>
 <script>
 /* لو ملفات النسخة مفتحتش (نت واقف أو أول فتحة): نحمّل الملفات المدمجة بنفس الترتيب */
 (function(){

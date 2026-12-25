@@ -1,6 +1,6 @@
 /* مصاريفي وأوبر — service worker */
-const CACHE = 'masarifi-v358';
-const CORE = ['./', 'index.html', 'b/v358/styles.css', 'b/v358/i18n.js', 'b/v358/core.js', 'b/v358/views.js', 'b/v358/backup.js', 'b/v358/hisxlsx.js', 'template.xlsx', 'manifest.webmanifest',
+const CACHE = 'masarifi-v359';
+const CORE = ['./', 'index.html', 'b/v359/styles.css', 'b/v359/i18n.js', 'b/v359/core.js', 'b/v359/views.js', 'b/v359/backup.js', 'b/v359/hisxlsx.js', 'template.xlsx', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/splash-mark.png',
   'fonts/cairo-var-ar.woff2', 'fonts/cairo-var-lat.woff2'];
 const HEAVY = ['xlsx.full.min.js'];
@@ -40,6 +40,25 @@ self.addEventListener('fetch', e => {
   try { url = new URL(req.url); } catch (err) { return; }
   if (url.origin !== location.origin) return;
 
+  /* v359: أي فتحة فيها ?u= (بعد تحديث) لازم تيجي من الشبكة — الكاش بيلف ويرجّع نسخة قديمة */
+  if (req.mode === 'navigate' && url.searchParams.has('u')) {
+    e.respondWith((async () => {
+      try {
+        const res = await fetch(new Request(req.url, { cache: 'no-store', credentials: 'same-origin' }));
+        if (res && res.ok) {
+          const c = await caches.open(CACHE);
+          c.put('index.html', res.clone()).catch(() => {});
+        }
+        return res;
+      } catch (err) {
+        const c = await caches.open(CACHE);
+        const hit = await c.match('index.html', { ignoreSearch: true });
+        if (hit) return hit;
+        return new Response(OFFLINE_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      }
+    })());
+    return;
+  }
   /* فتح التطبيق: الأول الشبكة (عشان التحديثات توصل فورًا)، ولو مفيش نت من الكاش */
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
