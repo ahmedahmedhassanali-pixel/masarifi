@@ -892,7 +892,9 @@ function fxcPkgBody(f){
 }
 /* v367: الشكل (ب) — كروت مصغّرة اتنين في السطر، ودوسة على كارت تفتح تفاصيله تحتها */
 function fixMiniStatus(f){
-  if (fixKind(f) === 'jam') {
+  const kd = fixKind(f);
+  if (kd === 'plain') return { txt: 'يوم الدفع ' + fixPayDay(f), cls: ' off' };
+  if (kd === 'jam') {
     const run = jamRun(f);
     const nowMk = todayISO().slice(0, 7);
     const paidCount = run.cells.filter(x => x < nowMk).length;
@@ -902,15 +904,27 @@ function fixMiniStatus(f){
   return pkgStatus(f);
 }
 function fixMiniCard(f){
-  const isJam = fixKind(f) === 'jam';
+  const kd = fixKind(f);
   const st = fixMiniStatus(f);
   const open = S.fixOpen === f.id;
-  return `<div class="fxc-mini ${isJam ? 'jam' : 'pkg'}${open ? ' on' : ''}" data-act="fixOpen" data-id="${esc(f.id)}" role="button">
+  return `<div class="fxc-mini ${kd === 'jam' ? 'jam' : (kd === 'pkg' ? 'pkg' : 'pln')}${open ? ' on' : ''}" data-act="fixOpen" data-id="${esc(f.id)}" role="button">
       <div class="m-top"><span class="m-nm">${esc(f.name)}</span>
         <button class="fxc-ed m-ed" type="button" data-act="fixMiniEdit" data-id="${esc(f.id)}" aria-label="تعديل">${IC_PENCIL}</button></div>
       <b class="m-am num">${money(Number(f.amount) || 0)} <i>ج.م</i></b>
       <span class="m-st tag${st.cls || ''}">${st.txt}</span>
     </div>`;
+}
+/* v368: تفاصيل البند العادي — بتفتح جوه الشاشة زي الجمعية والباقة */
+function fxcPlnBody(f){
+  return `<div class="fxc-hd">
+      <span class="fxc-ic">${expIconSvg(f.icon || expIconKey(f.name), 18)}</span>
+      <b class="fxc-nm">${esc(f.name)}</b>
+      <span class="fxc-amt2 num">${money(Number(f.amount) || 0)} <i>ج.م</i></span>
+      <button class="fxc-ed" type="button" data-act="editFixed" data-id="${esc(f.id)}" aria-label="تعديل">${IC_PENCIL}</button>
+    </div>
+    <div class="fxc-ln"><s>يوم الدفع</s><div class="ctl">${[1, 5, 10, 15, 25].map(d => `<button class="fxc-p${d === fixPayDay(f) ? ' on' : ''}" type="button" data-act="fixDay" data-id="${esc(f.id)}" data-d="${d}">${d}</button>`).join('')}</div></div>
+    <div class="fxc-ln"><s>الجاية</s><div class="ctl"><b>${fixDayText(fixNextPay(f))}</b></div></div>
+    ${S.fixEdit === f.id ? fixInlineHTML(f) : ''}`;
 }
 function expFixedCardsHTML(){
   const D = expData();
@@ -918,21 +932,18 @@ function expFixedCardsHTML(){
   const jams = fixJamList(), pkgs = fixPkgList(), plain = fixPlainList();
   const jid = jams.some(f => f.id === S.jamSel) ? S.jamSel : (jams[0] ? jams[0].id : '');
   const pid = pkgs.some(f => f.id === S.pkgSel) ? S.pkgSel : (pkgs[0] ? pkgs[0].id : '');
-  const badge = [jams.length ? jams.length + ' جمعية' : '', pkgs.length ? pkgs.length + (pkgs.length > 1 ? ' باقات' : ' باقة') : ''].filter(Boolean).join(' \u00B7 ');
-  const one = (list, id) => list.filter(f => f.id === id)[0] || list[0];
+  const all = (DB.fixed || []).filter(f => f && f.name);
+  const badge = [jams.length ? jams.length + ' جمعية' : '', pkgs.length ? pkgs.length + (pkgs.length > 1 ? ' باقات' : ' باقة') : '', plain.length ? plain.length + ' بنود' : ''].filter(Boolean).join(' \u00B7 ');
+  const op = all.filter(f => f.id === S.fixOpen)[0];
   return `<div class="fxc">
     <div class="fxc-sec"><b>الثابتة</b>${badge ? `<span>${badge}</span>` : ''}</div>
-    ${(jams.length || pkgs.length) ? `<div class="fxc-grid">${jams.concat(pkgs).map(fixMiniCard).join('')}</div>` : ''}
+    ${all.length ? `<div class="fxc-grid three">${all.map(fixMiniCard).join('')}</div>` : '<div class="empty">مفيش بنود ثابتة</div>'}
     ${(() => {
-      const op = jams.concat(pkgs).filter(f => f.id === S.fixOpen)[0];
       if (!op) return '';
-      return `<div class="fxc-card">${fixKind(op) === 'jam' ? fxcJamBody(op) : fxcPkgBody(op)}</div>`;
+      const kd = fixKind(op);
+      const body = kd === 'jam' ? fxcJamBody(op) : (kd === 'pkg' ? fxcPkgBody(op) : fxcPlnBody(op));
+      return `<div class="fxc-card">${body}</div>`;
     })()}
-    ${plain.length ? `<div class="fxc-rest">${plain.map(f => `<button class="fxc-rw" type="button" data-act="fixedSheet" data-id="${esc(f.id)}">
-        <span class="fxc-rwl"><b>${esc(f.name)}</b><s>يوم الدفع ${fixPayDay(f)} من كل شهر</s></span>
-        <b class="num fxc-rwa">${money(Number(f.amount) || 0)} <i>ج.م</i></b>
-      </button>`).join('')}</div>` : ''}
-    ${(!jams.length && !pkgs.length && !plain.length) ? '<div class="empty">مفيش بنود ثابتة</div>' : ''}
     <div class="fxc-tot"><span>إجمالي الثابتة</span><b class="num">${money(total)} <i>ج.م</i></b></div>
   </div>`;
 }
