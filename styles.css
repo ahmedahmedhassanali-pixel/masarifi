@@ -2785,3 +2785,18 @@ html[data-font="old"] body,html[data-font="old"] .num,html[data-font="old"] butt
 .mk-none{font-size:12px;font-weight:800;color:var(--muted)}
 .mk-addrow{display:flex;align-items:center;gap:8px}
 .mk-addrow .input{flex:1 1 auto;min-width:0}
+
+/* ===== v356: منتقي الشهر العربي (بدل منتقي المتصفح الإنجليزي) ===== */
+.mkm{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:right;cursor:pointer;font-weight:700}
+.mkm .mkm-t{flex:1;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mkm svg{color:var(--muted);flex:0 0 auto}
+.mk-addrow .mkm{flex:1;min-width:0}
+.mp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:2px 0 12px}
+.mp-m{height:52px;border:1.5px solid var(--line);background:#fff;border-radius:14px;font-family:inherit;
+  font-size:15.5px;font-weight:800;color:var(--ink);cursor:pointer}
+.mp-m.on{background:var(--green);color:#fff;border-color:var(--green)}
+.rem-fld-m{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+html[data-theme="dark"] .mp-m{background:#1C1F23;border-color:#30343A;color:#F5F6F7}
+html[data-theme="dark"] .mp-m.on{background:#22C55E;color:#06180D;border-color:#22C55E}
+/* v356: جمعية شهورها كتير — الشريط يتقسم صفوف بدل ما يزحم */
+.fxc-months.many{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}

@@ -764,6 +764,8 @@ function jamRun(f){
     startMk = jamStart(f);
     runEnd = jamEndAuto(f);
     const paysAuto = jamPayList(f);
+    /* لو فيه شهر قبض قبل شهر البداية، الشريط يبدأ منه — عشان النجمة متغيبش */
+    if (paysAuto.length && paysAuto[0] < startMk) startMk = paysAuto[0];
     const lastPayAuto = paysAuto.length ? paysAuto[paysAuto.length - 1] : '';
     if (lastPayAuto && lastPayAuto > runEnd) runEnd = lastPayAuto;
   } else {
@@ -859,7 +861,7 @@ function fxcJamBody(f){
       <button class="fxc-amt" type="button" data-act="fixedSheet" data-id="${esc(f.id)}">${money(Number(f.amount) || 0)} <i>ج.م</i></button>
       <span class="fxc-tag${run.cells.length ? '' : ' off'}">${tag}</span>
     </div>
-    ${months ? `<div class="fxc-months">${months}</div>` : ''}
+    ${months ? `<div class="fxc-months${run.cells.length > 12 ? ' many' : ''}">${months}</div>` : ''}
     <div class="fxc-ln"><s>يوم الدفع</s><div class="ctl">${[1, 5, 10, 15, 25].map(d => `<button class="fxc-p${d === day ? ' on' : ''}" type="button" data-act="fixDay" data-id="${esc(f.id)}" data-d="${d}">${d}</button>`).join('')}</div></div>
     <div class="fxc-ln"><s>شهر القبض</s><div class="ctl">${chips}</div></div>
     ${more}
@@ -1504,6 +1506,77 @@ const EXP_IC = {
 };
 const EXP_ICON_PICK = ['cart','veg','fruit','meat','bread','sandwich','egg','milk','yogurt','sweet','candy','baby','seeds','water','tea','cafe','soap','pill','car','gift','home','bolt','phone','fuel','wrench','bag','receipt'];
 /* ================= v355: تعديل البند كله من شاشة واحدة ================= */
+/* v356: منتقي شهر عربي بدل منتقي المتصفح الإنجليزي */
+function monthFieldHTML(id, val, ph, attrs){
+  const v = /^\d{4}-\d{2}$/.test(String(val || '')) ? String(val) : '';
+  const txt = v ? jamMonthLabel(v) : (ph || 'اختار الشهر');
+  const a = attrs ? ' ' + attrs : '';
+  return `<button type="button" class="input mkm" data-act="mkMonthOpen" data-for="${id}" id="${id}Btn" data-iso="${esc(v)}">`
+    + `<span class="mkm-t">${esc(txt)}</span>${IC_CAL}</button>`
+    + `<input type="hidden" id="${id}" value="${esc(v)}" data-iso="${esc(v)}"${a}>`;
+}
+let MONTH_TARGET = null;
+function openMonthPick(input){
+  MONTH_TARGET = input || null;
+  const cur = (input && input.dataset && input.dataset.iso) || '';
+  const base = /^\d{4}-\d{2}$/.test(cur) ? cur : todayISO().slice(0, 7);
+  S.mpY = Number(base.slice(0, 4)); S.mpM = Number(base.slice(5, 7)) - 1;
+  const old = document.getElementById('monthPick');
+  if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.className = 'drawer-wrap'; wrap.id = 'monthPick';
+  document.getElementById('app').appendChild(wrap);
+  paintMonthPick();
+  sheetHistoryPush();
+}
+function paintMonthPick(){
+  const wrap = document.getElementById('monthPick');
+  if (!wrap) return;
+  const y = S.mpY;
+  const sel = (MONTH_TARGET && MONTH_TARGET.dataset && MONTH_TARGET.dataset.iso) || '';
+  wrap.innerHTML = `
+    <div class="drawer-bg" data-act="mpClose"></div>
+    <div class="sheet mp-sheet">
+      <div class="log-top">
+        <div class="sheet-h">اختار الشهر</div>
+        <button class="x" data-act="mpClose">✕</button>
+      </div>
+      <div class="cal-head">
+        <button class="cal-nav" data-act="mpPrev">‹</button>
+        <b class="num">${y}</b>
+        <button class="cal-nav" data-act="mpNext">›</button>
+      </div>
+      <div class="mp-grid">
+        ${AR_MONTHS.map((nm, i) => {
+          const mk = y + '-' + ('0' + (i + 1)).slice(-2);
+          return `<button type="button" class="mp-m ${sel === mk ? 'on' : ''}" data-act="mpPick" data-mk="${mk}">${nm}</button>`;
+        }).join('')}
+      </div>
+    </div>`;
+}
+function closeMonthPick(){
+  const w = document.getElementById('monthPick');
+  if (!w) return;
+  w.remove();
+  sheetHistoryPop();
+}
+function mpSet(mk){
+  const t = MONTH_TARGET;
+  if (t && /^\d{4}-\d{2}$/.test(String(mk || ''))) {
+    t.value = mk;
+    t.dataset.iso = mk;
+    const btn = document.getElementById(t.id + 'Btn');
+    if (btn) {
+      btn.dataset.iso = mk;
+      const sp = btn.querySelector('.mkm-t');
+      if (sp) sp.textContent = jamMonthLabel(mk);
+    }
+    t.dispatchEvent(new Event('input', { bubbles: true }));
+    t.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  MONTH_TARGET = null;
+  closeMonthPick();
+}
 function mkPayChipsHTML(list){
   if (!list.length) return '<span class="mk-none">مفيش شهور قبض</span>';
   return list.map(mk => `<span class="mk-chip"><b>${jamMonthLabel(mk)}</b><i data-act="mkPayDel" data-m="${esc(mk)}" role="button" aria-label="شيل">\u2715</i></span>`).join('');
@@ -1553,12 +1626,12 @@ function fixEditHTML(f){
   if (kind === 'jam') {
     const st = jamStart(f), n = jamMonthsCount(f);
     mid = dayRow
-      + `<div class="grid2"><div class="field"><label>شهر البداية</label><input class="input" type="month" data-mk="start" id="mkStart" value="${st}"></div>`
+      + `<div class="grid2"><div class="field"><label>شهر البداية</label>${monthFieldHTML('mkStart', st, 'اختار الشهر', 'data-mk="start"')}</div>`
       + `<div class="field"><label>عدد الشهور</label><input class="input" type="number" inputmode="numeric" min="1" max="60" data-mk="months" id="mkMonths" value="${n}"></div></div>`
       + `<div class="field"><label>هتنتهي</label><div class="mk-end" id="mkEnd">${jamMonthLabel(monthAdd(st, n - 1))}</div></div>`
       + `<div class="field"><label>شهور القبض</label>
            <div class="mk-pays" id="mkPays">${mkPayChipsHTML(jamPayList(f))}</div>
-           <div class="mk-addrow"><input class="input" type="month" id="mkPayNew"><button type="button" class="fxc-p two" data-act="mkPayAdd">أضف شهر</button></div>
+           <div class="mk-addrow">${monthFieldHTML('mkPayNew', '', 'اختار الشهر')}<button type="button" class="fxc-p two" data-act="mkPayAdd">أضف شهر</button></div>
            <input type="hidden" data-mk="pay" id="mkPay" value="${jamPayList(f).join(',')}">
          </div>`;
   } else if (kind === 'pkg') {
@@ -1720,7 +1793,7 @@ function jamPickSheet(id, which){
         <div class="sheet-h"><span>هقبض في</span><span class="rem-name">${esc(f.name)}</span><button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button></div>
         <div class="sheet-b">
           <div class="jam-chips">${chips}</div>
-          <label class="rem-fld"><span>الشهر</span><input type="month" id="jamMonth" value=""></label>
+          <div class="rem-fld rem-fld-m"><span>الشهر</span>${monthFieldHTML('jamMonth', '', 'اختار الشهر')}</div>
           <div class="btn-row" style="margin-top:12px">
             <button class="btn" data-act="jamAddPay" data-id="${esc(id)}">أضف</button>
             <button class="btn ghost" data-act="closeModal">تمام</button>
@@ -1734,7 +1807,7 @@ function jamPickSheet(id, which){
       <div class="sheet">
         <div class="sheet-h"><span>هتنتهي في</span><span class="rem-name">${esc(f.name)}</span><button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button></div>
         <div class="sheet-b">
-          <label class="rem-fld"><span>الشهر</span><input type="month" id="jamMonth" value="${esc(cur)}"></label>
+          <div class="rem-fld rem-fld-m"><span>الشهر</span>${monthFieldHTML('jamMonth', cur, 'اختار الشهر')}</div>
           <div class="btn-row" style="margin-top:12px">
             <button class="btn" data-act="jamSave" data-id="${esc(id)}" data-which="end">حفظ</button>
             <button class="btn ghost" data-act="jamClear" data-id="${esc(id)}" data-which="end">مسح</button>
@@ -4865,7 +4938,11 @@ document.addEventListener('click', e => {
     if (list.indexOf(val) < 0) list.push(val);
     list.sort();
     if (hid) hid.value = list.join(',');
-    if (inp) inp.value = '';
+    if (inp) {
+      inp.value = ''; inp.dataset.iso = '';
+      const b = document.getElementById('mkPayNewBtn');
+      if (b) { b.dataset.iso = ''; const sp = b.querySelector('.mkm-t'); if (sp) sp.textContent = 'اختار الشهر'; }
+    }
     mkPayPaint();
     return;
   }
@@ -5485,6 +5562,14 @@ document.addEventListener('click', e => {
     const inp = el.parentNode ? el.parentNode.querySelector('.df-in') : null;
     return openDatePick(inp);
   }
+  if (act === 'mkMonthOpen') {
+    const inp = document.getElementById(el.dataset.for);
+    return openMonthPick(inp);
+  }
+  if (act === 'mpClose') return closeMonthPick();
+  if (act === 'mpPrev') { S.mpY = Number(S.mpY) - 1; return paintMonthPick(); }
+  if (act === 'mpNext') { S.mpY = Number(S.mpY) + 1; return paintMonthPick(); }
+  if (act === 'mpPick') return mpSet(el.dataset.mk);
   if (act === 'dpClose') return closeDatePick();
   if (act === 'dpPrev') { S.dpM--; if (S.dpM < 0) { S.dpM = 11; S.dpY--; } return paintDatePick(); }
   if (act === 'dpNext') { S.dpM++; if (S.dpM > 11) { S.dpM = 0; S.dpY++; } return paintDatePick(); }
