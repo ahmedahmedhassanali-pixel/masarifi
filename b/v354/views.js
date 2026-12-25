@@ -712,72 +712,18 @@ function fixDayText(iso){
   return Number(s.slice(8, 10)) + ' ' + (AR_MONTHS[Number(s.slice(5, 7)) - 1] || '');
 }
 /* شهور الجمعية من أول شهر قبض لحد شهر القبض (آخر شهر) */
-/* ================= v355: البداية وعدد الشهور — والنهاية بتتحسب لوحدها ================= */
-function monthsBetween(a, b){
-  const ay = Number(String(a).slice(0,4)), am = Number(String(a).slice(5,7));
-  const by = Number(String(b).slice(0,4)), bm = Number(String(b).slice(5,7));
-  return (by * 12 + bm) - (ay * 12 + am);
-}
-function monthAdd(mk, n){
-  let y = Number(String(mk).slice(0,4)), m = Number(String(mk).slice(5,7)) + Number(n || 0);
-  while (m > 12) { m -= 12; y++; }
-  while (m < 1) { m += 12; y--; }
-  return y + '-' + String(m).padStart(2, '0');
-}
-function jamStart(f){
-  const s = String((f && f.start) || '');
-  if (/^\d{4}-\d{2}$/.test(s)) return s;
-  /* أقدم شهر معروف: من المدفوع، أو شهور القبض، أو تاريخ البند */
-  const marks = jamPayList(f).slice();
-  if (Array.isArray(f && f.paidMonths)) f.paidMonths.forEach(mk => marks.push(String(mk)));
-  const d = String((f && f.date) || '').slice(0, 7);
-  if (/^\d{4}-\d{2}$/.test(d)) marks.push(d);
-  marks.sort();
-  const first = marks.filter(x => /^\d{4}-\d{2}$/.test(x))[0];
-  return first || todayISO().slice(0, 7);
-}
-function jamMonthsCount(f){
-  const n = Number(f && f.months);
-  if (n >= 1 && n <= 60) return Math.round(n);
-  const end = String(jamOf(f).end || '');
-  if (/^\d{4}-\d{2}$/.test(end)) return Math.max(1, monthsBetween(jamStart(f), end) + 1);
-  return 12;
-}
-function jamEndAuto(f){ return monthAdd(jamStart(f), jamMonthsCount(f) - 1); }
-function monthsWord(n){
-  n = Number(n) || 0;
-  if (n === 1) return 'شهر';
-  if (n === 2) return 'شهرين';
-  if (n <= 10) return n + ' شهور';
-  return n + ' شهر';
-}
-function jamHasAuto(f){ return /^\d{4}-\d{2}$/.test(String((f && f.start) || '')) && Number(f && f.months) >= 1; }
-
 function jamRun(f){
   const j = jamOf(f);
   const end = /^\d{4}-\d{2}$/.test(String(j.end || '')) ? String(j.end) : '';
   const paidSet = Array.isArray(f && f.paidMonths) ? f.paidMonths : [];
-  let startMk;
-  let runEnd;
-  if (jamHasAuto(f)) {
-    /* البداية وعدد الشهور محدودين بإيده — النهاية بتتحسب منهم */
-    startMk = jamStart(f);
-    runEnd = jamEndAuto(f);
-    const paysAuto = jamPayList(f);
-    /* لو فيه شهر قبض قبل شهر البداية، الشريط يبدأ منه — عشان النجمة متغيبش */
-    if (paysAuto.length && paysAuto[0] < startMk) startMk = paysAuto[0];
-    const lastPayAuto = paysAuto.length ? paysAuto[paysAuto.length - 1] : '';
-    if (lastPayAuto && lastPayAuto > runEnd) runEnd = lastPayAuto;
-  } else {
-    /* البداية: أقدم حاجة معروفة — تاريخ البند أو أقدم شهر مدفوع */
-    const marks = paidSet.slice();
-    if (f && f.date) marks.push(String(f.date).slice(0, 7));
-    marks.sort();
-    startMk = marks.filter(x => /^\d{4}-\d{2}$/.test(x))[0] || todayISO().slice(0, 7);
-    const paysAll = jamPayList(f);
-    const lastPay = paysAll.length ? paysAll[paysAll.length - 1] : '';
-    runEnd = (end && lastPay) ? (end > lastPay ? end : lastPay) : (end || lastPay);
-  }
+  /* البداية: أقدم حاجة معروفة — تاريخ البند أو أقدم شهر مدفوع */
+  const marks = paidSet.slice();
+  if (f && f.date) marks.push(String(f.date).slice(0, 7));
+  marks.sort();
+  const startMk = marks.filter(x => /^\d{4}-\d{2}$/.test(x))[0] || todayISO().slice(0, 7);
+  const paysAll = jamPayList(f);
+  const lastPay = paysAll.length ? paysAll[paysAll.length - 1] : '';
+  const runEnd = (end && lastPay) ? (end > lastPay ? end : lastPay) : (end || lastPay);
   if (!runEnd) return { cells: [], paid: 0, end: '', startMk, paidSet };
   let y = Number(startMk.slice(0, 4)), m = Number(startMk.slice(5, 7));
   const ey = Number(runEnd.slice(0, 4)), em = Number(runEnd.slice(5, 7));
@@ -801,12 +747,7 @@ function pkgEnd(f){
   d.setDate(d.getDate() + pkgDur(f));
   return isoOf(d.getFullYear(), d.getMonth(), d.getDate());
 }
-/* v355: قبل يوم / قبل يومين / يوم الخلاص — و«قبل 3 أيام» القديم بيتحول ليومين */
-function pkgRem(f){
-  const r = String(pkgOf(f).rem || '');
-  if (r === 'd3') return 'd2';
-  return (r === 'd1' || r === 'd2' || r === 'd0') ? r : 'd2';
-}
+function pkgRem(f){ const r = String(pkgOf(f).rem || ''); return (r === 'd1' || r === 'd3' || r === 'd0') ? r : 'd3'; }
 function pkgDaysLeft(f){
   const e = pkgEnd(f);
   if (!e) return null;
@@ -844,14 +785,10 @@ function fxcJamBody(f){
   if (nextIdx < 0) run.cells.forEach((mk, i) => { if (nextIdx < 0 && run.paidSet.indexOf(mk) < 0) nextIdx = i; });
   const months = run.cells.map((mk, i) => {
     const isPay = paySet.indexOf(mk) >= 0, isPaid = run.paidSet.indexOf(mk) >= 0;
-    const isPast = mk < nowMk;
     let cls = '', lab = String(i + 1);
-    if (isPay) lab = '\u2605';
-    /* v357: المتقبض أخضر غامق، واللي ميعاده جه ومتقبضش لونه مختلف، والباقي جاي */
-    if (isPaid) cls = 'on';
-    else if (isPast) cls = 'past';
+    if (isPay) { cls = 'pay'; lab = '\u2605'; }
+    else if (isPaid) cls = 'on';
     else if (i === nextIdx) cls = 'next';
-    else if (isPay) cls = 'pay';
     return `<div class="${cls}">${lab}</div>`;
   }).join('');
   const tag = run.cells.length ? (run.paid + ' من ' + run.cells.length + ' مدفوع') : 'حدّد الشهور';
@@ -865,17 +802,16 @@ function fxcJamBody(f){
       <button class="fxc-amt" type="button" data-act="fixedSheet" data-id="${esc(f.id)}">${money(Number(f.amount) || 0)} <i>ج.م</i></button>
       <span class="fxc-tag${run.cells.length ? '' : ' off'}">${tag}</span>
     </div>
-    ${months ? `<div class="fxc-months${run.cells.length > 12 ? ' many' : ''}">${months}</div>` : ''}
+    ${months ? `<div class="fxc-months">${months}</div>` : ''}
     <div class="fxc-ln"><s>يوم الدفع</s><div class="ctl">${[1, 5, 10, 15, 25].map(d => `<button class="fxc-p${d === day ? ' on' : ''}" type="button" data-act="fixDay" data-id="${esc(f.id)}" data-d="${d}">${d}</button>`).join('')}</div></div>
     <div class="fxc-ln"><s>شهر القبض</s><div class="ctl">${chips}</div></div>
     ${more}
-    <div class="fxc-ln"><s>هتنتهي</s><div class="ctl"><b class="g">${jamMonthLabel(run.end || jamEndAuto(f))}</b>${jamHasAuto(f) ? `<b>· ${monthsWord(jamMonthsCount(f))}</b>` : ''}</div></div>
     <div class="fxc-ln"><s>الجاية</s><div class="ctl"><b>${fixDayText(fixNextPay(f))}</b></div></div>`;
 }
 function fxcPkgBody(f){
   const dur = pkgDur(f), last = pkgLast(f), end = pkgEnd(f), rem = pkgRem(f);
   const st = pkgStatus(f);
-  const remOpts = [['d1', 'قبل يوم'], ['d2', 'قبل يومين'], ['d0', 'يوم الخلاص']];
+  const remOpts = [['d1', 'قبل يوم'], ['d3', 'قبل 3 أيام'], ['d0', 'يوم الخلاص']];
   return `<div class="fxc-hd">
       <span class="fxc-ic">${expIconSvg(f.icon || expIconKey(f.name), 18)}</span>
       <button class="fxc-amt" type="button" data-act="fixedSheet" data-id="${esc(f.id)}">${money(Number(f.amount) || 0)} <i>ج.م</i></button>
@@ -1509,152 +1445,6 @@ const EXP_IC = {
   baby: '<circle cx="12" cy="9.2" r="5.2"/><path d="M12 4c.5-1.5 1.9-1.9 2.5-1.1"/><circle cx="10.1" cy="9.1" r=".75" fill="currentColor" stroke="none"/><circle cx="13.9" cy="9.1" r=".75" fill="currentColor" stroke="none"/><path d="M10.3 11.5c1 .85 2.4.85 3.4 0"/><path d="M6.4 20.4c1.5-2.7 3.4-3.9 5.6-3.9s4.1 1.2 5.6 3.9"/>',
 };
 const EXP_ICON_PICK = ['cart','veg','fruit','meat','bread','sandwich','egg','milk','yogurt','sweet','candy','baby','seeds','water','tea','cafe','soap','pill','car','gift','home','bolt','phone','fuel','wrench','bag','receipt'];
-/* ================= v355: تعديل البند كله من شاشة واحدة ================= */
-/* v356: منتقي شهر عربي بدل منتقي المتصفح الإنجليزي */
-function monthFieldHTML(id, val, ph, attrs){
-  const v = /^\d{4}-\d{2}$/.test(String(val || '')) ? String(val) : '';
-  const txt = v ? jamMonthLabel(v) : (ph || 'اختار الشهر');
-  const a = attrs ? ' ' + attrs : '';
-  return `<button type="button" class="input mkm" data-act="mkMonthOpen" data-for="${id}" id="${id}Btn" data-iso="${esc(v)}">`
-    + `<span class="mkm-t">${esc(txt)}</span>${IC_CAL}</button>`
-    + `<input type="hidden" id="${id}" value="${esc(v)}" data-iso="${esc(v)}"${a}>`;
-}
-let MONTH_TARGET = null;
-function openMonthPick(input){
-  MONTH_TARGET = input || null;
-  const cur = (input && input.dataset && input.dataset.iso) || '';
-  const base = /^\d{4}-\d{2}$/.test(cur) ? cur : todayISO().slice(0, 7);
-  S.mpY = Number(base.slice(0, 4)); S.mpM = Number(base.slice(5, 7)) - 1;
-  const old = document.getElementById('monthPick');
-  if (old) old.remove();
-  const wrap = document.createElement('div');
-  wrap.className = 'drawer-wrap'; wrap.id = 'monthPick';
-  document.getElementById('app').appendChild(wrap);
-  paintMonthPick();
-  sheetHistoryPush();
-}
-function paintMonthPick(){
-  const wrap = document.getElementById('monthPick');
-  if (!wrap) return;
-  const y = S.mpY;
-  const sel = (MONTH_TARGET && MONTH_TARGET.dataset && MONTH_TARGET.dataset.iso) || '';
-  wrap.innerHTML = `
-    <div class="drawer-bg" data-act="mpClose"></div>
-    <div class="sheet mp-sheet">
-      <div class="log-top">
-        <div class="sheet-h">اختار الشهر</div>
-        <button class="x" data-act="mpClose">✕</button>
-      </div>
-      <div class="cal-head">
-        <button class="cal-nav" data-act="mpPrev">‹</button>
-        <b class="num">${y}</b>
-        <button class="cal-nav" data-act="mpNext">›</button>
-      </div>
-      <div class="mp-grid">
-        ${AR_MONTHS.map((nm, i) => {
-          const mk = y + '-' + ('0' + (i + 1)).slice(-2);
-          return `<button type="button" class="mp-m ${sel === mk ? 'on' : ''}" data-act="mpPick" data-mk="${mk}">${nm}</button>`;
-        }).join('')}
-      </div>
-    </div>`;
-}
-function closeMonthPick(){
-  const w = document.getElementById('monthPick');
-  if (!w) return;
-  w.remove();
-  sheetHistoryPop();
-}
-function mpSet(mk){
-  const t = MONTH_TARGET;
-  if (t && /^\d{4}-\d{2}$/.test(String(mk || ''))) {
-    t.value = mk;
-    t.dataset.iso = mk;
-    const btn = document.getElementById(t.id + 'Btn');
-    if (btn) {
-      btn.dataset.iso = mk;
-      const sp = btn.querySelector('.mkm-t');
-      if (sp) sp.textContent = jamMonthLabel(mk);
-    }
-    t.dispatchEvent(new Event('input', { bubbles: true }));
-    t.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-  MONTH_TARGET = null;
-  closeMonthPick();
-}
-function mkPayChipsHTML(list){
-  if (!list.length) return '<span class="mk-none">مفيش شهور قبض</span>';
-  return list.map(mk => `<span class="mk-chip"><b>${jamMonthLabel(mk)}</b><i data-act="mkPayDel" data-m="${esc(mk)}" role="button" aria-label="شيل">\u2715</i></span>`).join('');
-}
-function mkPayListNow(){
-  const hid = document.getElementById('mkPay');
-  return String(hid && hid.value || '').split(',').filter(x => /^\d{4}-\d{2}$/.test(x)).sort();
-}
-function mkPayPaint(){
-  const box = document.getElementById('mkPays');
-  if (box) box.innerHTML = mkPayChipsHTML(mkPayListNow());
-  mkRecalc();
-}
-/* «هتنتهي» / «تنتهي» بتتحدث وهي بيغيّر البداية أو عدد الشهور أو آخر دفعة */
-function mkRecalc(){
-  const out = document.getElementById('mkEnd');
-  if (!out) return;
-  const st = document.getElementById('mkStart');
-  const mo = document.getElementById('mkMonths');
-  const last = document.querySelector('#modalWrap [data-mk="last"]');
-  if (st && mo) {
-    const sm = String(st.value || '');
-    const n = Math.round(Number(String(mo.value || '').replace(/[^\d]/g, '')) || 0);
-    out.textContent = (/^\d{4}-\d{2}$/.test(sm) && n >= 1) ? jamMonthLabel(monthAdd(sm, n - 1)) : 'حدّد البداية والشهور';
-    return;
-  }
-  if (last) {
-    const iso = String(last.dataset.iso || '') || isoFromDMY(String(last.value || ''));
-    const durEl = document.getElementById('mkDur');
-    const dur = (String(durEl && durEl.value) === '28') ? 28 : 30;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
-      const d = new Date(iso + 'T00:00:00');
-      d.setDate(d.getDate() + dur);
-      out.textContent = dmy(isoOf(d.getFullYear(), d.getMonth(), d.getDate()));
-    } else out.textContent = 'حدّد آخر دفعة';
-  }
-}
-function fixEditHTML(f){
-  const kind = fixKind(f);
-  const day = fixPayDay(f);
-  const nameRow = `<div class="field"><label>الاسم</label><input class="input" data-mk="name" value="${esc(f.name)}"></div>`;
-  const amtRow = `<div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(f.amount)}"></div>`;
-  const dayRow = `<div class="field"><label>يوم الدفع</label>
-      <div class="fxc-seg">${[1, 5, 10, 15, 25].map(d => `<button type="button" class="${d === day ? 'on' : ''}" data-act="mkDay" data-d="${d}">${d}</button>`).join('')}</div>
-      <input type="hidden" data-mk="day" id="mkDay" value="${day}"></div>`;
-  let mid = '';
-  if (kind === 'jam') {
-    const st = jamStart(f), n = jamMonthsCount(f);
-    mid = dayRow
-      + `<div class="grid2"><div class="field"><label>شهر البداية</label>${monthFieldHTML('mkStart', st, 'اختار الشهر', 'data-mk="start"')}</div>`
-      + `<div class="field"><label>عدد الشهور</label><input class="input" type="number" inputmode="numeric" min="1" max="60" data-mk="months" id="mkMonths" value="${n}"></div></div>`
-      + `<div class="field"><label>هتنتهي</label><div class="mk-end" id="mkEnd">${jamMonthLabel(monthAdd(st, n - 1))}</div></div>`
-      + `<div class="field"><label>شهور القبض</label>
-           <div class="mk-pays" id="mkPays">${mkPayChipsHTML(jamPayList(f))}</div>
-           <div class="mk-addrow">${monthFieldHTML('mkPayNew', '', 'اختار الشهر')}<button type="button" class="fxc-p two" data-act="mkPayAdd">أضف شهر</button></div>
-           <input type="hidden" data-mk="pay" id="mkPay" value="${jamPayList(f).join(',')}">
-         </div>`;
-  } else if (kind === 'pkg') {
-    const dur = pkgDur(f), rem = pkgRem(f), last = pkgLast(f);
-    const endIso = pkgEnd(f);
-    mid = `<div class="field"><label>المدة</label>
-        <div class="fxc-seg">${[28, 30].map(d => `<button type="button" class="${d === dur ? 'on' : ''}" data-act="mkDur" data-d="${d}">${d} يوم</button>`).join('')}</div>
-        <input type="hidden" data-mk="dur" id="mkDur" value="${dur}"></div>`
-      + `<div class="field"><label>آخر دفعة</label>${dateFieldHTML('last', last || todayISO())}</div>`
-      + `<div class="field"><label>تنتهي</label><div class="mk-end" id="mkEnd">${endIso ? dmy(endIso) : 'حدّد آخر دفعة'}</div></div>`
-      + `<div class="field"><label>التذكير</label>
-           <div class="fxc-seg">${[['d1', 'قبل يوم'], ['d2', 'قبل يومين'], ['d0', 'يوم الخلاص']].map(o => `<button type="button" class="${o[0] === rem ? 'on' : ''}" data-act="mkRem" data-r="${o[0]}">${o[1]}</button>`).join('')}</div>
-           <input type="hidden" data-mk="rem" id="mkRem" value="${rem}"></div>`;
-  } else {
-    mid = dayRow + `<div class="field"><label>التاريخ</label>${dateFieldHTML('date', f.date || todayISO())}</div>`;
-  }
-  const kindRow = `<div class="field"><label>النوع</label><div class="fxc-seg">${[['plain', 'عادي'], ['jam', 'جمعية'], ['pkg', 'باقة']].map(o => `<button type="button" class="${fixKind(f) === o[0] ? 'on' : ''}" data-act="fixKindSet" data-id="${esc(f.id)}" data-k="${o[0]}">${o[1]}</button>`).join('')}</div></div>`;
-  return nameRow + amtRow + mid + kindRow + iconPickHTML(f.icon || expIconKey(f.name));
-}
 function iconPickHTML(cur){
   return `<div class="field"><label>الأيقونة</label>
     <div class="ipick">${EXP_ICON_PICK.map(k => `<button type="button" class="ipick-b ${cur===k?'on':''}" data-act="pickExpIcon" data-k="${k}" aria-label="${k}">${expIconSvg(k,18)}</button>`).join('')}</div>
@@ -1797,7 +1587,7 @@ function jamPickSheet(id, which){
         <div class="sheet-h"><span>هقبض في</span><span class="rem-name">${esc(f.name)}</span><button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button></div>
         <div class="sheet-b">
           <div class="jam-chips">${chips}</div>
-          <div class="rem-fld rem-fld-m"><span>الشهر</span>${monthFieldHTML('jamMonth', '', 'اختار الشهر')}</div>
+          <label class="rem-fld"><span>الشهر</span><input type="month" id="jamMonth" value=""></label>
           <div class="btn-row" style="margin-top:12px">
             <button class="btn" data-act="jamAddPay" data-id="${esc(id)}">أضف</button>
             <button class="btn ghost" data-act="closeModal">تمام</button>
@@ -1811,7 +1601,7 @@ function jamPickSheet(id, which){
       <div class="sheet">
         <div class="sheet-h"><span>هتنتهي في</span><span class="rem-name">${esc(f.name)}</span><button class="sheet-x" data-act="closeModal" aria-label="قفل">✕</button></div>
         <div class="sheet-b">
-          <div class="rem-fld rem-fld-m"><span>الشهر</span>${monthFieldHTML('jamMonth', cur, 'اختار الشهر')}</div>
+          <label class="rem-fld"><span>الشهر</span><input type="month" id="jamMonth" value="${esc(cur)}"></label>
           <div class="btn-row" style="margin-top:12px">
             <button class="btn" data-act="jamSave" data-id="${esc(id)}" data-which="end">حفظ</button>
             <button class="btn ghost" data-act="jamClear" data-id="${esc(id)}" data-which="end">مسح</button>
@@ -4580,7 +4370,6 @@ document.addEventListener('change', e => {
     el.dataset.iso = iso || '';
     if (iso) el.value = dmy(iso); else if (el.value.trim()) el.value = el.dataset.iso ? dmy(el.dataset.iso) : '';
     if (el.hasAttribute('data-monthstart')) { if (iso) { const mi = el.dataset.mi; if (mi != null && mi !== '' && Number(mi) < workMonths().length - 1) setMonthStart(Number(mi), iso); else applyMonthStart(iso); } return; }
-    if (el.dataset && el.dataset.mk === 'last') { mkRecalc(); return; }
     if (el.id === 'dsDate') {
       const sh = document.getElementById('dateSheet');
       const it = sh && sh._item;
@@ -4663,7 +4452,6 @@ document.addEventListener('input', e => {
 document.addEventListener('input', function(e){
   const t0 = e.target;
   if (!t0 || !t0.closest) return;
-  if (t0.id === 'mkStart' || t0.id === 'mkMonths') { mkRecalc(); return; }
   if (t0.id === 'dfStart' || t0.id === 'dfEnd' || t0.id === 'dfUber') { dayFormLive(); return; }
   if (t0.closest('#modalWrap') && document.getElementById('fuelPreview')) paintFuelPreview();
   /* المبلغ اللي بيكتبه في «مبلغ جديد» بيتحسب في الإجمالي فورًا — مش بعد ما يحفظ */
@@ -4886,77 +4674,20 @@ document.addEventListener('click', e => {
   if (act === 'editFixed') {
     const f = DB.fixed.find(x => x.id === el.dataset.id);
     if (!f) return;
-    const mwE = modal('تعديل بند', fixEditHTML(f),
-      v => {
-        if (!v.name) { toast('اكتب اسم البند'); return false; }
+    const mwE = modal('تعديل بند', `
+      <div class="field"><label>البند</label><input class="input" data-mk="name" value="${esc(f.name)}"></div>
+      <div class="grid2"><div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(f.amount)}"></div>
+      <div class="field"><label>التاريخ</label>${dateFieldHTML('date', f.date || todayISO())}</div></div>
+      <div class="field"><label>النوع</label><div class="fxc-seg">${[['plain', 'عادي'], ['jam', 'جمعية'], ['pkg', 'باقة']].map(o => `<button type="button" class="${fixKind(f) === o[0] ? 'on' : ''}" data-act="fixKindSet" data-id="${esc(f.id)}" data-k="${o[0]}">${o[1]}</button>`).join('')}</div></div>
+      ${iconPickHTML(f.icon || expIconKey(f.name))}`,
+      v => { if (!v.name) { toast('اكتب اسم البند'); return false; }
         /* النوع يتثبت قبل تغيير الاسم — عشان الباقة تفضل باقة والجمعية تفضل جمعية */
         if (!f.kind) f.kind = fixKind(f);
-        f.name = v.name;
-        f.amount = Number(v.amount) || 0;
-        if (v.icon) f.icon = v.icon;
-        const k = fixKind(f);
-        if (k === 'jam') {
-          const st = /^\d{4}-\d{2}$/.test(String(v.start || '')) ? String(v.start) : jamStart(f);
-          const n = Math.round(Number(v.months) || 0);
-          if (!(n >= 1 && n <= 60)) { toast('اكتب عدد الشهور (1 لـ 60)'); return false; }
-          f.start = st;
-          f.months = n;
-          f.day = Number(v.day) || fixPayDay(f);
-          if (!f.jam || typeof f.jam !== 'object') f.jam = {};
-          const pays = String(v.pay || '').split(',').filter(x => /^\d{4}-\d{2}$/.test(x)).sort();
-          if (pays.length) f.jam.pay = pays; else delete f.jam.pay;
-          f.jam.end = monthAdd(st, n - 1);
-          if (!f.date) f.date = st + '-01';
-        } else if (k === 'pkg') {
-          if (!f.pkg || typeof f.pkg !== 'object') f.pkg = {};
-          f.pkg.dur = (Number(v.dur) === 28) ? 28 : 30;
-          if (/^\d{4}-\d{2}-\d{2}$/.test(String(v.last || ''))) f.pkg.last = String(v.last);
-          f.pkg.rem = (['d1', 'd2', 'd0'].indexOf(String(v.rem)) >= 0) ? String(v.rem) : 'd2';
-        } else {
-          f.day = Number(v.day) || fixPayDay(f);
-          f.date = v.date || f.date;
-        }
-        saveDB(); toast('تم التعديل ✓'); render(); reopenExpSheet(); keepExpSoon();
-      },
+        f.name = v.name; f.amount = Number(v.amount)||0; f.date = v.date || f.date; if (v.icon) f.icon = v.icon; saveDB(); toast('تم التعديل ✓'); render(); },
       'حفظ',
-      () => { DB.fixed = DB.fixed.filter(x => x.id !== f.id); saveDB(); toast('تم الحذف'); render(); reopenExpSheet(); keepExpSoon(); });
+      () => { DB.fixed = DB.fixed.filter(x => x.id !== f.id); saveDB(); toast('تم الحذف'); render(); });
     dropCancelBtn(document.getElementById('modalWrap'));
     return mwE;
-  }
-  if (act === 'mkDay' || act === 'mkDur' || act === 'mkRem') {
-    const grp = el.parentNode;
-    const hid = document.getElementById(act === 'mkDay' ? 'mkDay' : (act === 'mkDur' ? 'mkDur' : 'mkRem'));
-    if (act === 'mkDay') { if (hid) hid.value = el.dataset.d; }
-    if (act === 'mkDur') { if (hid) hid.value = el.dataset.d; }
-    if (act === 'mkRem') { if (hid) hid.value = el.dataset.r; }
-    if (grp) [].forEach.call(grp.children, b => b.classList.toggle('on', b === el));
-    mkRecalc();
-    return;
-  }
-  if (act === 'mkPayAdd') {
-    const hid = document.getElementById('mkPay');
-    const inp = document.getElementById('mkPayNew');
-    const val = inp ? String(inp.value || '') : '';
-    if (!/^\d{4}-\d{2}$/.test(val)) return toast('اختار الشهر');
-    const list = String(hid && hid.value || '').split(',').filter(x => /^\d{4}-\d{2}$/.test(x));
-    if (list.indexOf(val) < 0) list.push(val);
-    list.sort();
-    if (hid) hid.value = list.join(',');
-    if (inp) {
-      inp.value = ''; inp.dataset.iso = '';
-      const b = document.getElementById('mkPayNewBtn');
-      if (b) { b.dataset.iso = ''; const sp = b.querySelector('.mkm-t'); if (sp) sp.textContent = 'اختار الشهر'; }
-    }
-    mkPayPaint();
-    return;
-  }
-  if (act === 'mkPayDel') {
-    const hid = document.getElementById('mkPay');
-    const mk = el.dataset.m;
-    const list = String(hid && hid.value || '').split(',').filter(x => /^\d{4}-\d{2}$/.test(x) && x !== mk);
-    if (hid) hid.value = list.join(',');
-    mkPayPaint();
-    return;
   }
   if (act === 'editVar') {
     const v0 = DB.variable.find(x => x.id === el.dataset.id);
@@ -5566,14 +5297,6 @@ document.addEventListener('click', e => {
     const inp = el.parentNode ? el.parentNode.querySelector('.df-in') : null;
     return openDatePick(inp);
   }
-  if (act === 'mkMonthOpen') {
-    const inp = document.getElementById(el.dataset.for);
-    return openMonthPick(inp);
-  }
-  if (act === 'mpClose') return closeMonthPick();
-  if (act === 'mpPrev') { S.mpY = Number(S.mpY) - 1; return paintMonthPick(); }
-  if (act === 'mpNext') { S.mpY = Number(S.mpY) + 1; return paintMonthPick(); }
-  if (act === 'mpPick') return mpSet(el.dataset.mk);
   if (act === 'dpClose') return closeDatePick();
   if (act === 'dpPrev') { S.dpM--; if (S.dpM < 0) { S.dpM = 11; S.dpY--; } return paintDatePick(); }
   if (act === 'dpNext') { S.dpM++; if (S.dpM > 11) { S.dpM = 0; S.dpY++; } return paintDatePick(); }
