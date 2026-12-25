@@ -2952,3 +2952,16 @@ html[data-theme="dark"] .vx-elist{background:#171A1E}
 .vx-fix{max-height:none}
 /* v379: سطر الإضافة جوه البند */
 .vx-card .vx-addrow{margin:8px 0 4px}
+
+/* v382: قراءة آخر تفويلة جوه بار التفويلة */
+.fs-since{margin-top:5px;font-size:11px;font-weight:800;color:rgba(255,255,255,.82);display:flex;align-items:baseline;gap:4px}
+.fs-since b{font-size:12.5px;font-weight:900;color:#fff}
+.day-hero .fs-since{margin-top:3px;font-size:10.5px;color:rgba(255,255,255,.78)}
+.day-hero .fs-since b{font-size:12px;color:#9FEBCF}
+.exG-hero>.day-hero .fs-since{font-size:9.5px;color:#5F7A70;gap:3px;margin-top:3px}
+.exG-hero>.day-hero .fs-since b{font-size:11px;color:#0F5A45}
+/* v382: علامة حذف اليوم في شاشة اليوم (من «عرض») */
+.vb-del{display:inline-flex;align-items:center;gap:5px;background:#FDECEA;border:1.5px solid #F3C9C4;border-radius:999px;padding:6px 12px;font-family:inherit;font-size:12.5px;font-weight:800;color:#B3261E}
+.vb-del svg{width:15px;height:15px}
+.vb-del:active{background:#F9DCD8}
+html[data-theme="dark"] .vb-del{background:#2A1B1A!important;border-color:#5A2A26!important;color:#FF8C78!important}

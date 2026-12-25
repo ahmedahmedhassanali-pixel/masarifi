@@ -1541,7 +1541,7 @@ function viewToday(){
   const per = periodGet();
   viewEl.innerHTML = `
     ${backupReminderHTML()}
-    ${S.viewBack ? `<div class="view-back"><button class="vb-back" data-act="viewBack" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg><span>رجوع</span></button><span class="vb-date num">${dmy(S.draft.date)} · ${dayName(S.draft.date)}</span><span class="vb-sp"></span></div>` : ''}
+    ${S.viewBack ? `<div class="view-back"><button class="vb-back" data-act="viewBack" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg><span>رجوع</span></button><span class="vb-date num">${dmy(S.draft.date)} · ${dayName(S.draft.date)}</span><button class="vb-del" data-act="delDay" data-date="${S.draft.date}" type="button" aria-label="حذف اليوم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v5M14 11v5"/></svg><span>حذف اليوم</span></button></div>` : ''}
     <div class="big-card day-hero">
       <div class="hero-top">
         <div class="hero-profit">
@@ -4422,11 +4422,13 @@ function fuelRangeHTML(){
   const pct = Math.max(0, Math.min(100, Math.round(st.km / expected * 100)));
   const kind = left < 0 ? 'over' : (left <= 20 ? 'low' : 'ok');
   const num = left < 0 ? '\u2212' + money(Math.abs(left)) : money(left);
+  /* v382: الرقم الكبير = المستهلك من آخر تفويلة، وقراءة آخر تفويلة بخط صغير جوه البار */
   return `<div class="fill-strip ${kind}">
       <div class="fs-mid">
-        <span class="fs-lbl">فاضل للتفويلة</span>
-        <span class="fs-val"><b class="num">${num}</b><i>كم</i></span>
+        <span class="fs-lbl">مشيت من آخر تفويلة</span>
+        <span class="fs-val"><b class="num">${money(st.km)}</b><i>كم</i></span>
       </div>
+      <div class="fs-since">آخر تفويلة <b class="num">${money(st.last.odo)}</b> كم</div>
       <div class="fs-bar-row">
         <span class="fs-bar"><i style="width:${pct}%"></i></span>
         ${btn}
@@ -5351,6 +5353,8 @@ document.addEventListener('click', e => {
     const savedOk = saveDB();
     /* الكارت يرجع فاضي بالكامل: التاريخ فاضي وهو يختاره، وأول ما يختار تتحط بداية اليوم من آخر يوم قبله */
     if (S.draft) S.draft = { date: '', start: '', end: '', uber: '', gasPaid: '', _startTouched: false, _startAuto: false };
+    /* لو اليوم ده كان مفتوح من «عرض» في السجل نرجّع الشاشة لليوم الحالي */
+    if (S.viewBack) { S.viewBack = null; S.draft = blankDay(); }
     let stored = null;
     try { stored = (JSON.parse(localStorage.getItem(KEY) || '{}').days || []).length; } catch(e){}
     if (savedOk === false || (stored != null && stored !== DB.days.length)) {
