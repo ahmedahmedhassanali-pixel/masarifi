@@ -2881,3 +2881,8 @@ html,body{max-width:100%;overflow-x:hidden}
 .fxc-mini .m-top{min-width:0}
 .fxc-mini .m-nm{min-width:0}
 .fxc-card,.fxc-edit{max-width:100%}
+/* v371: اسم البند في الكارت الصغير سطرين بدل ما يتقص */
+.fxc-grid.three .m-nm{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25;font-size:11px;min-height:27px;text-align:right}
+.fxc-grid.three .m-top{align-items:flex-start}
+.fxc-grid.three .m-ed{width:24px;height:24px;flex:0 0 24px;border-radius:7px}
+.fxc-grid.three .m-ed svg{width:13px;height:13px}
