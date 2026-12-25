@@ -2921,3 +2921,7 @@ html[data-theme="dark"] .vx-ent{background:#171A1E}
 .fxc-grid.three .m-ed svg{width:14px!important;height:14px!important}
 /* «إجمالي المصاريف» مايتقصش */
 .exG-side span{font-size:11.5px;white-space:nowrap;flex:0 0 auto}
+/* v375: كارت المتغيرة زي كارت الثابتة */
+.fxc-mini.var{border-color:#E1E8ED}
+.fxc-mini.var.on{border-color:var(--green);box-shadow:0 0 0 1.5px var(--green)}
+.fxc-grid.three .fxc-mini.var{border-color:#E6EDEA}

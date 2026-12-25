@@ -996,11 +996,26 @@ function varEditHTML(v){
           : `<div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(v.amount || '')}"></div>`}
         <div class="field"><label>التاريخ</label>${dateFieldHTML('date', v.date || todayISO())}</div>
       </div>
+      <div class="fxc-ln"><s>التذكير</s><div class="ctl">${remBell('v:' + v.id)}</div></div>
       <div class="btn-row" style="margin-top:10px">
         <button class="btn" type="button" data-act="varInlineSave" data-id="${esc(v.id)}">حفظ</button>
         <button class="btn ghost del-btn" type="button" data-act="varInlineDel" data-id="${esc(v.id)}">حذف</button>
       </div>
       ${hasItems ? `<button class="fxc-p two" type="button" data-act="varPurch" data-id="${esc(v.id)}" style="margin-top:9px">المشتريات (${(v.items || []).length})</button>` : ''}
+    </div>`;
+}
+function varMiniCard(it){
+  const rid = it.act === 'purchGroup' ? 'grp' : (it.id || '');
+  const open = S.varOpen === rid;
+  const det = (it.details || []).filter(Boolean);
+  const sub = it.act === 'purchGroup'
+    ? (purchItemsAll().length + ' بنود')
+    : (det.length ? det[det.length - 1] : (it.amount ? 'مصروف' : 'مصروف'));
+  return `<div class="fxc-mini var${open ? ' on' : ''}" data-act="varOpen" data-id="${esc(rid)}" role="button">
+      <div class="m-top"><span class="m-nm">${esc(it.name)}</span>
+        ${it.act === 'purchGroup' ? '' : `<button class="fxc-ed m-ed" type="button" data-act="varEditOpen" data-id="${esc(it.id || '')}" aria-label="تعديل">${IC_PENCIL}</button>`}</div>
+      <b class="m-am num">${money(Number(it.amount) || 0)} <i>ج.م</i></b>
+      <span class="m-st off">${esc(sub)}</span>
     </div>`;
 }
 function varDetailsHTML(it){
@@ -1035,25 +1050,12 @@ function expSegSheetHTML(){
   if (seg === 'fixed') return expFixedCardsHTML();
   const rows = vr;
   const total = seg === 'fixed' ? (Number(D.fx) || 0) : (Number(D.vr) || 0);
-  const row = it => {
-    const rid = it.act === 'purchGroup' ? 'grp' : (it.id || '');
-    const open = !!rid && S.varOpen === rid;
-    return `<div class="exE-row exE-vrow${open ? ' on' : ''}" data-act="varOpen" data-id="${esc(rid)}">
-      <span class="exE-ic">${it.icon}</span>
-      <span class="exE-n">
-        <span class="exE-nm">${esc(it.name)}</span>
-        <span class="exE-meta">
-          <b class="num">${it.amount ? money(it.amount) : '0'}</b><i class="exE-cur">ج.م</i>
-          ${(it.details || []).filter(Boolean).map(x => `<span class="exE-dt">${x}</span>`).join('')}
-        </span>
-      </span>
-      ${it.bell ? `<span class="exE-bell">${remBell(it.bell)}</span>` : ''}
-      ${it.act === 'purchGroup' ? '' : `<button class="fxc-ed exE-ed" type="button" data-act="varEditOpen" data-id="${esc(it.id || '')}" aria-label="تعديل">${IC_PENCIL}</button>`}
-    </div>${open ? varDetailsHTML(it) : ''}`;
-  };
+  /* v375: المتغيرة بقت كروت صغيرة زي الثابتة — ٣ في السطر */
+  const op = rows.filter(it => (it.act === 'purchGroup' ? 'grp' : (it.id || '')) === S.varOpen)[0];
   return `<div class="exS">
     <div class="exS-tot"><span>إجمالي المتغيرة</span><b class="num">${money(total)} <i>ج.م</i></b></div>
-    <div class="exS-list">${rows.length ? rows.map(row).join('') : '<div class="empty">مفيش بنود</div>'}</div>
+    ${rows.length ? `<div class="fxc-grid three">${rows.map(varMiniCard).join('')}</div>` : '<div class="empty">مفيش بنود</div>'}
+    ${op ? varDetailsHTML(op) : ''}
     <button class="exS-add" type="button" data-act="addVar">+ مصروف جديد</button>
   </div>`;
 }
