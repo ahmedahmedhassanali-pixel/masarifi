@@ -890,6 +890,28 @@ function fxcPkgBody(f){
     <button class="fxc-pay" type="button" data-act="pkgPaidNow" data-id="${esc(f.id)}">دفعت</button>
     ${S.fixEdit === f.id ? fixInlineHTML(f) : ''}`;
 }
+/* v367: الشكل (ب) — كروت مصغّرة اتنين في السطر، ودوسة على كارت تفتح تفاصيله تحتها */
+function fixMiniStatus(f){
+  if (fixKind(f) === 'jam') {
+    const run = jamRun(f);
+    const nowMk = todayISO().slice(0, 7);
+    const paidCount = run.cells.filter(x => x < nowMk).length;
+    if (!run.cells.length) return { txt: 'حدّد الشهور', cls: ' off' };
+    return { txt: paidCount + ' من ' + run.cells.length + ' مدفوع', cls: '' };
+  }
+  return pkgStatus(f);
+}
+function fixMiniCard(f){
+  const isJam = fixKind(f) === 'jam';
+  const st = fixMiniStatus(f);
+  const open = S.fixOpen === f.id;
+  return `<div class="fxc-mini ${isJam ? 'jam' : 'pkg'}${open ? ' on' : ''}" data-act="fixOpen" data-id="${esc(f.id)}" role="button">
+      <div class="m-top"><span class="m-nm">${esc(f.name)}</span>
+        <button class="fxc-ed m-ed" type="button" data-act="fixMiniEdit" data-id="${esc(f.id)}" aria-label="تعديل">${IC_PENCIL}</button></div>
+      <b class="m-am num">${money(Number(f.amount) || 0)} <i>ج.م</i></b>
+      <span class="m-st tag${st.cls || ''}">${st.txt}</span>
+    </div>`;
+}
 function expFixedCardsHTML(){
   const D = expData();
   const total = Number(D.fx) || 0;
@@ -900,8 +922,12 @@ function expFixedCardsHTML(){
   const one = (list, id) => list.filter(f => f.id === id)[0] || list[0];
   return `<div class="fxc">
     <div class="fxc-sec"><b>الثابتة</b>${badge ? `<span>${badge}</span>` : ''}</div>
-    ${jams.map(f => `<div class="fxc-card">${fxcSel([f], f.id, 'jam')}${fxcJamBody(f)}</div>`).join('')}
-    ${pkgs.map(f => `<div class="fxc-card">${fxcSel([f], f.id, 'pkg')}${fxcPkgBody(f)}</div>`).join('')}
+    ${(jams.length || pkgs.length) ? `<div class="fxc-grid">${jams.concat(pkgs).map(fixMiniCard).join('')}</div>` : ''}
+    ${(() => {
+      const op = jams.concat(pkgs).filter(f => f.id === S.fixOpen)[0];
+      if (!op) return '';
+      return `<div class="fxc-card">${fixKind(op) === 'jam' ? fxcJamBody(op) : fxcPkgBody(op)}</div>`;
+    })()}
     ${plain.length ? `<div class="fxc-rest">${plain.map(f => `<button class="fxc-rw" type="button" data-act="fixedSheet" data-id="${esc(f.id)}">
         <span class="fxc-rwl"><b>${esc(f.name)}</b><s>يوم الدفع ${fixPayDay(f)} من كل شهر</s></span>
         <b class="num fxc-rwa">${money(Number(f.amount) || 0)} <i>ج.م</i></b>
@@ -4946,6 +4972,20 @@ document.addEventListener('click', e => {
     render();
     keepExpSoon();
     try { if (S.fixEdit) setTimeout(() => { const p = document.querySelector('.fxc-edit'); if (p) p.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 120); } catch (e) {}
+    return;
+  }
+  if (act === 'fixOpen') {
+    const id0 = el.dataset.id;
+    S.fixOpen = (S.fixOpen === id0) ? '' : id0;
+    S.fixEdit = '';
+    render(); keepExpSoon();
+    return;
+  }
+  if (act === 'fixMiniEdit') {
+    S.fixOpen = el.dataset.id;
+    S.fixEdit = el.dataset.id;
+    render(); keepExpSoon();
+    try { setTimeout(() => { const p0 = document.querySelector('.fxc-edit'); if (p0) p0.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 140); } catch (e) {}
     return;
   }
   if (act === 'pkgPaidNow') {

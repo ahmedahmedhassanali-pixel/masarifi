@@ -2833,3 +2833,28 @@ html[data-theme="dark"] .fxc-months div.soon{background:#1C1F23;border-color:#30
   font-family:inherit;font-size:15px;font-weight:800;padding:12px;cursor:pointer}
 .fxc-pay:active{background:var(--green-dk)}
 html[data-theme="dark"] .fxc-pay{background:#22C55E;color:#06180D}
+
+/* ===== v367: الشكل (ب) — كروت مصغّرة اتنين في السطر ===== */
+.fxc-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.fxc-mini{background:#fff;border:1.5px solid #E1E8ED;border-radius:16px;padding:11px 11px 10px;cursor:pointer;
+  box-shadow:0 2px 8px rgba(16,42,34,.06)}
+.fxc-mini.jam{border-color:#CFE3DA}
+.fxc-mini.pkg{border-color:#E4E7EA}
+.fxc-mini.on.jam{border-color:var(--green);box-shadow:0 0 0 1.5px var(--green)}
+.fxc-mini.on.pkg{border-color:#7C8F87;box-shadow:0 0 0 1.5px #7C8F87}
+.fxc-mini .m-top{display:flex;align-items:center;gap:7px}
+.fxc-mini .m-nm{flex:1;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.fxc-mini .m-ed{width:30px;height:30px;flex:0 0 30px;border-radius:9px}
+.fxc-mini .m-ed svg{width:14px;height:14px}
+.fxc-mini.jam .m-ed{color:var(--green-dk)}
+.fxc-mini.pkg .m-ed{color:#5C6D77}
+.fxc-mini .m-am{display:block;font-size:17px;font-weight:800;margin-top:7px;text-align:right}
+.fxc-mini .m-am i{font-size:11px;color:var(--muted);font-style:normal;font-weight:700}
+.fxc-mini .m-st{display:inline-block;margin-top:6px}
+html[data-theme="dark"] .fxc-mini{background:#1C1F23;border-color:#30343A}
+/* v367: ألوان حالة الكارت المصغّر */
+.fxc-mini .m-st{display:inline-block;margin-top:6px;background:#E4F2EC;color:#0E5741;border-radius:999px;padding:3px 9px;font-size:11.5px;font-weight:800}
+.fxc-mini .m-st.warn{background:#FDECE9;color:#B23F33}
+.fxc-mini .m-st.off{background:#F1F5F3;color:#7C8F87}
+html[data-theme="dark"] .fxc-mini .m-st{background:#16241C;color:#7FD1A6}
+html[data-theme="dark"] .fxc-mini .m-st.warn{background:#2A1A17;color:#FF9A8B}
