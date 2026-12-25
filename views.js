@@ -1099,7 +1099,7 @@ function expSegSheetHTML(){
     <div class="exS-tot"><span>إجمالي المتغيرة</span><b class="num">${money(total)} <i>ج.م</i></b></div>
     ${rows.length ? `<div class="fxc-grid three">${rows.map(varMiniCard).join('')}</div>` : '<div class="empty">مفيش بنود</div>'}
     ${op ? varDetailsHTML(op) : ''}
-    <button class="exS-add" type="button" data-act="addVar">+ مصروف جديد</button>
+    ${op ? '' : '<button class="exS-add" type="button" data-act="addVar">+ مصروف جديد</button>'}
   </div>`;
 }
 function expSheetBodyHTML(){
