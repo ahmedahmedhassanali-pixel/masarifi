@@ -1,6 +1,6 @@
 /* مصاريفي وأوبر — service worker */
-const CACHE = 'masarifi-v364';
-const CORE = ['./', 'index.html', 'b/v364/styles.css', 'b/v364/i18n.js', 'b/v364/core.js', 'b/v364/views.js', 'b/v364/backup.js', 'b/v364/hisxlsx.js', 'template.xlsx', 'manifest.webmanifest',
+const CACHE = 'masarifi-v365';
+const CORE = ['./', 'index.html', 'b/v365/styles.css', 'b/v365/i18n.js', 'b/v365/core.js', 'b/v365/views.js', 'b/v365/backup.js', 'b/v365/hisxlsx.js', 'template.xlsx', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/splash-mark.png',
   'fonts/cairo-var-ar.woff2', 'fonts/cairo-var-lat.woff2'];
 const HEAVY = ['xlsx.full.min.js'];
@@ -40,7 +40,7 @@ self.addEventListener('fetch', e => {
   try { url = new URL(req.url); } catch (err) { return; }
   if (url.origin !== location.origin) return;
 
-  /* v364: أي فتحة فيها ?u= (بعد تحديث) لازم تيجي من الشبكة — الكاش بيلف ويرجّع نسخة قديمة */
+  /* v365: أي فتحة فيها ?u= (بعد تحديث) لازم تيجي من الشبكة — الكاش بيلف ويرجّع نسخة قديمة */
   if (req.mode === 'navigate' && url.searchParams.has('u')) {
     e.respondWith((async () => {
       try {

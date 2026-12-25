@@ -900,8 +900,8 @@ function expFixedCardsHTML(){
   const one = (list, id) => list.filter(f => f.id === id)[0] || list[0];
   return `<div class="fxc">
     <div class="fxc-sec"><b>الثابتة</b>${badge ? `<span>${badge}</span>` : ''}</div>
-    ${jams.length ? `<div class="fxc-card">${fxcSel(jams, jid, 'jam')}${fxcJamBody(one(jams, jid))}</div>` : ''}
-    ${pkgs.length ? `<div class="fxc-card">${fxcSel(pkgs, pid, 'pkg')}${fxcPkgBody(one(pkgs, pid))}</div>` : ''}
+    ${jams.map(f => `<div class="fxc-card">${fxcSel([f], f.id, 'jam')}${fxcJamBody(f)}</div>`).join('')}
+    ${pkgs.map(f => `<div class="fxc-card">${fxcSel([f], f.id, 'pkg')}${fxcPkgBody(f)}</div>`).join('')}
     ${plain.length ? `<div class="fxc-rest">${plain.map(f => `<button class="fxc-rw" type="button" data-act="fixedSheet" data-id="${esc(f.id)}">
         <span class="fxc-rwl"><b>${esc(f.name)}</b><s>يوم الدفع ${fixPayDay(f)} من كل شهر</s></span>
         <b class="num fxc-rwa">${money(Number(f.amount) || 0)} <i>ج.م</i></b>
