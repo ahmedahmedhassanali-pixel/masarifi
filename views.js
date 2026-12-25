@@ -1761,6 +1761,8 @@ function setFixedPaid(f, mk, on){
   const i = f.paidMonths.indexOf(mk);
   if (on && i < 0) f.paidMonths.push(mk);
   if (!on && i >= 0) f.paidMonths.splice(i, 1);
+  /* v362: الشهور دايمًا بترتيبها الزمني الحقيقي (الأقدم الأول) */
+  f.paidMonths = f.paidMonths.filter(x => /^\d{4}-\d{2}$/.test(String(x))).sort();
   f.paid = on;
   saveDB();
 }
