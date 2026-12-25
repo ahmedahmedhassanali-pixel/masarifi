@@ -2800,3 +2800,6 @@ html[data-theme="dark"] .mp-m{background:#1C1F23;border-color:#30343A;color:#F5F
 html[data-theme="dark"] .mp-m.on{background:#22C55E;color:#06180D;border-color:#22C55E}
 /* v356: جمعية شهورها كتير — الشريط يتقسم صفوف بدل ما يزحم */
 .fxc-months.many{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+/* ===== v357: شهر ميعاده جه ومتقبضش — لون مختلف عن اللي لسه جاي ===== */
+.fxc-months div.past{background:#FDECE9;border-color:#F4D5CF;color:#B23F33}
+html[data-theme="dark"] .fxc-months div.past{background:#2A1A17;border-color:#5A2E27;color:#FF9A8B}

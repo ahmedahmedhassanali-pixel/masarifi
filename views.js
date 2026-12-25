@@ -844,10 +844,14 @@ function fxcJamBody(f){
   if (nextIdx < 0) run.cells.forEach((mk, i) => { if (nextIdx < 0 && run.paidSet.indexOf(mk) < 0) nextIdx = i; });
   const months = run.cells.map((mk, i) => {
     const isPay = paySet.indexOf(mk) >= 0, isPaid = run.paidSet.indexOf(mk) >= 0;
+    const isPast = mk < nowMk;
     let cls = '', lab = String(i + 1);
-    if (isPay) { cls = 'pay'; lab = '\u2605'; }
-    else if (isPaid) cls = 'on';
+    if (isPay) lab = '\u2605';
+    /* v357: المتقبض أخضر غامق، واللي ميعاده جه ومتقبضش لونه مختلف، والباقي جاي */
+    if (isPaid) cls = 'on';
+    else if (isPast) cls = 'past';
     else if (i === nextIdx) cls = 'next';
+    else if (isPay) cls = 'pay';
     return `<div class="${cls}">${lab}</div>`;
   }).join('');
   const tag = run.cells.length ? (run.paid + ' من ' + run.cells.length + ' مدفوع') : 'حدّد الشهور';
