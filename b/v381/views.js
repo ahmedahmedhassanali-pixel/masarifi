@@ -2650,12 +2650,7 @@ function dayFormHTML(){
       <label class="dayf-f"><span>نهاية اليوم (كم)</span><input class="input" type="text" inputmode="numeric" id="dfEnd" value="${fmtOdo(d.end)}" placeholder="0"></label>
     </div>
     <label class="dayf-f"><span>إجمالي أوبر</span><input class="input" type="text" inputmode="decimal" id="dfUber" value="${d.uber}" placeholder="0"></label>
-    <div class="dayf-res">
-      <div class="dfr"><span>صافي الربح</span><b class="num${c.profit < 0 ? ' neg' : ''}" id="dfProfit">${money(c.profit)}</b></div>
-      <div class="dfr"><span>الكيلومترات</span><b class="num" id="dfKm">${money(c.km)}</b></div>
-      <div class="dfr"><span>تكلفة الغاز</span><b class="num" id="dfFuel">${money(c.fuel)}</b></div>
-      <div class="dfr"><span>الباقي</span><b class="num${left < 0 ? ' neg' : ''}" id="dfLeft">${money(left)}</b></div>
-    </div>
+
     <div class="dayf-b">
       <button class="btn" type="button" data-act="dayFormSave">حفظ</button>
       <button class="btn ghost" type="button" data-act="dayFormClose">إلغاء</button>
@@ -2824,8 +2819,6 @@ function renderExpAdd(){
         <button class="btn" data-act="expSave2">حفظ</button>
         <button class="btn ghost" data-act="expBack">‹ تغيير البند</button>
       </div>`;
-    const a = document.getElementById('expAddAmt');
-    if (a) setTimeout(() => { try { a.focus(); } catch(e){} }, 90);
     return;
   }
   if (st.step === 3) {
@@ -2842,8 +2835,6 @@ function renderExpAdd(){
         <button class="btn" data-act="expNewNext">التالي</button>
         <button class="btn ghost" data-act="expBack">‹ رجوع</button>
       </div>`;
-    const n = document.getElementById('expAddName');
-    if (n) setTimeout(() => { try { n.focus(); } catch(e){} }, 90);
     return;
   }
   const list = expNameList();
@@ -5381,11 +5372,7 @@ document.addEventListener('click', e => {
     const rec = (DB.days || []).filter(x => x.date === iso)[0];
     S.dayDraft = rec ? { start: rec.start, end: rec.end, uber: rec.uber } : { start: lastEndKm(iso), end: '', uber: '' };
     render();
-    /* v347: النموذج يفتح على «نهاية اليوم» — البداية بتيجي متعبّية من آخر يوم */
-    setTimeout(() => {
-      const e = document.getElementById('dfEnd');
-      if (e) { try { e.focus(); e.select(); e.scrollIntoView({ block: 'center' }); } catch (x) {} }
-    }, 60);
+    /* v381: مفيش فوكس تلقائي — الكيبورد بيفتح بس لما يدوس على خانة */
     return;
   }
   if (act === 'dayFormClose') {
@@ -5467,7 +5454,7 @@ document.addEventListener('click', e => {
     /* أي مصروف متغير غير المشتريات: «+» بتضيف مبلغ على البند نفسه — مفيش بنود فرعية ولا اسم */
     if (v0 && !inPurchCard(v0)) {
       return modal('مبلغ جديد', `
-        <div class="field" style="margin-bottom:0"><label>المبلغ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="amount" placeholder="0" autofocus></div>`,
+        <div class="field" style="margin-bottom:0"><label>المبلغ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="amount" placeholder="0"></div>`,
         v => {
           const amt = Number(String(v.amount || '').replace(/[^\d.]/g, '')) || 0;
           if (!amt) { toast('اكتب المبلغ'); return false; }
@@ -5479,7 +5466,7 @@ document.addEventListener('click', e => {
         }, 'أضف');
     }
     return modal('مبلغ جديد', `
-      <div class="field"><label>المبلغ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="amount" placeholder="0" autofocus></div>
+      <div class="field"><label>المبلغ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="amount" placeholder="0"></div>
       <div class="field" style="margin-bottom:0"><label>الاسم (اختياري)</label><input class="input" data-mk="name" placeholder="${esc(v0 ? purchNameOf(v0) : 'مشتريات')}"></div>`,
       v => {
         const amt = Number(String(v.amount || '').replace(/[^\d.]/g, '')) || 0;
