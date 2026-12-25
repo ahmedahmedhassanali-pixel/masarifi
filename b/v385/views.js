@@ -2688,11 +2688,13 @@ function uberLogHTML(){
   const rows = !S.logOpen ? '' : (days.length ? days.map(d => {
     const c = calcDay(d);
     const on = d.date === shown;
-    return `<button class="exG-lrow${on ? ' on' : ''}" type="button" data-act="heroDay" data-date="${d.date}">
+    /* v385: صف السجل بقى div عشان جوّاه زرار حذف اليوم (زرار جوه زرار مش صحيح) */
+    return `<div class="exG-lrow${on ? ' on' : ''}" data-act="heroDay" data-date="${d.date}" role="button" tabindex="0">
         <span class="exG-ld"><b>${dmy(d.date)}</b><em>${dayName(d.date)}</em></span>
         <span class="exG-lp ${c.profit >= 0 ? 'pos' : 'neg'}"><i>صافي الربح</i><b class="num">${money(c.profit)}</b></span>
+        <button class="exG-ldel" data-act="delDay" data-date="${d.date}" type="button" aria-label="حذف اليوم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v5M14 11v5"/></svg></button>
         <span class="exG-leye${on ? ' on' : ''}">${LOG_EYE}</span>
-      </button>`;
+      </div>`;
   }).join('') : '<div class="empty">مفيش أيام</div>');
   return `<div class="exG-days${S.logOpen ? ' open' : ''}">
       <button class="exG-days-h" type="button" data-act="logToggle" aria-expanded="${S.logOpen ? 'true' : 'false'}">

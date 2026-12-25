@@ -2971,3 +2971,9 @@ html[data-theme="dark"] .vb-del{background:#2A1B1A!important;border-color:#5A2A2
 .dr-del svg{width:14px;height:14px}
 .dr-del:active{background:#F9DCD8}
 html[data-theme="dark"] .dr-del{background:#2A1B1A;border-color:#5A2A26;color:#FF8C78}
+
+/* v385: سلة حذف اليوم في قايمة «سجل أوبر» في شاشة المصاريف */
+.exG-ldel{width:26px;height:26px;flex:0 0 26px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:#FDECEA;border:1.5px solid #F3C9C4;color:#B3261E;padding:0;margin-inline-end:2px}
+.exG-ldel svg{width:13px;height:13px}
+.exG-ldel:active{background:#F9DCD8}
+html[data-theme="dark"] .exG-ldel{background:#2A1B1A;border-color:#5A2A26;color:#FF8C78}
