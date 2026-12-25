@@ -2906,3 +2906,18 @@ html[data-theme="dark"] .vx-ent{background:#171A1E}
 /* v373: نجمة شهر القبض في الركن — الرقم بيفضل ظاهر */
 .fxc-months div .py{position:absolute;top:1px;right:3px;font-size:7.5px;font-style:normal;line-height:1;color:var(--green-dk);opacity:.85}
 .fxc-months div.now .py{color:#fff;opacity:1}
+/* ===== v374: توحيد مقاسات الأيقونات + كلام مظبوط على المقاس ===== */
+/* أيقونة البند: 20px جوه مربع 32 */
+.exE-ic svg,.fxc-ic svg,.pg-ic svg,.pg-tile svg,.exF-ic svg,.mc-ic svg{width:20px!important;height:20px!important}
+.exE-ic,.fxc-ic{width:32px;height:32px;border-radius:10px}
+/* أزرار العمل (قلم / جرس / سهم / شرائح): 16px جوه مربع 30 */
+.fxc-ed svg,.exE-ed svg,.mc-chev svg,.show-chip svg,.fill-chip svg,.exG-days-h svg,.rem-bell svg{width:16px!important;height:16px!important}
+.fxc-ed,.exE-ed{width:30px;height:30px;flex:0 0 30px;border-radius:9px}
+.mc-chev{width:30px;height:30px;border-radius:9px}
+.rem-bell{width:24px;height:24px;border-radius:8px}
+/* ناڤبار: 24 */
+.icon-btn svg{width:24px!important;height:24px!important}
+/* الكروت الصغيرة: القلم 14 عشان الاسم ياخد مساحته */
+.fxc-grid.three .m-ed svg{width:14px!important;height:14px!important}
+/* «إجمالي المصاريف» مايتقصش */
+.exG-side span{font-size:11.5px;white-space:nowrap;flex:0 0 auto}
