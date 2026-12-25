@@ -2827,3 +2827,9 @@ html[data-theme="dark"] .fxc-ed{background:#1C1F23;border-color:#30343A;color:#F
 .fxc-months div.now .tk{color:#fff}
 html[data-theme="dark"] .fxc-months div.done{background:#16241C;border-color:#2C4A38;color:#7FD1A6}
 html[data-theme="dark"] .fxc-months div.soon{background:#1C1F23;border-color:#30343A;color:#8A97A0}
+
+/* ===== v364: زرار «دفعت» على كارت الباقة ===== */
+.fxc-pay{width:100%;margin-top:12px;border:0;border-radius:13px;background:var(--green);color:#fff;
+  font-family:inherit;font-size:15px;font-weight:800;padding:12px;cursor:pointer}
+.fxc-pay:active{background:var(--green-dk)}
+html[data-theme="dark"] .fxc-pay{background:#22C55E;color:#06180D}

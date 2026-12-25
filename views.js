@@ -887,6 +887,7 @@ function fxcPkgBody(f){
     <div class="fxc-ln"><s>آخر دفعة</s><div class="ctl"><button class="fxc-p two" type="button" data-act="pkgLast" data-id="${esc(f.id)}">${last ? dmy(last) : 'اختار التاريخ'}</button></div></div>
     ${end ? `<div class="fxc-ln"><s>تنتهي</s><div class="ctl"><b class="g">${dmy(end)}</b></div></div>` : ''}
     <div class="fxc-ln"><s>التذكير</s><div class="ctl"><div class="fxc-seg">${remOpts.map(o => `<button type="button" class="${o[0] === rem ? 'on' : ''}" data-act="pkgRem" data-id="${esc(f.id)}" data-r="${o[0]}">${o[1]}</button>`).join('')}</div></div></div>
+    <button class="fxc-pay" type="button" data-act="pkgPaidNow" data-id="${esc(f.id)}">دفعت</button>
     ${S.fixEdit === f.id ? fixInlineHTML(f) : ''}`;
 }
 function expFixedCardsHTML(){
@@ -4945,6 +4946,15 @@ document.addEventListener('click', e => {
     render();
     keepExpSoon();
     try { if (S.fixEdit) setTimeout(() => { const p = document.querySelector('.fxc-edit'); if (p) p.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 120); } catch (e) {}
+    return;
+  }
+  if (act === 'pkgPaidNow') {
+    /* v364: دفعت — آخر دفعة تبقى النهاردة، والعد يبدأ من المدة المحددة. مفيش أي مصروف ولا خصم */
+    const f0 = DB.fixed.find(x => x.id === el.dataset.id);
+    if (!f0) return;
+    if (!f0.pkg || typeof f0.pkg !== 'object') f0.pkg = {};
+    f0.pkg.last = todayISO();
+    saveDB(); toast('تم ✓'); render(); keepExpSoon();
     return;
   }
   if (act === 'fixInlineClose') { S.fixEdit = ''; render(); keepExpSoon(); return; }
