@@ -2950,3 +2950,5 @@ html[data-theme="dark"] .vx-elist{background:#171A1E}
 .vx-fix .vx-list.vx-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin-top:6px;padding-inline-end:2px}
 .vx-fix .fxc-ln{flex:0 0 auto}
 .vx-fix{max-height:none}
+/* v379: سطر الإضافة جوه البند */
+.vx-card .vx-addrow{margin:8px 0 4px}

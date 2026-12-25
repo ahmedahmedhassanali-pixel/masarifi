@@ -1008,6 +1008,7 @@ function varEditHTML(v){
       <div class="fxc-edit-h"><b>تعديل البند</b><button type="button" class="fxc-x" data-act="varInlineClose" aria-label="قفل">✕</button></div>
       <div class="field"><label>الاسم</label><input class="input" data-mk="name" value="${esc(v.name)}"></div>
       <div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(v.amount || '')}"></div>
+      <div class="fxc-ln"><s>الإجمالي</s><div class="ctl"><b class="num g">${money(varEntryIn(v, null, null))} ج.م</b></div></div>
       ${rows ? `<div class="vx-list vx-elist">${rows}</div>` : ''}
       <div class="vx-addrow">
         <input class="input vx-ea" type="text" inputmode="decimal" data-varadd="${esc(v.id)}" placeholder="مبلغ تضيفه">
@@ -1064,6 +1065,8 @@ function varDetailsHTML(it){
   const rem = (DB.reminders || {})['v:' + id];
   const rows = [];
   rows.push(`<div class="fxc-ln"><s>المبلغ</s><div class="ctl"><b class="num">${money(varEntryIn(v, null, null))} ج.م</b></div></div>`);
+  /* v379: «أضف مبلغ» ظاهر جوه البند على طول — إضافة مش تعديل */
+  const addRow = `<div class="vx-addrow"><input class="input vx-ea" type="text" inputmode="decimal" data-varadd="${esc(v.id)}" placeholder="مبلغ تضيفه"><button class="fxc-p two" type="button" data-act="varEntAdd" data-id="${esc(v.id)}">أضف</button></div>`;
   if (rem && rem.on && rem.date) rows.push(`<div class="fxc-ln"><s>التذكير</s><div class="ctl"><b>${dmy(rem.date)}</b></div></div>`);
   /* v376: مفيش تاريخ ظاهر — لا في الكارت ولا هنا */
   const list = (v.items || []).length
@@ -1074,8 +1077,9 @@ function varDetailsHTML(it){
       <button class="fxc-ed vx-ed2" type="button" data-act="varEditOpen" data-id="${esc(v.id)}" aria-label="تعديل">${IC_PENCIL}</button></div>`;
   /* v377: وقت التعديل بيبان الفورم بس — أبسط وأنضف */
   if (ed) return `<div class="fxc-card vx-card">${head}${varEditHTML(v)}</div>`;
-  if ((v.items || []).length) return `<div class="fxc-card vx-card vx-fix">${head}${rows.join('')}<div class="vx-list vx-scroll">${(v.items || []).map(e => `<div class="vx-ent"><s>${esc(e.name || v.name)}</s><b class="num">${money(Number(e.amount) || 0)} <i>ج.م</i></b></div>`).join('')}</div></div>`;
-  return `<div class="fxc-card vx-card">${head}${rows.join('')}</div>`;
+  /* عرض: المبلغ + الإضافة + البنود */
+  return `<div class="fxc-card vx-card">${head}${rows.join('')}${addRow}${list}</div>`;
+
 }
 /* شيت المصاريف في الشكل الجديد (صفحة واحدة): تابات ثابتة/متغيرة وقايمة بنود */
 function expSegSheetHTML(){
@@ -5132,7 +5136,9 @@ document.addEventListener('click', e => {
     if (!amt) { toast('اكتب المبلغ'); return; }
     if (!Array.isArray(v0.items)) v0.items = [];
     v0.items.push({ id: uid('s'), name: v0.name, amount: amt, date: todayISO() });
-    saveDB(); toast('اتضاف ✓'); render(); keepExpSoon();
+    saveDB();
+    toast('اتضاف ' + money(amt) + ' · الإجمالي ' + money(varEntryIn(v0, null, null)));
+    render(); keepExpSoon();
     return;
   }
   if (act === 'varEntDel') {
