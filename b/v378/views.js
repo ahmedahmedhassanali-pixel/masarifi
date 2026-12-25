@@ -968,7 +968,19 @@ function pkgLastSheet(id){
     }, 'حفظ');
 }
 /* قفل أي مودال بيقفل كل الشيتات — بنرجّع شاشة الثابتة بعدها */
-function keepExpSoon(){ setTimeout(() => { try { reopenExpSheet(); } catch(e){} }, 40); }
+function keepExpSoon(){ setTimeout(() => { try { reopenExpSheet(); } catch(e){}; try { fitVxPanel(); } catch(e){} }, 40); setTimeout(() => { try { fitVxPanel(); } catch(e){} }, 220); }
+/* v378: كارت المشتريات بيتظبط على المساحة الظاهرة — البنود بس اللي بتتحرك */
+function fitVxPanel(){
+  const c = document.querySelector('.vx-fix');
+  if (!c) return;
+  const body = document.getElementById('expBody');
+  if (!body) return;
+  const br = body.getBoundingClientRect(), cr = c.getBoundingClientRect();
+  const off = cr.top - br.top;
+  if (off > 14) body.scrollTop += (off - 10);
+  const avail = body.clientHeight - 22;
+  c.style.maxHeight = Math.max(200, Math.min(avail, window.innerHeight - 170)) + 'px';
+}
 function refreshExpKeep(){
   const b = document.getElementById('expBody');
   if (!b) return;
@@ -1040,8 +1052,9 @@ function varDetailsHTML(it){
         <button class="fxc-ed vx-ed2" type="button" data-act="varEditOpen" data-id="${esc(x.id)}" aria-label="تعديل">${IC_PENCIL}</button>
       </div>`;
     }).join('');
-    return `<div class="vx-card"><div class="vx-h"><b>المشتريات</b><span>${list.length} ${list.length === 1 ? 'بند' : 'بنود'}</span></div>
-      <div class="vx-list">${rows || '<div class="empty">مفيش مشتريات</div>'}</div></div>`;
+    /* v378: الكارت ثابت والبنود بس هي اللي بتتحرك جواه */
+    return `<div class="vx-card vx-fix"><div class="vx-h"><b>المشتريات</b><span>${list.length} ${list.length === 1 ? 'بند' : 'بنود'}</span></div>
+      <div class="vx-list vx-scroll">${rows || '<div class="empty">مفيش مشتريات</div>'}</div></div>`;
   }
   const id = it.id || '';
   const v = id ? (DB.variable || []).filter(x => x.id === id)[0] : null;
@@ -1061,7 +1074,8 @@ function varDetailsHTML(it){
       <button class="fxc-ed vx-ed2" type="button" data-act="varEditOpen" data-id="${esc(v.id)}" aria-label="تعديل">${IC_PENCIL}</button></div>`;
   /* v377: وقت التعديل بيبان الفورم بس — أبسط وأنضف */
   if (ed) return `<div class="fxc-card vx-card">${head}${varEditHTML(v)}</div>`;
-  return `<div class="fxc-card vx-card">${head}${rows.join('')}${list}</div>`;
+  if ((v.items || []).length) return `<div class="fxc-card vx-card vx-fix">${head}${rows.join('')}<div class="vx-list vx-scroll">${(v.items || []).map(e => `<div class="vx-ent"><s>${esc(e.name || v.name)}</s><b class="num">${money(Number(e.amount) || 0)} <i>ج.م</i></b></div>`).join('')}</div></div>`;
+  return `<div class="fxc-card vx-card">${head}${rows.join('')}</div>`;
 }
 /* شيت المصاريف في الشكل الجديد (صفحة واحدة): تابات ثابتة/متغيرة وقايمة بنود */
 function expSegSheetHTML(){
