@@ -933,10 +933,9 @@ function expFixedCardsHTML(){
   const jid = jams.some(f => f.id === S.jamSel) ? S.jamSel : (jams[0] ? jams[0].id : '');
   const pid = pkgs.some(f => f.id === S.pkgSel) ? S.pkgSel : (pkgs[0] ? pkgs[0].id : '');
   const all = (DB.fixed || []).filter(f => f && f.name);
-  const badge = [jams.length ? jams.length + ' جمعية' : '', pkgs.length ? pkgs.length + (pkgs.length > 1 ? ' باقات' : ' باقة') : '', plain.length ? plain.length + ' بنود' : ''].filter(Boolean).join(' \u00B7 ');
   const op = all.filter(f => f.id === S.fixOpen)[0];
   return `<div class="fxc">
-    <div class="fxc-sec"><b>الثابتة</b>${badge ? `<span>${badge}</span>` : ''}</div>
+    <div class="fxc-sec"><b>الثابتة</b></div>
     ${all.length ? `<div class="fxc-grid three">${all.map(fixMiniCard).join('')}</div>` : '<div class="empty">مفيش بنود ثابتة</div>'}
     ${(() => {
       if (!op) return '';
