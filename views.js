@@ -975,6 +975,57 @@ function refreshExpKeep(){
   b.scrollTop = y;
 }
 
+/* ===== v372: المتغيرة زي الثابتة — دوسة على البند عرض بس، والتعديل بالقلم ===== */
+function varEntriesOf(v){
+  if (!v) return [];
+  const out = [];
+  if (Number(v.amount)) out.push({ id: '', name: v.name, amount: Number(v.amount) || 0, date: v.date || '' });
+  (v.items || []).forEach(it => out.push({ id: it.id, name: it.name || v.name, amount: Number(it.amount) || 0, date: it.date || v.date || '' }));
+  return out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+}
+function varEditHTML(v){
+  const hasItems = (v.items || []).length > 0;
+  return `<div class="fxc-edit">
+      <div class="fxc-edit-h"><b>تعديل البند</b><button type="button" class="fxc-x" data-act="varInlineClose" aria-label="قفل">✕</button></div>
+      <div class="field"><label>الاسم</label><input class="input" data-mk="name" value="${esc(v.name)}"></div>
+      <div class="grid2">
+        ${hasItems
+          ? `<div class="field"><label>الإجمالي</label><div class="mk-end">${money(varEntryIn(v, null, null))} ج.م</div></div>`
+          : `<div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(v.amount || '')}"></div>`}
+        <div class="field"><label>التاريخ</label>${dateFieldHTML('date', v.date || todayISO())}</div>
+      </div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn" type="button" data-act="varInlineSave" data-id="${esc(v.id)}">حفظ</button>
+        <button class="btn ghost del-btn" type="button" data-act="varInlineDel" data-id="${esc(v.id)}">حذف</button>
+      </div>
+      ${hasItems ? `<button class="fxc-p two" type="button" data-act="varPurch" data-id="${esc(v.id)}" style="margin-top:9px">المشتريات (${(v.items || []).length})</button>` : ''}
+    </div>`;
+}
+function varDetailsHTML(it){
+  if (it.act === 'purchGroup') {
+    const rows = purchItemsAll().slice().sort(varByOrd).map(x => {
+      const e = varEntriesOf(x);
+      return `<div class="vx-ent"><s>${esc(purchNameOf(x))}</s><b class="num">${money(varEntryIn(x, null, null))} <i>ج.م</i></b><em class="num">${e[0] && e[0].date ? dmy(e[0].date) : ''}</em></div>`;
+    }).join('');
+    return `<div class="vx-card"><div class="vx-h"><b>المشتريات</b><span>${purchItemsAll().length} بند</span></div>
+      <div class="vx-list">${rows || '<div class="empty">مفيش مشتريات</div>'}</div></div>`;
+  }
+  const id = it.id || '';
+  const v = id ? (DB.variable || []).filter(x => x.id === id)[0] : null;
+  if (!v) return '';
+  const ed = S.varEdit === id;
+  const ents = varEntriesOf(v);
+  const rem = (DB.reminders || {})['v:' + id];
+  const rows = [];
+  rows.push(`<div class="fxc-ln"><s>المبلغ</s><div class="ctl"><b class="num">${money(varEntryIn(v, null, null))} ج.م</b></div></div>`);
+  if (v.date) rows.push(`<div class="fxc-ln"><s>التاريخ</s><div class="ctl"><b class="num">${dmy(v.date)}</b></div></div>`);
+  if (ents.length > 1) rows.push(`<div class="fxc-ln"><s>المرات</s><div class="ctl"><b class="num">${ents.length}</b></div></div>`);
+  rows.push(`<div class="fxc-ln"><s>التذكير</s><div class="ctl"><b>${(rem && rem.on && rem.date) ? dmy(rem.date) : 'مفيش'}</b></div></div>`);
+  const list = (v.items || []).length
+    ? `<div class="vx-list">${ents.map(e => `<div class="vx-ent"><s>${esc(e.name || v.name)}</s><b class="num">${money(e.amount)} <i>ج.م</i></b><em class="num">${e.date ? dmy(e.date) : ''}</em></div>`).join('')}</div>`
+    : '';
+  return `<div class="fxc-card vx-card">${rows.join('')}${list}${ed ? varEditHTML(v) : ''}</div>`;
+}
 /* شيت المصاريف في الشكل الجديد (صفحة واحدة): تابات ثابتة/متغيرة وقايمة بنود */
 function expSegSheetHTML(){
   const { D, fix, vr } = expItemsSorted();
@@ -982,18 +1033,22 @@ function expSegSheetHTML(){
   if (seg === 'fixed') return expFixedCardsHTML();
   const rows = vr;
   const total = seg === 'fixed' ? (Number(D.fx) || 0) : (Number(D.vr) || 0);
-  const row = it => `<button class="exE-row" data-act="${it.act}" data-id="${esc(it.id || '')}">
+  const row = it => {
+    const rid = it.act === 'purchGroup' ? 'grp' : (it.id || '');
+    const open = !!rid && S.varOpen === rid;
+    return `<div class="exE-row exE-vrow${open ? ' on' : ''}" data-act="varOpen" data-id="${esc(rid)}">
       <span class="exE-ic">${it.icon}</span>
       <span class="exE-n">
         <span class="exE-nm">${esc(it.name)}</span>
         <span class="exE-meta">
-          <b class="num">${it.amount ? money(it.amount) : '\u2014'}</b><i class="exE-cur">ج.م</i>
-          ${it.status ? `<span class="exE-st ${it.status === 'مدفوع' ? 'ok' : 'due'}">${it.status}</span>` : ''}
+          <b class="num">${it.amount ? money(it.amount) : '0'}</b><i class="exE-cur">ج.م</i>
           ${(it.details || []).filter(Boolean).map(x => `<span class="exE-dt">${x}</span>`).join('')}
         </span>
       </span>
       ${it.bell ? `<span class="exE-bell">${remBell(it.bell)}</span>` : ''}
-    </button>`;
+      ${it.act === 'purchGroup' ? '' : `<button class="fxc-ed exE-ed" type="button" data-act="varEditOpen" data-id="${esc(it.id || '')}" aria-label="تعديل">${IC_PENCIL}</button>`}
+    </div>${open ? varDetailsHTML(it) : ''}`;
+  };
   return `<div class="exS">
     <div class="exS-tot"><span>إجمالي المتغيرة</span><b class="num">${money(total)} <i>ج.م</i></b></div>
     <div class="exS-list">${rows.length ? rows.map(row).join('') : '<div class="empty">مفيش بنود</div>'}</div>
@@ -4987,6 +5042,42 @@ document.addEventListener('click', e => {
     try { if (S.fixEdit) setTimeout(() => { const p = document.querySelector('.fxc-edit'); if (p) p.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 120); } catch (e) {}
     return;
   }
+  if (act === 'varOpen') {
+    /* v372: دوسة على البند = عرض بس */
+    const r0 = el.dataset.id || '';
+    S.varOpen = (S.varOpen === r0) ? '' : r0;
+    S.varEdit = '';
+    render(); keepExpSoon();
+    return;
+  }
+  if (act === 'varEditOpen') {
+    const r0 = el.dataset.id || '';
+    S.varOpen = r0;
+    S.varEdit = (S.varEdit === r0) ? '' : r0;
+    render(); keepExpSoon();
+    return;
+  }
+  if (act === 'varInlineClose') { S.varEdit = ''; render(); keepExpSoon(); return; }
+  if (act === 'varInlineSave') {
+    const v0 = (DB.variable || []).find(x => x.id === el.dataset.id);
+    if (!v0) return;
+    const box = el.closest('.vx-card') || el.closest('.exE-vopen') || document.getElementById('app');
+    const val = modalValues(box);
+    if (!val.name) { toast('اكتب الاسم'); return; }
+    v0.name = val.name;
+    if (!(v0.items || []).length) v0.amount = Number(val.amount) || 0;
+    if (val.date) v0.date = val.date;
+    S.varEdit = '';
+    saveDB(); toast('تم التعديل ✓'); render(); keepExpSoon();
+    return;
+  }
+  if (act === 'varInlineDel') {
+    DB.variable = (DB.variable || []).filter(x => x.id !== el.dataset.id);
+    S.varEdit = ''; S.varOpen = '';
+    saveDB(); toast('تم الحذف'); render(); keepExpSoon();
+    return;
+  }
+  if (act === 'varPurch') return purchSheet(el.dataset.id);
   if (act === 'fixOpen') {
     const id0 = el.dataset.id;
     S.fixOpen = (S.fixOpen === id0) ? '' : id0;

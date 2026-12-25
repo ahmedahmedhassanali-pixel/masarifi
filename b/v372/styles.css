@@ -2886,3 +2886,20 @@ html,body{max-width:100%;overflow-x:hidden}
 .fxc-grid.three .m-top{align-items:flex-start}
 .fxc-grid.three .m-ed{width:24px;height:24px;flex:0 0 24px;border-radius:7px}
 .fxc-grid.three .m-ed svg{width:13px;height:13px}
+/* v372: صفوف المتغيرة — عرض بالدوسة وتعديل بالقلم */
+.exE-vrow{cursor:pointer;align-items:center}
+.exE-vrow.on{background:#F7FBF9;border-radius:14px}
+.exE-ed{margin-inline-start:6px;width:30px;height:30px;flex:0 0 30px;border-radius:9px;color:var(--green-dk)}
+.exE-ed svg{width:15px;height:15px}
+.vx-card{background:#fff;border:1.5px solid #E6EDEA;border-radius:16px;padding:11px 12px;margin:2px 0 10px;box-shadow:0 1px 6px rgba(14,87,65,.05)}
+.vx-h{display:flex;align-items:center;justify-content:space-between;padding:0 2px 6px}
+.vx-h b{font-size:13.5px;font-weight:800}
+.vx-h span{font-size:11px;font-weight:800;color:var(--muted)}
+.vx-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.vx-ent{display:flex;align-items:center;gap:8px;background:#F8FBF9;border-radius:11px;padding:8px 10px}
+.vx-ent s{text-decoration:none;font-size:12.5px;font-weight:800;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vx-ent b{font-size:13.5px;font-weight:800;color:var(--green)}
+.vx-ent b i{font-style:normal;font-size:9.5px;color:var(--muted);font-weight:800}
+.vx-ent em{font-style:normal;font-size:10.5px;font-weight:800;color:var(--muted)}
+html[data-theme="dark"] .vx-card{background:#1C1F23;border-color:#30343A}
+html[data-theme="dark"] .vx-ent{background:#171A1E}
