@@ -2803,3 +2803,16 @@ html[data-theme="dark"] .mp-m.on{background:#22C55E;color:#06180D;border-color:#
 /* ===== v357: شهر ميعاده جه ومتقبضش — لون مختلف عن اللي لسه جاي ===== */
 .fxc-months button.past{background:#FDECE9;border-color:#F4D5CF;color:#B23F33}
 html[data-theme="dark"] .fxc-months button.past{background:#2A1A17;border-color:#5A2E27;color:#FF9A8B}
+
+/* ===== v361: تعديل البند جوه الشاشة (مفيش شيت منبثق) ===== */
+.fxc-ed{border:1.5px solid var(--line);background:#fff;color:var(--green-dk);width:34px;height:34px;border-radius:11px;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;flex:0 0 34px}
+.fxc-ed svg{width:16px;height:16px}
+.fxc-edit{margin-top:12px;padding:12px 12px 4px;border:1.5px solid #DCE7E1;border-radius:14px;background:#F8FBF9}
+.fxc-edit-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.fxc-edit-h b{font-size:14.5px;font-weight:800;color:var(--green-dk)}
+.fxc-x{border:0;background:#EDF2EF;color:#5C6D77;width:30px;height:30px;border-radius:9px;font-size:14px;cursor:pointer;font-family:inherit}
+.fxc-edit .field{margin-bottom:10px}
+.fxc-edit .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+html[data-theme="dark"] .fxc-edit{background:#1A1D22;border-color:#30343A}
+html[data-theme="dark"] .fxc-ed{background:#1C1F23;border-color:#30343A;color:#F5F6F7}

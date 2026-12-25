@@ -865,12 +865,14 @@ function fxcJamBody(f){
       <span class="fxc-ic">${expIconSvg(f.icon || expIconKey(f.name), 18)}</span>
       <button class="fxc-amt" type="button" data-act="fixedSheet" data-id="${esc(f.id)}">${money(Number(f.amount) || 0)} <i>ج.م</i></button>
       <span class="fxc-tag${run.cells.length ? '' : ' off'}">${tag}</span>
+      <button class="fxc-ed" type="button" data-act="editFixed" data-id="${esc(f.id)}" aria-label="تعديل">${IC_PENCIL}</button>
     </div>
     ${months ? `<div class="fxc-months${run.cells.length > 12 ? ' many' : ''}">${months}</div>` : ''}
     <div class="fxc-ln"><s>يوم الدفع</s><div class="ctl">${[1, 5, 10, 15, 25].map(d => `<button class="fxc-p${d === day ? ' on' : ''}" type="button" data-act="fixDay" data-id="${esc(f.id)}" data-d="${d}">${d}</button>`).join('')}</div></div>
     <div class="fxc-ln"><s>شهر القبض</s><div class="ctl">${chips}</div></div>
     ${more}
     <div class="fxc-ln"><s>هتنتهي</s><div class="ctl"><b class="g">${jamMonthLabel(run.end || jamEndAuto(f))}</b>${jamHasAuto(f) ? `<b>· ${monthsWord(jamMonthsCount(f))}</b>` : ''}</div></div>
+    ${S.fixEdit === f.id ? fixInlineHTML(f) : ''}
     <div class="fxc-ln"><s>الجاية</s><div class="ctl"><b>${fixDayText(fixNextPay(f))}</b></div></div>`;
 }
 function fxcPkgBody(f){
@@ -881,11 +883,13 @@ function fxcPkgBody(f){
       <span class="fxc-ic">${expIconSvg(f.icon || expIconKey(f.name), 18)}</span>
       <button class="fxc-amt" type="button" data-act="fixedSheet" data-id="${esc(f.id)}">${money(Number(f.amount) || 0)} <i>ج.م</i></button>
       <span class="fxc-tag${st.cls}">${st.txt}</span>
+      <button class="fxc-ed" type="button" data-act="editFixed" data-id="${esc(f.id)}" aria-label="تعديل">${IC_PENCIL}</button>
     </div>
     <div class="fxc-ln"><s>المدة</s><div class="ctl"><div class="fxc-seg">${[28, 30].map(d => `<button type="button" class="${d === dur ? 'on' : ''}" data-act="pkgDur" data-id="${esc(f.id)}" data-d="${d}">${d} يوم</button>`).join('')}</div></div></div>
     <div class="fxc-ln"><s>آخر دفعة</s><div class="ctl"><button class="fxc-p two" type="button" data-act="pkgLast" data-id="${esc(f.id)}">${last ? dmy(last) : 'اختار التاريخ'}</button></div></div>
     ${end ? `<div class="fxc-ln"><s>تنتهي</s><div class="ctl"><b class="g">${dmy(end)}</b></div></div>` : ''}
-    <div class="fxc-ln"><s>التذكير</s><div class="ctl"><div class="fxc-seg">${remOpts.map(o => `<button type="button" class="${o[0] === rem ? 'on' : ''}" data-act="pkgRem" data-id="${esc(f.id)}" data-r="${o[0]}">${o[1]}</button>`).join('')}</div></div></div>`;
+    <div class="fxc-ln"><s>التذكير</s><div class="ctl"><div class="fxc-seg">${remOpts.map(o => `<button type="button" class="${o[0] === rem ? 'on' : ''}" data-act="pkgRem" data-id="${esc(f.id)}" data-r="${o[0]}">${o[1]}</button>`).join('')}</div></div></div>
+    ${S.fixEdit === f.id ? fixInlineHTML(f) : ''}`;
 }
 function expFixedCardsHTML(){
   const D = expData();
@@ -1617,6 +1621,47 @@ function mkRecalc(){
       out.textContent = dmy(isoOf(d.getFullYear(), d.getMonth(), d.getDate()));
     } else out.textContent = 'حدّد آخر دفعة';
   }
+}
+/* v361: تعديل البند جوه الشاشة نفسها — مفيش شاشة منبثقة */
+function fixInlineHTML(f){
+  return `<div class="fxc-edit">
+      <div class="fxc-edit-h"><b>تعديل البند</b><button type="button" class="fxc-x" data-act="fixInlineClose" aria-label="قفل">✕</button></div>
+      ${fixEditHTML(f)}
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn" type="button" data-act="fixInlineSave" data-id="${esc(f.id)}">حفظ</button>
+        <button class="btn ghost del-btn" type="button" data-act="fixInlineDel" data-id="${esc(f.id)}">حذف</button>
+      </div>
+    </div>`;
+}
+function applyFixEdit(f, v){
+  if (!v.name) { toast('اكتب اسم البند'); return false; }
+  if (!f.kind) f.kind = fixKind(f);
+  f.name = v.name;
+  f.amount = Number(v.amount) || 0;
+  if (v.icon) f.icon = v.icon;
+  const k = fixKind(f);
+  if (k === 'jam') {
+    const st = /^\d{4}-\d{2}$/.test(String(v.start || '')) ? String(v.start) : jamStart(f);
+    const n = Math.round(Number(v.months) || 0);
+    if (!(n >= 1 && n <= 60)) { toast('اكتب عدد الشهور (1 لـ 60)'); return false; }
+    f.start = st;
+    f.months = n;
+    f.day = Number(v.day) || fixPayDay(f);
+    if (!f.jam || typeof f.jam !== 'object') f.jam = {};
+    const pays = String(v.pay || '').split(',').filter(x => /^\d{4}-\d{2}$/.test(x)).sort();
+    if (pays.length) f.jam.pay = pays; else delete f.jam.pay;
+    f.jam.end = monthAdd(st, n - 1);
+    if (!f.date) f.date = st + '-01';
+  } else if (k === 'pkg') {
+    if (!f.pkg || typeof f.pkg !== 'object') f.pkg = {};
+    f.pkg.dur = (Number(v.dur) === 28) ? 28 : 30;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(v.last || ''))) f.pkg.last = String(v.last);
+    f.pkg.rem = (['d1', 'd2', 'd0'].indexOf(String(v.rem)) >= 0) ? String(v.rem) : 'd2';
+  } else {
+    f.day = Number(v.day) || fixPayDay(f);
+    f.date = v.date || f.date;
+  }
+  return true;
 }
 function fixEditHTML(f){
   const kind = fixKind(f);
@@ -4893,6 +4938,34 @@ document.addEventListener('click', e => {
         DB.debts.push({ id:uid('t'), name:v.name, amount:Number(v.amount)||0, paid:Number(v.paid)||0, due:v.due });
         saveDB(); toast('تمت الإضافة ✓'); render(); });
   if (act === 'editFixed') {
+    /* v361: بنفتح التعديل جوه الكارت نفسه — من غير شيت جديد */
+    const id0 = el.dataset.id;
+    S.fixEdit = (S.fixEdit === id0) ? '' : id0;
+    try { closeModal(); } catch (e) {}
+    render();
+    keepExpSoon();
+    try { if (S.fixEdit) setTimeout(() => { const p = document.querySelector('.fxc-edit'); if (p) p.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 120); } catch (e) {}
+    return;
+  }
+  if (act === 'fixInlineClose') { S.fixEdit = ''; render(); keepExpSoon(); return; }
+  if (act === 'fixInlineSave') {
+    const f = DB.fixed.find(x => x.id === el.dataset.id);
+    if (!f) return;
+    const card = el.closest('.fxc-card') || document.getElementById('app');
+    const v = modalValues(card);
+    if (!applyFixEdit(f, v)) return;
+    S.fixEdit = '';
+    saveDB(); toast('تم التعديل ✓'); render(); keepExpSoon();
+    return;
+  }
+  if (act === 'fixInlineDel') {
+    const id1 = el.dataset.id;
+    DB.fixed = DB.fixed.filter(x => x.id !== id1);
+    S.fixEdit = '';
+    saveDB(); toast('تم الحذف'); render(); keepExpSoon();
+    return;
+  }
+  if (act === 'editFixedOld') {
     const f = DB.fixed.find(x => x.id === el.dataset.id);
     if (!f) return;
     const mwE = modal('تعديل بند', fixEditHTML(f),
