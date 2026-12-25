@@ -852,7 +852,8 @@ function fxcJamBody(f){
     else if (isPast) cls = 'past';
     else if (i === nextIdx) cls = 'next';
     else if (isPay) cls = 'pay';
-    return `<div class="${cls}">${lab}</div>`;
+    /* v358: دوس على الشهر يتحول مدفوع/مش مدفوع فورًا */
+    return `<button type="button" class="${cls}" data-act="jamTogglePaid" data-id="${esc(f.id)}" data-mk="${mk}" aria-label="${jamMonthLabel(mk)} — ${isPaid ? 'مدفوع' : 'مش مدفوع'}">${lab}</button>`;
   }).join('');
   const tag = run.cells.length ? (run.paid + ' من ' + run.cells.length + ' مدفوع') : 'حدّد الشهور';
   const chips = paySet.length
@@ -4785,6 +4786,15 @@ document.addEventListener('click', e => {
     if (!f) return;
     f.kind = el.dataset.k || 'plain';
     saveDB(); closeModal(); refreshExpKeep(); render(); reopenExpSheet(); keepExpSoon(); toast('تمام');
+    return;
+  }
+  if (act === 'jamTogglePaid') {
+    const f = DB.fixed.find(x => x.id === el.dataset.id);
+    if (!f) return;
+    const mk = el.dataset.mk;
+    if (!/^\d{4}-\d{2}$/.test(String(mk || ''))) return;
+    setFixedPaid(f, mk, !fixedPaid(f, mk));
+    render();
     return;
   }
   if (act === 'fixedSheet') return fixedSheet(el.dataset.id);

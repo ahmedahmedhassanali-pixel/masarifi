@@ -2728,10 +2728,10 @@ html[data-font="old"] body,html[data-font="old"] .num,html[data-font="old"] butt
 .fxc-tag.warn{background:#FBEFE2;color:#8A5A18}
 .fxc-tag.off{background:#F1F4F7;color:#6B7A82}
 .fxc-months{display:flex;gap:5px;margin-top:11px}
-.fxc-months div{flex:1;height:31px;border-radius:9px;background:#F1F5F3;border:1px solid #E4EBE7;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;color:#7C8F87}
-.fxc-months div.on{background:var(--green);border-color:var(--green);color:#fff}
-.fxc-months div.next{border:1.5px dashed var(--green);color:var(--green-dk);background:#fff}
-.fxc-months div.pay{background:var(--green-lt);border-color:#CFE3DA;color:var(--green-dk);font-size:12px}
+.fxc-months button{flex:1;height:34px;font-family:inherit;cursor:pointer;padding:0;border-radius:9px;background:#F1F5F3;border:1px solid #E4EBE7;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;color:#7C8F87}
+.fxc-months button.on{background:var(--green);border-color:var(--green);color:#fff}
+.fxc-months button.next{border:1.5px dashed var(--green);color:var(--green-dk);background:#fff}
+.fxc-months button.pay{background:var(--green-lt);border-color:#CFE3DA;color:var(--green-dk);font-size:12px}
 .fxc-ln{display:flex;align-items:center;gap:7px;margin-top:11px}
 .fxc-ln s{text-decoration:none;font-size:12.5px;font-weight:800;color:var(--muted);white-space:nowrap}
 .fxc-ln .ctl{margin-inline-start:auto;display:flex;align-items:center;gap:5px;min-width:0}
@@ -2801,5 +2801,5 @@ html[data-theme="dark"] .mp-m.on{background:#22C55E;color:#06180D;border-color:#
 /* v356: جمعية شهورها كتير — الشريط يتقسم صفوف بدل ما يزحم */
 .fxc-months.many{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
 /* ===== v357: شهر ميعاده جه ومتقبضش — لون مختلف عن اللي لسه جاي ===== */
-.fxc-months div.past{background:#FDECE9;border-color:#F4D5CF;color:#B23F33}
-html[data-theme="dark"] .fxc-months div.past{background:#2A1A17;border-color:#5A2E27;color:#FF9A8B}
+.fxc-months button.past{background:#FDECE9;border-color:#F4D5CF;color:#B23F33}
+html[data-theme="dark"] .fxc-months button.past{background:#2A1A17;border-color:#5A2E27;color:#FF9A8B}
