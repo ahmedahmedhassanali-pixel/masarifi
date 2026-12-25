@@ -2873,3 +2873,11 @@ html[data-theme="dark"] .fxc-mini .m-st.warn{background:#2A1A17;color:#FF9A8B}
 .fxc-amt2{font-size:16px;font-weight:800;color:var(--green)}
 .fxc-amt2 i{font-style:normal;font-size:10px;color:var(--muted);font-weight:800;margin-inline-start:2px}
 html[data-theme="dark"] .fxc-grid.three .fxc-mini{background:#1C1F23;border-color:#30343A}
+/* v370: منع التزحلق الأفقي — الكروت بتتقلّص جوه الشاشة */
+html,body{max-width:100%;overflow-x:hidden}
+.fxc,.fxc-grid{min-width:0;max-width:100%}
+.fxc-grid > *{min-width:0}
+.fxc-mini{min-width:0;max-width:100%}
+.fxc-mini .m-top{min-width:0}
+.fxc-mini .m-nm{min-width:0}
+.fxc-card,.fxc-edit{max-width:100%}

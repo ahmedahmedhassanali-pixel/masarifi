@@ -828,6 +828,7 @@ function fxcSel(list, selId, kind){
   return `<div class="fxc-sw">${list.map(f => `<button type="button" class="${f.id === selId ? 'on' : ''}" data-act="fixSel" data-k="${kind}" data-id="${esc(f.id)}">${esc(f.name)}</button>`).join('')}</div>`;
 }
 function fxcJamBody(f){
+  const ed = S.fixEdit === f.id; /* v370: التعديل بالقلم بس — الكارت المفتوح عرض */
   const run = jamRun(f);
   const day = fixPayDay(f);
   /* شهور القبض: ممكن أكتر من شهر — لو مفيش، بنعرض شهر النهاية */
@@ -861,34 +862,35 @@ function fxcJamBody(f){
   const more = nearest ? `<div class="fxc-more">أقرب قبض ${jamMonthLabel(nearest)}${leftTxt}</div>` : '';
   return `<div class="fxc-hd">
       <span class="fxc-ic">${expIconSvg(f.icon || expIconKey(f.name), 18)}</span>
-      <button class="fxc-amt" type="button" data-act="fixedSheet" data-id="${esc(f.id)}">${money(Number(f.amount) || 0)} <i>ج.م</i></button>
+      <b class="fxc-amt">${money(Number(f.amount) || 0)} <i>ج.م</i></b>
       <span class="fxc-tag${run.cells.length ? '' : ' off'}">${tag}</span>
       <button class="fxc-ed" type="button" data-act="editFixed" data-id="${esc(f.id)}" aria-label="تعديل">${IC_PENCIL}</button>
     </div>
     ${months ? `<div class="fxc-months${run.cells.length > 12 ? ' many' : ''}">${months}</div>` : ''}
-    <div class="fxc-ln"><s>يوم الدفع</s><div class="ctl">${[1, 5, 10, 15, 25].map(d => `<button class="fxc-p${d === day ? ' on' : ''}" type="button" data-act="fixDay" data-id="${esc(f.id)}" data-d="${d}">${d}</button>`).join('')}</div></div>
-    <div class="fxc-ln"><s>شهر القبض</s><div class="ctl">${chips}</div></div>
+    <div class="fxc-ln"><s>يوم الدفع</s><div class="ctl">${ed ? [1, 5, 10, 15, 25].map(d => `<button class="fxc-p${d === day ? ' on' : ''}" type="button" data-act="fixDay" data-id="${esc(f.id)}" data-d="${d}">${d}</button>`).join('') : `<b>${day}</b>`}</div></div>
+    <div class="fxc-ln"><s>شهر القبض</s><div class="ctl">${ed ? chips : `<b>${paySet.length ? paySet.map(mk => jamMonthLabel(mk)).join(' \u00B7 ') : 'محددش'}</b>`}</div></div>
     ${more}
     <div class="fxc-ln"><s>هتنتهي</s><div class="ctl"><b class="g">${jamMonthLabel(run.end || jamEndAuto(f))}</b>${jamHasAuto(f) ? `<b>· ${monthsWord(jamMonthsCount(f))}</b>` : ''}</div></div>
-    ${S.fixEdit === f.id ? fixInlineHTML(f) : ''}
+    ${ed ? fixInlineHTML(f) : ''}
     <div class="fxc-ln"><s>الجاية</s><div class="ctl"><b>${fixDayText(fixNextPay(f))}</b></div></div>`;
 }
 function fxcPkgBody(f){
+  const ed = S.fixEdit === f.id; /* v370: التعديل بالقلم بس */
   const dur = pkgDur(f), last = pkgLast(f), end = pkgEnd(f), rem = pkgRem(f);
   const st = pkgStatus(f);
   const remOpts = [['d1', 'قبل يوم'], ['d2', 'قبل يومين'], ['d0', 'يوم الخلاص']];
   return `<div class="fxc-hd">
       <span class="fxc-ic">${expIconSvg(f.icon || expIconKey(f.name), 18)}</span>
-      <button class="fxc-amt" type="button" data-act="fixedSheet" data-id="${esc(f.id)}">${money(Number(f.amount) || 0)} <i>ج.م</i></button>
+      <b class="fxc-amt">${money(Number(f.amount) || 0)} <i>ج.م</i></b>
       <span class="fxc-tag${st.cls}">${st.txt}</span>
       <button class="fxc-ed" type="button" data-act="editFixed" data-id="${esc(f.id)}" aria-label="تعديل">${IC_PENCIL}</button>
     </div>
-    <div class="fxc-ln"><s>المدة</s><div class="ctl"><div class="fxc-seg">${[28, 30].map(d => `<button type="button" class="${d === dur ? 'on' : ''}" data-act="pkgDur" data-id="${esc(f.id)}" data-d="${d}">${d} يوم</button>`).join('')}</div></div></div>
-    <div class="fxc-ln"><s>آخر دفعة</s><div class="ctl"><button class="fxc-p two" type="button" data-act="pkgLast" data-id="${esc(f.id)}">${last ? dmy(last) : 'اختار التاريخ'}</button></div></div>
+    <div class="fxc-ln"><s>المدة</s><div class="ctl">${ed ? `<div class="fxc-seg">${[28, 30].map(d => `<button type="button" class="${d === dur ? 'on' : ''}" data-act="pkgDur" data-id="${esc(f.id)}" data-d="${d}">${d} يوم</button>`).join('')}</div>` : `<b>${dur} يوم</b>`}</div></div>
+    <div class="fxc-ln"><s>آخر دفعة</s><div class="ctl">${ed ? `<button class="fxc-p two" type="button" data-act="pkgLast" data-id="${esc(f.id)}">${last ? dmy(last) : 'اختار التاريخ'}</button>` : `<b>${last ? dmy(last) : 'محددش'}</b>`}</div></div>
     ${end ? `<div class="fxc-ln"><s>تنتهي</s><div class="ctl"><b class="g">${dmy(end)}</b></div></div>` : ''}
-    <div class="fxc-ln"><s>التذكير</s><div class="ctl"><div class="fxc-seg">${remOpts.map(o => `<button type="button" class="${o[0] === rem ? 'on' : ''}" data-act="pkgRem" data-id="${esc(f.id)}" data-r="${o[0]}">${o[1]}</button>`).join('')}</div></div></div>
-    <button class="fxc-pay" type="button" data-act="pkgPaidNow" data-id="${esc(f.id)}">دفعت</button>
-    ${S.fixEdit === f.id ? fixInlineHTML(f) : ''}`;
+    <div class="fxc-ln"><s>التذكير</s><div class="ctl">${ed ? `<div class="fxc-seg">${remOpts.map(o => `<button type="button" class="${o[0] === rem ? 'on' : ''}" data-act="pkgRem" data-id="${esc(f.id)}" data-r="${o[0]}">${o[1]}</button>`).join('')}</div>` : `<b>${(remOpts.filter(o => o[0] === rem)[0] || remOpts[0])[1]}</b>`}</div></div>
+    ${ed ? `<button class="fxc-pay" type="button" data-act="pkgPaidNow" data-id="${esc(f.id)}">دفعت</button>` : ''}
+    ${ed ? fixInlineHTML(f) : ''}`;
 }
 /* v367: الشكل (ب) — كروت مصغّرة اتنين في السطر، ودوسة على كارت تفتح تفاصيله تحتها */
 function fixMiniStatus(f){
@@ -916,15 +918,16 @@ function fixMiniCard(f){
 }
 /* v368: تفاصيل البند العادي — بتفتح جوه الشاشة زي الجمعية والباقة */
 function fxcPlnBody(f){
+  const ed = S.fixEdit === f.id; /* v370: التعديل بالقلم بس */
   return `<div class="fxc-hd">
       <span class="fxc-ic">${expIconSvg(f.icon || expIconKey(f.name), 18)}</span>
       <b class="fxc-nm">${esc(f.name)}</b>
       <span class="fxc-amt2 num">${money(Number(f.amount) || 0)} <i>ج.م</i></span>
       <button class="fxc-ed" type="button" data-act="editFixed" data-id="${esc(f.id)}" aria-label="تعديل">${IC_PENCIL}</button>
     </div>
-    <div class="fxc-ln"><s>يوم الدفع</s><div class="ctl">${[1, 5, 10, 15, 25].map(d => `<button class="fxc-p${d === fixPayDay(f) ? ' on' : ''}" type="button" data-act="fixDay" data-id="${esc(f.id)}" data-d="${d}">${d}</button>`).join('')}</div></div>
+    <div class="fxc-ln"><s>يوم الدفع</s><div class="ctl">${ed ? [1, 5, 10, 15, 25].map(d => `<button class="fxc-p${d === fixPayDay(f) ? ' on' : ''}" type="button" data-act="fixDay" data-id="${esc(f.id)}" data-d="${d}">${d}</button>`).join('') : `<b>${fixPayDay(f)}</b>`}</div></div>
     <div class="fxc-ln"><s>الجاية</s><div class="ctl"><b>${fixDayText(fixNextPay(f))}</b></div></div>
-    ${S.fixEdit === f.id ? fixInlineHTML(f) : ''}`;
+    ${ed ? fixInlineHTML(f) : ''}`;
 }
 function expFixedCardsHTML(){
   const D = expData();
