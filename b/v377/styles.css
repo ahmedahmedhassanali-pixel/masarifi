@@ -2925,3 +2925,22 @@ html[data-theme="dark"] .vx-ent{background:#171A1E}
 .fxc-mini.var{border-color:#E1E8ED}
 .fxc-mini.var.on{border-color:var(--green);box-shadow:0 0 0 1.5px var(--green)}
 .fxc-grid.three .fxc-mini.var{border-color:#E6EDEA}
+/* v376: بنود فرعية تتعدل جوه الشاشة + شكل أبسط */
+.vx-elist{background:#F8FBF9;border-radius:12px;padding:7px;gap:6px}
+.vx-erow{display:flex;align-items:center;gap:6px}
+.vx-erow .vx-ei{flex:1;min-width:0;font-size:12.5px;padding:8px 9px}
+.vx-erow .vx-ea{width:82px;flex:0 0 82px;font-size:12.5px;padding:8px 9px;text-align:center}
+.vx-erow .vx-ed{width:28px;height:28px;flex:0 0 28px;border-radius:8px;border:1px solid #F0D8D2;background:#FDECE9;color:#B23F33;font-family:inherit;font-size:12px;font-weight:800}
+.vx-addrow{display:flex;align-items:center;gap:6px;margin-top:8px}
+.vx-addrow .vx-ea{flex:1;min-width:0;text-align:center}
+.vx-addrow .fxc-p.two{flex:0 0 auto}
+html[data-theme="dark"] .vx-elist{background:#171A1E}
+/* v376b: بنود المشتريات جوه الكارت — دوسة تفتح البند وقلم يعدله */
+.vx-ent-tap{cursor:pointer}
+.vx-ent-tap:active{background:#EEF6F1}
+.vx-ed2{width:28px;height:28px;flex:0 0 28px;border-radius:8px;margin-inline-start:2px}
+.vx-ed2 svg{width:14px!important;height:14px!important}
+.vx-hd{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+.vx-nm{flex:1;min-width:0;font-size:14.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* v377b: الجرس جوه سطر عادي مش طاير فوق */
+.fxc-ln .ctl .rem-bell,.vx-card .rem-bell{position:static;display:inline-flex;top:auto;inset-inline-start:auto}

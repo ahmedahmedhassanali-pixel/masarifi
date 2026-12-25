@@ -986,45 +986,61 @@ function varEntriesOf(v){
   return out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
 function varEditHTML(v){
-  const hasItems = (v.items || []).length > 0;
+  const subs = Array.isArray(v.items) ? v.items : [];
+  const rows = subs.map(it => `<div class="vx-erow" data-sid="${esc(it.id)}">
+      <input class="input vx-ei" data-f="name" value="${esc(it.name || '')}" placeholder="الاسم">
+      <input class="input vx-ea" type="text" inputmode="decimal" data-f="amount" value="${esc(it.amount || '')}">
+      <button class="vx-ed" type="button" data-act="varEntDel" data-id="${esc(v.id)}" data-sid="${esc(it.id)}" aria-label="حذف">✕</button>
+    </div>`).join('');
   return `<div class="fxc-edit">
       <div class="fxc-edit-h"><b>تعديل البند</b><button type="button" class="fxc-x" data-act="varInlineClose" aria-label="قفل">✕</button></div>
       <div class="field"><label>الاسم</label><input class="input" data-mk="name" value="${esc(v.name)}"></div>
-      <div class="grid2">
-        ${hasItems
-          ? `<div class="field"><label>الإجمالي</label><div class="mk-end">${money(varEntryIn(v, null, null))} ج.م</div></div>`
-          : `<div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(v.amount || '')}"></div>`}
-        <div class="field"><label>التاريخ</label>${dateFieldHTML('date', v.date || todayISO())}</div>
+      <div class="field"><label>المبلغ</label><input class="input" type="text" inputmode="decimal" data-mk="amount" value="${esc(v.amount || '')}"></div>
+      ${rows ? `<div class="vx-list vx-elist">${rows}</div>` : ''}
+      <div class="vx-addrow">
+        <input class="input vx-ea" type="text" inputmode="decimal" data-varadd="${esc(v.id)}" placeholder="مبلغ تضيفه">
+        <button class="fxc-p two" type="button" data-act="varEntAdd" data-id="${esc(v.id)}">أضف</button>
       </div>
       <div class="fxc-ln"><s>التذكير</s><div class="ctl">${remBell('v:' + v.id)}</div></div>
       <div class="btn-row" style="margin-top:10px">
         <button class="btn" type="button" data-act="varInlineSave" data-id="${esc(v.id)}">حفظ</button>
         <button class="btn ghost del-btn" type="button" data-act="varInlineDel" data-id="${esc(v.id)}">حذف</button>
       </div>
-      ${hasItems ? `<button class="fxc-p two" type="button" data-act="varPurch" data-id="${esc(v.id)}" style="margin-top:9px">المشتريات (${(v.items || []).length})</button>` : ''}
     </div>`;
 }
 function varMiniCard(it){
   const rid = it.act === 'purchGroup' ? 'grp' : (it.id || '');
   const open = S.varOpen === rid;
-  const det = (it.details || []).filter(Boolean);
-  const sub = it.act === 'purchGroup'
-    ? (purchItemsAll().length + ' بنود')
-    : (det.length ? det[det.length - 1] : (it.amount ? 'مصروف' : 'مصروف'));
+  /* v376: مفيش تاريخ على الكارت — بس عدد البنود أو علامة تذكير */
+  let sub = '';
+  if (it.act === 'purchGroup') { const n0 = purchItemsAll().length; sub = n0 + (n0 === 1 ? ' بند' : ' بنود'); }
+  else {
+    const v = (DB.variable || []).filter(x => x.id === it.id)[0];
+    const n = (v && Array.isArray(v.items)) ? v.items.length : 0;
+    const rem = (DB.reminders || {})['v:' + it.id];
+    if (n > 1) sub = n + ' بنود';
+    else if (rem && rem.on && rem.date) sub = 'تذكير';
+  }
   return `<div class="fxc-mini var${open ? ' on' : ''}" data-act="varOpen" data-id="${esc(rid)}" role="button">
       <div class="m-top"><span class="m-nm">${esc(it.name)}</span>
         ${it.act === 'purchGroup' ? '' : `<button class="fxc-ed m-ed" type="button" data-act="varEditOpen" data-id="${esc(it.id || '')}" aria-label="تعديل">${IC_PENCIL}</button>`}</div>
       <b class="m-am num">${money(Number(it.amount) || 0)} <i>ج.م</i></b>
-      <span class="m-st off">${esc(sub)}</span>
+      ${sub ? `<span class="m-st off">${esc(sub)}</span>` : ''}
     </div>`;
 }
 function varDetailsHTML(it){
   if (it.act === 'purchGroup') {
-    const rows = purchItemsAll().slice().sort(varByOrd).map(x => {
-      const e = varEntriesOf(x);
-      return `<div class="vx-ent"><s>${esc(purchNameOf(x))}</s><b class="num">${money(varEntryIn(x, null, null))} <i>ج.م</i></b><em class="num">${e[0] && e[0].date ? dmy(e[0].date) : ''}</em></div>`;
+    const list = purchItemsAll().slice().sort(varByOrd);
+    const rows = list.map(x => {
+      const n = (x.items || []).length;
+      return `<div class="vx-ent vx-ent-tap" data-act="varOpen" data-id="${esc(x.id)}">
+        <s>${esc(purchNameOf(x))}</s>
+        ${n > 1 ? `<em class="num">${n} بنود</em>` : ''}
+        <b class="num">${money(varEntryIn(x, null, null))} <i>ج.م</i></b>
+        <button class="fxc-ed vx-ed2" type="button" data-act="varEditOpen" data-id="${esc(x.id)}" aria-label="تعديل">${IC_PENCIL}</button>
+      </div>`;
     }).join('');
-    return `<div class="vx-card"><div class="vx-h"><b>المشتريات</b><span>${purchItemsAll().length} بند</span></div>
+    return `<div class="vx-card"><div class="vx-h"><b>المشتريات</b><span>${list.length} ${list.length === 1 ? 'بند' : 'بنود'}</span></div>
       <div class="vx-list">${rows || '<div class="empty">مفيش مشتريات</div>'}</div></div>`;
   }
   const id = it.id || '';
@@ -1035,13 +1051,17 @@ function varDetailsHTML(it){
   const rem = (DB.reminders || {})['v:' + id];
   const rows = [];
   rows.push(`<div class="fxc-ln"><s>المبلغ</s><div class="ctl"><b class="num">${money(varEntryIn(v, null, null))} ج.م</b></div></div>`);
-  if (v.date) rows.push(`<div class="fxc-ln"><s>التاريخ</s><div class="ctl"><b class="num">${dmy(v.date)}</b></div></div>`);
-  if (ents.length > 1) rows.push(`<div class="fxc-ln"><s>المرات</s><div class="ctl"><b class="num">${ents.length}</b></div></div>`);
-  rows.push(`<div class="fxc-ln"><s>التذكير</s><div class="ctl"><b>${(rem && rem.on && rem.date) ? dmy(rem.date) : 'مفيش'}</b></div></div>`);
+  if (rem && rem.on && rem.date) rows.push(`<div class="fxc-ln"><s>التذكير</s><div class="ctl"><b>${dmy(rem.date)}</b></div></div>`);
+  /* v376: مفيش تاريخ ظاهر — لا في الكارت ولا هنا */
   const list = (v.items || []).length
-    ? `<div class="vx-list">${ents.map(e => `<div class="vx-ent"><s>${esc(e.name || v.name)}</s><b class="num">${money(e.amount)} <i>ج.م</i></b><em class="num">${e.date ? dmy(e.date) : ''}</em></div>`).join('')}</div>`
+    ? `<div class="vx-list">${ents.map(e => `<div class="vx-ent"><s>${esc(e.name || v.name)}</s><b class="num">${money(e.amount)} <i>ج.م</i></b></div>`).join('')}</div>`
     : '';
-  return `<div class="fxc-card vx-card">${rows.join('')}${list}${ed ? varEditHTML(v) : ''}</div>`;
+  /* v377: رأس الكارت بقلم — عشان البنود اللي جوه «المشتريات» تتعدل برضه */
+  const head = `<div class="vx-hd"><b class="vx-nm">${esc(v.name)}</b>
+      <button class="fxc-ed vx-ed2" type="button" data-act="varEditOpen" data-id="${esc(v.id)}" aria-label="تعديل">${IC_PENCIL}</button></div>`;
+  /* v377: وقت التعديل بيبان الفورم بس — أبسط وأنضف */
+  if (ed) return `<div class="fxc-card vx-card">${head}${varEditHTML(v)}</div>`;
+  return `<div class="fxc-card vx-card">${head}${rows.join('')}${list}</div>`;
 }
 /* شيت المصاريف في الشكل الجديد (صفحة واحدة): تابات ثابتة/متغيرة وقايمة بنود */
 function expSegSheetHTML(){
@@ -1051,7 +1071,12 @@ function expSegSheetHTML(){
   const rows = vr;
   const total = seg === 'fixed' ? (Number(D.fx) || 0) : (Number(D.vr) || 0);
   /* v375: المتغيرة بقت كروت صغيرة زي الثابتة — ٣ في السطر */
-  const op = rows.filter(it => (it.act === 'purchGroup' ? 'grp' : (it.id || '')) === S.varOpen)[0];
+  const opId = S.varOpen || '';
+  let op = rows.filter(it => (it.act === 'purchGroup' ? 'grp' : (it.id || '')) === opId)[0];
+  if (!op && opId && opId !== 'grp') {
+    const vv = (DB.variable || []).filter(x => x.id === opId)[0];
+    if (vv) op = { act: 'purchSheet', id: vv.id, name: vv.name, amount: varEntryIn(vv, null, null), details: [] };
+  }
   return `<div class="exS">
     <div class="exS-tot"><span>إجمالي المتغيرة</span><b class="num">${money(total)} <i>ج.م</i></b></div>
     ${rows.length ? `<div class="fxc-grid three">${rows.map(varMiniCard).join('')}</div>` : '<div class="empty">مفيش بنود</div>'}
@@ -5065,14 +5090,42 @@ document.addEventListener('click', e => {
   if (act === 'varInlineSave') {
     const v0 = (DB.variable || []).find(x => x.id === el.dataset.id);
     if (!v0) return;
-    const box = el.closest('.vx-card') || el.closest('.exE-vopen') || document.getElementById('app');
+    const box = el.closest('.vx-card') || document.getElementById('app');
     const val = modalValues(box);
     if (!val.name) { toast('اكتب الاسم'); return; }
     v0.name = val.name;
-    if (!(v0.items || []).length) v0.amount = Number(val.amount) || 0;
-    if (val.date) v0.date = val.date;
+    v0.amount = Number(val.amount) || 0;
+    /* v376: البنود الفرعية بتتحفظ من نفس الشاشة */
+    box.querySelectorAll('.vx-erow').forEach(r0 => {
+      const ent = (v0.items || []).filter(x => x.id === r0.dataset.sid)[0];
+      if (!ent) return;
+      const nm = r0.querySelector('[data-f="name"]');
+      const am = r0.querySelector('[data-f="amount"]');
+      if (nm) ent.name = String(nm.value || '').trim() || ent.name;
+      if (am) ent.amount = Number(String(am.value || '').replace(/[^\d.]/g, '')) || 0;
+    });
     S.varEdit = '';
     saveDB(); toast('تم التعديل ✓'); render(); keepExpSoon();
+    return;
+  }
+  if (act === 'varEntAdd') {
+    /* v376: «أضف مبلغ» بيشتغل على كل بند — بضيف بند فرعي جديد */
+    const v0 = (DB.variable || []).find(x => x.id === el.dataset.id);
+    if (!v0) return;
+    const box = el.closest('.vx-card') || document.getElementById('app');
+    const inp = box.querySelector('[data-varadd]');
+    const amt = Number(String((inp && inp.value) || '').replace(/[^\d.]/g, '')) || 0;
+    if (!amt) { toast('اكتب المبلغ'); return; }
+    if (!Array.isArray(v0.items)) v0.items = [];
+    v0.items.push({ id: uid('s'), name: v0.name, amount: amt, date: todayISO() });
+    saveDB(); toast('اتضاف ✓'); render(); keepExpSoon();
+    return;
+  }
+  if (act === 'varEntDel') {
+    const v0 = (DB.variable || []).find(x => x.id === el.dataset.id);
+    if (!v0) return;
+    v0.items = (v0.items || []).filter(x => x.id !== el.dataset.sid);
+    saveDB(); toast('اتحذف'); render(); keepExpSoon();
     return;
   }
   if (act === 'varInlineDel') {
