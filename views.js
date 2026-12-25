@@ -1411,7 +1411,6 @@ function viewToday(){
         <div class="hc"><span>إجمالي أوبر</span><b class="num" id="cUber">${money(d.uber||0)}</b></div>
         <div class="hc"><span>صيانة وزيوت</span><b class="num" id="cMaint">${money(c2.maintTotal)}</b></div>
       </div>
-      ${gasFiguresHTML(S.draft.date || todayISO())}
     </div>
 
     <div class="card">
