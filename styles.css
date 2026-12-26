@@ -3092,3 +3092,17 @@ html[data-theme="dark"] .exG-ldel{background:#2A1B1A;border-color:#5A2A26;color:
 .fold>summary::after{content:'+';float:left;font-weight:800;color:#9AAAB3}
 .fold[open]>summary::after{content:'\2013'}
 .fold .field,.fold .frow2{margin-top:8px}
+
+/* v402: «+» جنب كل بند فرعي في المشتريات — يفتح إضافة مبلغ لنفس البند */
+.pg-row .pg-plus{flex:0 0 34px;width:34px;height:34px;border-radius:11px;border:1.5px solid var(--green);
+  background:var(--green-lt);color:var(--green);font-size:20px;font-weight:900;line-height:1;
+  display:flex;align-items:center;justify-content:center;padding:0 0 2px;margin-inline-start:6px;cursor:pointer}
+.pg-row .pg-plus:active{background:var(--green);color:#fff}
+html[data-theme="dark"] .pg-row .pg-plus{background:#22C55E!important;color:#06180D!important;border:0!important}
+
+/* v402: «+» جنب كل بند فرعي في قايمة المشتريات */
+.vx-ent .vx-plus{flex:0 0 30px;width:30px;height:30px;border-radius:10px;border:1.5px solid var(--green);
+  background:var(--green-lt);color:var(--green);font-size:18px;font-weight:900;line-height:1;padding:0 0 2px;
+  display:flex;align-items:center;justify-content:center;cursor:pointer}
+.vx-ent .vx-plus:active{background:var(--green);color:#fff}
+html[data-theme="dark"] .vx-ent .vx-plus{background:#22C55E!important;color:#06180D!important;border:0!important}

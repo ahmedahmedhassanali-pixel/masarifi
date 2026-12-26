@@ -83,6 +83,21 @@ function syncBackGuard(){
 }
 function sheetHistoryPush(){ armBack(); }
 function sheetHistoryPop(){ dropBackArm(); }
+/* الشيت اللي فوق بيرجّع الشيت اللي تحته لما تدوس رجوع أو ✕ — بدل ما ينطّ على شاشة المصاريف */
+function setBackTo(fn){
+  const w = document.getElementById('modalWrap');
+  if (w && typeof fn === 'function') w._backTo = fn;
+  return w;
+}
+function backToParent(){
+  const m = document.getElementById('modalWrap');
+  if (!m || typeof m._backTo !== 'function') return false;
+  const fn = m._backTo;
+  m.remove();
+  if (typeof syncSheetLock === 'function') syncSheetLock();
+  try { fn(); } catch(e){}
+  return true;
+}
 /* كل الشيتات المفتوحة بتتقفل مرة واحدة — مش شيت ورا شيت */
 function closeAllSheets(){
   const all = document.querySelectorAll('#app .drawer-wrap:not(#drawer)');
@@ -97,6 +112,8 @@ function closeModal(fromBack, restore){
   const m = document.getElementById('modalWrap');
   if (!m) { if (!fromBack) dropBackArm(); return; }
   /* «إلغاء» على تأكيد حذف بيرجّع الشيت اللي تحته. أي شيت تاني: يتقفل هو وكل اللي فوقه */
+  /* ✕ أو «إلغاء» في شيت فرعي بيرجّع اللي تحته (بنود المشتريات) */
+  if (!restore && !m._confirm && backToParent()) return;
   const snap = restore ? (m._snap && m._snap.parent) : null;
   if (m._confirm && snap && !fromBack) {
     closeAllSheets();
@@ -135,6 +152,8 @@ window.addEventListener('popstate', function(){
      مفيش عدّاد «رجوع أنا عملته» — كان بيعلّق الزرار لو حصل رجوع من غير حدث. */
   if (SELF_POP > 0) SELF_POP--;
   BACK_ARMED = false;
+  /* رجوع من شيت فرعي (إضافة مبلغ) بيرجّع بنود المشتريات مش شاشة المصاريف */
+  if (backToParent()) { absorbBack(); return; }
   if (document.querySelector('#app .drawer-wrap:not(#drawer)')) { closeAllSheets(); absorbBack(); return; }
   if (!drawer.hidden) { closeDrawer(true); absorbBack(); return; }
   if (S.seg && routeNow() === 'expenses') S.seg = null;
@@ -244,21 +263,22 @@ function purchGroupSheet(){
     /* كل سطر لازم يبان مختلف: التاريخ أول حاجة، وبعده عدد المرات لو أكتر من مرة */
     const dt = purchLastDate(v);
     const sub = [dt ? dmy(dt) : '', cnt > 1 ? cnt + ' مرات' : ''].filter(Boolean).join(' \u00b7 ');
-    return `<div class="pg-row" data-act="purchSheet" data-id="${v.id}">
+    return `<div class="pg-row" data-act="purchSheet" data-id="${v.id}" data-from="grp">
       <span class="pg-mid"><span class="pg-d">${esc(purchNameOf(v))}</span>${sub ? `<span class="pg-s num">${sub}</span>` : ''}</span>
       <b class="num${amt ? '' : ' pg-v z'}">${amt ? money(amt) : '\u2014'}</b>
+      <button class="pg-plus" data-act="addPurchAmount" data-id="${v.id}" data-back="grp" aria-label="أضف مبلغ">+</button>
     </div>`;
   }).join('');
   modal('المشتريات', `
     <div class="pg-sum"><span>إجمالي المشتريات</span><b class="num" data-purch-sum>${money(tot)} ج.م</b></div>
     <div class="pg-list">${rows || '<div class="empty">لسه مفيش مشتريات مسجلة</div>'}</div>
-    <div class="fhint" style="margin:2px 4px 0">تدوس على «+» تحط مبلغ جديد، وعلى أي بند تشوف مراته وتعدّل.</div>`,
+    <div class="fhint" style="margin:2px 4px 0">دوس «+» جنب أي بند تحط عليه مبلغ، وعلى اسم البند تشوف مراته وتعدّل.</div>`,
     false, '', null,
     `<button class="sheet-add" data-act="addPurchAmount" aria-label="مبلغ جديد">+</button>`);
   const mwG = document.getElementById('modalWrap');
   if (mwG) mwG._baseTotal = tot;
 }
-function purchSheet(id){
+function purchSheet(id, fromList){
   const v0 = DB.variable.find(x => x.id === id);
   if (!v0) return;
   const isPurch = inPurchCard(v0);      /* المشتريات بس اللي ليها بنود فرعية — الباقي مبلغ واحد */
@@ -280,9 +300,12 @@ function purchSheet(id){
     `,
     false, '',
     () => { DB.variable = DB.variable.filter(x => x.id !== v0.id); saveDB(); toast('تم الحذف'); render(); },
-    `<button class="sheet-add" data-act="addPurchAmount" data-id="${v0.id}" aria-label="مبلغ جديد">+</button>`);
+    `<button class="sheet-add" data-act="addPurchAmount" data-id="${v0.id}" data-back="sheet" aria-label="مبلغ جديد">+</button>`);
   const mw = document.getElementById('modalWrap');
   if (mw) mw._baseTotal = tot;   /* أساس الإجمالي عشان الكتابة تتحسب على طول */
+  /* اتفتح من قايمة المشتريات؟ الرجوع بيرجّعه للقايمة مش للمصاريف */
+  if (fromList !== undefined) S.purchFrom = !!fromList;
+  if (S.purchFrom) setBackTo(() => purchGroupSheet());
   /* التعديل بالضغط على اسم البند من جوه الشيت — بدل علامة القلم */
   tapTitleToEdit(mw, 'editVar', v0.id);
 }
@@ -1080,6 +1103,8 @@ function varEntriesOf(v){
   (v.items || []).forEach(it => out.push({ id: it.id, name: it.name || v.name, amount: Number(it.amount) || 0, date: it.date || v.date || '' }));
   return out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
+/* v402: الرجوع من شيت إضافة المبلغ بيرجّع قايمة بنود المشتريات مش شاشة المصاريف */
+function backToPurchList(){ S.varOpen = 'grp'; S.varEdit = ''; try { render(); } catch(e){} }
 function varEditHTML(v){
   const subs = Array.isArray(v.items) ? v.items : [];
   const rows = subs.map(it => `<div class="vx-erow" data-sid="${esc(it.id)}">
@@ -1133,6 +1158,7 @@ function varDetailsHTML(it){
         <s>${esc(purchNameOf(x))}</s>
         ${n > 1 ? `<em class="num">${n} بنود</em>` : ''}
         <b class="num">${money(varEntryIn(x, null, null))} <i>ج.م</i></b>
+        <button class="vx-plus" type="button" data-act="purchAddAmt" data-id="${esc(x.id)}" aria-label="أضف مبلغ">+</button>
         ${expEdBtn('varEditOpen', x.id, 'vx-ed2')}
       </div>`;
     }).join('');
@@ -5616,6 +5642,25 @@ document.addEventListener('click', e => {
     return;
   }
   if (act === 'varPurch') return purchSheet(el.dataset.id);
+  if (act === 'purchAddAmt') {
+    /* «+» جنب بند فرعي في المشتريات: شيت مبلغ صغير، والرجوع بيرجّع البنود */
+    const v0 = (DB.variable || []).find(x => x.id === el.dataset.id);
+    if (!v0) return;
+    const nm = purchNameOf(v0) || 'مشتريات';
+    modal('مبلغ جديد · ' + nm, `
+      <div class="field" style="margin-bottom:0"><label>المبلغ (ج.م)</label><input class="input" type="text" inputmode="decimal" data-mk="amount" placeholder="0"></div>`,
+      v => {
+        const amt = Number(String(v.amount || '').replace(/[^\d.]/g, '')) || 0;
+        if (!amt) { toast('اكتب المبلغ'); return false; }
+        if (!Array.isArray(v0.items)) v0.items = [];
+        v0.items.push({ id: uid('s'), name: nm, amount: amt, date: todayISO() });
+        v0.date = todayISO();
+        saveDB(); toast('اتضاف ' + money(amt) + ' · الإجمالي ' + money(varEntryIn(v0, null, null)));
+        return;
+      }, 'أضف');
+    setBackTo(backToPurchList);
+    return;
+  }
   if (act === 'fixOpen') {
     if (__lpFired) { __lpFired = false; return; }
     return fixPayMenu(el.dataset.id);
@@ -5955,10 +6000,12 @@ document.addEventListener('click', e => {
         saveDB(); toast('تمت الإضافة ✓'); render(); });
   if (act === 'togglePurch') { S.purchOpen = !S.purchOpen; return render(); }
   if (act === 'purchFolder') return purchFolder();
-  if (act === 'purchSheet') return purchSheet(el.dataset.id);
+  if (act === 'purchSheet') return purchSheet(el.dataset.id, el.dataset.from === 'grp');
+  if (act === 'purchGroupEdit') return purchSheet(el.dataset.id, true);
   if (act === 'purchGroup') return purchGroupSheet();
   if (act === 'addPurchAmount') {
     const vId = el.dataset.id || '';
+    const back = el.dataset.back || '';
     const v0 = vId ? DB.variable.find(x => x.id === vId) : null;
     /* أي مصروف متغير غير المشتريات: «+» بتضيف مبلغ على البند نفسه — مفيش بنود فرعية ولا اسم */
     if (v0 && !inPurchCard(v0)) {
@@ -5993,7 +6040,10 @@ document.addEventListener('click', e => {
           h.date = todayISO();
         }
         saveDB(); toast('تمت الإضافة ✓'); render();
-        if (v0) purchSheet(v0.id); else purchGroupSheet();
+        if (v0 && back === 'sheet') purchSheet(v0.id);
+        else if (v0 && back === 'grp') purchGroupSheet();
+        else if (v0) purchSheet(v0.id);
+        else purchGroupSheet();
         return false;
       }, 'أضف');
   }
@@ -6015,7 +6065,7 @@ document.addEventListener('click', e => {
       ${inPurchCard(v0) ? `<div class="field"><label>الاسم</label><input class="input" data-mk="name" value="${esc(s0.name || purchNameOf(v0) || 'مشتريات')}"></div>` : ''}
       <div class="field" style="margin-bottom:0"><label>التاريخ</label>${dateFieldHTML('date', s0.date || todayISO())}</div>`,
       v => { s0.amount = Number(v.amount) || 0; s0.name = String(v.name || '').trim() || s0.name; if (v.date) s0.date = v.date; saveDB(); toast('تم التعديل ✓'); render();
-        setTimeout(() => purchSheet(v0.id), 40); return false; },
+        setTimeout(() => purchSheet(v0.id, S.purchFrom), 40); return false; },
       'حفظ',
       () => { v0.items = (v0.items || []).filter(x => x.id !== s0.id); saveDB(); toast('تم الحذف'); render(); });
     const wEn = document.getElementById('modalWrap');
