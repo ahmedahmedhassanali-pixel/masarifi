@@ -3793,6 +3793,64 @@ function addMaintItemSheet(grp){
         render();
       }, 'حفظ');
 }
+/* v401: «غيرت زيت» — شيت بسيط: تمن الزيت + تمن الفلتر (+ مصناعية اختياري) وخلاص.
+   العداد بيبدأ من القراءة الحالية، التاريخ النهاردة، والفلوس بتتصفر وتبدأ من أول وجديد. */
+function oilChangeSheet(k){
+  const nm = itemName(k) || 'زيت';
+  const odo = Math.round(odoNow());
+  const today = todayISO();
+  const extra = `<details class="fold"><summary>تفاصيل زيادة (اختياري)</summary>
+      <div class="frow2">
+        ${contactPickerHTML('src', ((DB.settings.maintSrc || {})[k]) || '', 'التاجر', 'parts', true)}
+        ${contactPickerHTML('mech', ((DB.settings.maintMech || {})[k]) || '', 'الصنايعي', 'mech', true)}
+      </div>
+      <div class="field" style="margin-bottom:0"><label>ملاحظات <span class="fopt">اختياري</span></label><input class="input" data-mk="memo" value="${esc(itemMemo(k))}" placeholder=""></div>
+    </details>`;
+  return modal('غيرت ' + nm, `
+      <div class="fsec">
+        <div class="field"><label>تمن الزيت</label><input class="input num-in" type="text" inputmode="decimal" data-mk="price" placeholder="0"></div>
+        <div class="field"><label>تمن الفلتر <span class="fopt">اكتب 0 لو مش غيّرته</span></label><input class="input num-in" type="text" inputmode="decimal" data-mk="filter" placeholder="0"></div>
+        <div class="field"><label>مصناعية <span class="fopt">اختياري</span></label><input class="input num-in" type="text" inputmode="decimal" data-mk="labor" placeholder="0"></div>
+        <div class="ochg-info">العداد: <b class="num">${money(odo)} كم</b> · التاريخ: <b class="num">${dmy(today)}</b></div>
+        ${extra}
+      </div>`, v => {
+        const price = numv(v.price) || 0;
+        if (!(price > 0)) { toast('اكتب تمن الزيت'); return false; }
+        const filt = Math.max(0, numv(v.filter) || 0);
+        const labor = Math.max(0, numv(v.labor) || 0);
+        const total = Math.round((price + filt + labor) * 100) / 100;
+        if (!DB.settings.maintPrice) DB.settings.maintPrice = {};
+        DB.settings.maintPrice[k] = Math.round(price * 100) / 100;
+        if (!DB.settings.oilFilter) DB.settings.oilFilter = {};
+        if (!DB.settings.oilFilterDate) DB.settings.oilFilterDate = {};
+        if (filt > 0) { DB.settings.oilFilter[k] = Math.round(filt * 100) / 100; DB.settings.oilFilterDate[k] = today; }
+        else { delete DB.settings.oilFilter[k]; delete DB.settings.oilFilterDate[k]; }
+        if (!DB.settings.maintLabor) DB.settings.maintLabor = {};
+        if (!DB.settings.maintLaborDate) DB.settings.maintLaborDate = {};
+        if (labor > 0) { DB.settings.maintLabor[k] = Math.round(labor * 100) / 100; DB.settings.maintLaborDate[k] = today; }
+        else { delete DB.settings.maintLabor[k]; delete DB.settings.maintLaborDate[k]; }
+        if (!DB.settings.maintChange) DB.settings.maintChange = {};
+        DB.settings.maintChange[k] = today;
+        /* العداد بيبدأ عدّ من جديد من القراءة الحالية */
+        DB.settings.maintLast = DB.settings.maintLast || {};
+        const prev = maintLastGet(k) || {};
+        const next = { odo: odoNow(), date: today };
+        if (prev.car) next.car = prev.car;
+        DB.settings.maintLast[k] = next;
+        /* الفلوس بتتصفر: احتياطي البند يبدأ من صفر من الشهر ده */
+        if (!DB.settings.maintReset) DB.settings.maintReset = {};
+        DB.settings.maintReset[k] = today;
+        /* الدفعة بتتسجل في سجل الصيانة بتاريخ النهاردة */
+        const memoIn = String(v.memo || '').trim();
+        if (total > 0) DB.maintenance.push({ date: today, item: nm, amount: total, note: '', memo: memoIn });
+        if (v.mech) { if (!DB.settings.maintMech) DB.settings.maintMech = {}; DB.settings.maintMech[k] = v.mech; }
+        if (v.src) { if (!DB.settings.maintSrc) DB.settings.maintSrc = {}; DB.settings.maintSrc[k] = v.src; }
+        saveDB();
+        toast('اتسجلت ' + money(total) + ' ج.م \u2713');
+        render();
+      }, 'حفظ');
+}
+
 /* كل دفعات البند (بالتواريخ) — بتتعرض جوه شاشة البند بس */
 function itemPayRows(k){
   const nm = itemName(k);
@@ -3838,19 +3896,19 @@ function editMaintItemSheet(k){
 
       <div class="mbar-row">
         ${contactPickerHTML('src', ((DB.settings.maintSrc || {})[k]) || '', 'التاجر', 'parts', true)}
-        <div class="mbar"><span class="mbar-l">سعر القطعة</span><input class="input" type="text" inputmode="decimal" data-mk="price" value="${itemPrice(k) ? money(itemPrice(k)) : ''}" placeholder="0"></div>
+        <div class="mbar"><span class="mbar-l">سعر القطعة</span><input class="input" type="text" inputmode="decimal" data-mk="price" value="${itemPrice(k) ? moneyExact(itemPrice(k)) : ''}" placeholder="0"></div>
       </div>
-      ${k === 'oil' ? `<div class="field"><label>سعر فلتر الزيت (اختياري)</label><input class="input" type="text" inputmode="decimal" data-mk="filter" value="${oilFilterAmt(k) ? money(oilFilterAmt(k)) : ''}" placeholder="\u2014"></div>
+      ${k === 'oil' ? `<div class="field"><label>سعر فلتر الزيت (اختياري)</label><input class="input" type="text" inputmode="decimal" data-mk="filter" value="${oilFilterAmt(k) ? moneyExact(oilFilterAmt(k)) : ''}" placeholder="\u2014"></div>
 ` : ''}
       <div class="mbar-row">
         ${contactPickerHTML('mech', ((DB.settings.maintMech || {})[k]) || '', 'الصنايعي', 'mech', true)}
-        <div class="mbar"><span class="mbar-l">مصناعية</span><input class="input" type="text" inputmode="decimal" data-mk="labor" value="${itemLabor(k) ? money(itemLabor(k)) : ''}" placeholder="0"></div>
+        <div class="mbar"><span class="mbar-l">مصناعية</span><input class="input" type="text" inputmode="decimal" data-mk="labor" value="${itemLabor(k) ? moneyExact(itemLabor(k)) : ''}" placeholder="0"></div>
       </div>
       <div class="field"><label>عداد الكيلومتر (اختياري)</label>
         <div class="odobox">العداد الحالي ${money(sheetOdo.cur)} كم · القادم للتغيير ${sheetOdo.next == null ? '\u2014' : money(sheetOdo.next) + ' كم'}</div>
         <input class="input" style="margin-top:8px" type="text" inputmode="numeric" data-mk="car" value="${(maintLastGet(k) || {}).car ? Math.round(maintLastGet(k).car) : ''}" placeholder="قراءة العداد عند التغيير (اختياري)"></div>
       ${isOilsItem(k)
-        ? `<div class="field"><label>التاريخ (مطلوب)</label>${dateFieldHTML('changeDate', '')}</div>`
+        ? `<div class="field"><label>التاريخ</label>${dateFieldHTML('changeDate', todayISO())}<div class="fhint" style="margin:4px 4px 0">بيتسجل أوتوماتيك بتاريخ النهاردة \u2014 عدّله لو حابب</div></div>`
         : `<div class="field"><label>التاريخ</label><input class="input locked" readonly value="${dmy(todayISO())}"><div class="fhint" style="margin:4px 4px 0">بيتسجل أوتوماتيك بتاريخ النهاردة</div></div>`}
       <div class="field"><label>ملاحظات (اختياري)</label><input class="input" data-mk="memo" value="${esc(itemMemo(k))}" placeholder=""></div>
       ${(itemPayRows(k).length || itemLabor(k) > 0 || oilFilterAmt(k) > 0) ? `<div class="field"><label>سجل الصيانة على البند</label>
@@ -4279,7 +4337,10 @@ function maintItemChain(){
       const own = Math.round((Number(est[it.k]) || 0) * 100) / 100;
       const pd = Math.round((Number(paid[it.k]) || 0) * 100) / 100;
       const carry = Number(prev[it.k]) || 0;
-      map[it.k] = { carry, own, paid: pd, rem: Math.round((carry + own - pd) * 100) / 100 };
+      /* v401: لو البند اتغيّر («غيرت زيت») — احتياطيه بيبدأ من صفر من الشهر اللي فيه التغيير */
+      const rset = String(((DB.settings && DB.settings.maintReset) || {})[it.k] || '');
+      const settled = !!rset && rset >= from && rset <= to;
+      map[it.k] = { carry, own, paid: pd, rem: settled ? 0 : Math.round((carry + own - pd) * 100) / 100 };
     });
     out.push({ i, map });
     prev = {};
@@ -4465,7 +4526,7 @@ function viewMaint(){
     const hdrKm = (o.kmLeft == null)
       ? '\u2014'
       : ((o.kmLeft < 0 ? '\u2212' : '') + money(Math.round(Math.abs(o.kmLeft))) + ' كم');
-    return `<div class="mcard ${cls}${cardOpen(it.k) ? '' : ' collapsed'}">
+    return `<div class="mcard oil-card ${cls}${cardOpen(it.k) ? '' : ' collapsed'}">
         <div class="mc-head" data-act="toggleCard" data-k="${it.k}">
           <div class="mc-nmwrap" data-act="editMaintItem" data-k="${it.k}"><div class="mc-nm"><span class="mc-ic">${itemIcon(it.k)}</span><span class="mc-nmtxt">${esc(itemName(it.k))}</span><b class="num mc-amt${resMoney < 0 ? ' neg' : ''}">${resMoney < 0 ? '\u2212' + money(-resMoney) : money(resMoney)}<i>ج.م</i></b></div>${partsLine(it.k)}</div>
           <span class="mc-lbl">المتبقي</span><b class="num sub-pr">${hdrKm}</b>
@@ -4473,6 +4534,7 @@ function viewMaint(){
             <span class="mc-chev">${IC_CHEV}</span>
           </div>
         </div>
+        <button class="oil-chg" type="button" data-act="oilChange" data-k="${it.k}">غيرت زيت</button>
         <div class="mc-body">
         ${o.kmLeft == null ? '' : `<div class="mc-line"><div class="mc-big">${big}</div>${at}</div>
         <div class="mc-bar"><i class="${cls}" style="width:${pctOf(o)}%"></i></div>`}
@@ -5984,6 +6046,7 @@ document.addEventListener('click', e => {
   if (act === 'goToday') return go('#/today');
   if (act === 'goExpenses') return go('#/expenses');
   if (act === 'goMaint') return go('#/maint');
+  if (act === 'oilChange') return oilChangeSheet(el.dataset.k);
   if (act === 'goResult') return go('#/result');
   if (act === 'addVar') return expAddSheet(el.dataset.only || '');
   if (act === 'expAddClose') { S.expAddOpen = false; S.expAdd = null; render(); return; }

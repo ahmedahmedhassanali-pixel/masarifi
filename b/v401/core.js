@@ -629,6 +629,12 @@ function numv(v){
     .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0)-0x06F0)));
 }
 function money(n){
+  /* v399: العرض بالجنيه الصحيح — مفيش قروش على الشاشة (الحسابات جوه البرنامج زي ما هي) */
+  const v = Math.round(Number(n)||0);
+  return v.toLocaleString('en-US');
+}
+/* نفس التنسيق القديم بالقروش — للخانات اللي بيتكتب فيها رقم (عشان القيمة متتغيرش) */
+function moneyExact(n){
   const v = Math.round((Number(n)||0) * 100) / 100;
   return v.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
