@@ -387,6 +387,7 @@ function render(){
   const parts = h.replace(/^#\//,'').split('/');
   const route = parts[0] || 'result';
   document.getElementById('barTitle').textContent = TITLES[route] || 'مصاريفي';
+  try { ntfSyncBadge(); } catch(e){}
   /* الشكل الجديد صفحة واحدة: مفيش شريط تابات سفلي في أي صفحة */
   try { const _ex = expVariant(); document.body.classList.toggle('sp-one', _ex === 'G' || _ex === 'H' || _ex === 'I'); } catch(e){}
   viewEl.classList.toggle('day-screen', route === 'today' || route === 'log');
@@ -423,6 +424,7 @@ function render(){
 
   if (S.expAddOpen) { try { renderExpAdd(); } catch(e){} }
   if (entering) window.scrollTo(0,0);
+  try { ntfSchedulePhone(); } catch(e){}
   syncBackGuard();
 }
 
@@ -857,7 +859,8 @@ function fxcJamBody(f){
   }).join('');
   /* v363: عدّاد المدفوع = الشهور اللي فاتت (مفيش تحكم بالإيد) */
   const paidCount = run.cells.filter(x => x < nowMk).length;
-  const tag = run.cells.length ? (paidCount + ' من ' + run.cells.length + ' مدفوع') : 'حدّد الشهور';
+  const tag = fixedPaid(f, nowMk) ? paidTxt(f)
+    : (run.cells.length ? (paidCount + ' من ' + run.cells.length + ' مدفوع') : 'حدّد الشهور');
   const chips = paySet.length
     ? paySet.map(mk => `<button class="fxc-p two" type="button" data-act="jamPick" data-id="${esc(f.id)}" data-which="pay">${jamMonthLabel(mk)}</button>`).join('')
     : `<button class="fxc-p two" type="button" data-act="jamPick" data-id="${esc(f.id)}" data-which="pay">اختار الشهر</button>`;
@@ -867,7 +870,7 @@ function fxcJamBody(f){
       <span class="fxc-ic">${expIconSvg(f.icon || expIconKey(f.name), 18)}</span>
       <b class="fxc-amt">${money(Number(f.amount) || 0)} <i>ج.م</i></b>
       <span class="fxc-tag${run.cells.length ? '' : ' off'}">${tag}</span>
-      <button class="fxc-ed" type="button" data-act="editFixed" data-id="${esc(f.id)}" aria-label="تعديل">${IC_PENCIL}</button>
+      ${expEdBtn('editFixed', f.id)}
     </div>
     ${months ? `<div class="fxc-months${run.cells.length > 12 ? ' many' : ''}">${months}</div>` : ''}
     <div class="fxc-ln"><s>يوم الدفع</s><div class="ctl">${ed ? [1, 5, 10, 15, 25].map(d => `<button class="fxc-p${d === day ? ' on' : ''}" type="button" data-act="fixDay" data-id="${esc(f.id)}" data-d="${d}">${d}</button>`).join('') : `<b>${day}</b>`}</div></div>
@@ -880,13 +883,13 @@ function fxcJamBody(f){
 function fxcPkgBody(f){
   const ed = S.fixEdit === f.id; /* v370: التعديل بالقلم بس */
   const dur = pkgDur(f), last = pkgLast(f), end = pkgEnd(f), rem = pkgRem(f);
-  const st = pkgStatus(f);
+  const st = fixedPaid(f, todayISO().slice(0, 7)) ? { txt: paidTxt(f), cls: ' ok' } : pkgLabelFor(f);
   const remOpts = [['d1', 'قبل يوم'], ['d2', 'قبل يومين'], ['d0', 'يوم الخلاص']];
   return `<div class="fxc-hd">
       <span class="fxc-ic">${expIconSvg(f.icon || expIconKey(f.name), 18)}</span>
       <b class="fxc-amt">${money(Number(f.amount) || 0)} <i>ج.م</i></b>
       <span class="fxc-tag${st.cls}">${st.txt}</span>
-      <button class="fxc-ed" type="button" data-act="editFixed" data-id="${esc(f.id)}" aria-label="تعديل">${IC_PENCIL}</button>
+      ${expEdBtn('editFixed', f.id)}
     </div>
     <div class="fxc-ln"><s>المدة</s><div class="ctl">${ed ? `<div class="fxc-seg">${[28, 30].map(d => `<button type="button" class="${d === dur ? 'on' : ''}" data-act="pkgDur" data-id="${esc(f.id)}" data-d="${d}">${d} يوم</button>`).join('')}</div>` : `<b>${dur} يوم</b>`}</div></div>
     <div class="fxc-ln"><s>آخر دفعة</s><div class="ctl">${ed ? `<button class="fxc-p two" type="button" data-act="pkgLast" data-id="${esc(f.id)}">${last ? dmy(last) : 'اختار التاريخ'}</button>` : `<b>${last ? dmy(last) : 'محددش'}</b>`}</div></div>
@@ -896,8 +899,56 @@ function fxcPkgBody(f){
     ${ed ? fixInlineHTML(f) : ''}`;
 }
 /* v367: الشكل (ب) — كروت مصغّرة اتنين في السطر، ودوسة على كارت تفتح تفاصيله تحتها */
+/* v393: خانة التاريخ بتعرض يوم/شهر/سنة مهما كانت لغة الجهاز */
+document.addEventListener('input', function(e){
+  try {
+    const el = e.target;
+    if (!el || !el.classList || !el.classList.contains('paym-date')) return;
+    const b = el.parentNode ? el.parentNode.querySelector('.paym-datetxt') : null;
+    if (b) b.textContent = dmy(el.value || todayISO());
+  } catch(err) {}
+}, true);
+document.addEventListener('change', function(e){
+  try {
+    const el = e.target;
+    if (!el || !el.classList || !el.classList.contains('paym-date')) return;
+    const b = el.parentNode ? el.parentNode.querySelector('.paym-datetxt') : null;
+    if (b) b.textContent = dmy(el.value || todayISO());
+  } catch(err) {}
+}, true);
+/* v393: «مدفوع ✓ · 26/12» — تاريخ التعليم جنب الكلمة */
+function paidShort(iso){
+  const s = String(iso || '');
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.slice(8, 10) + '/' + s.slice(5, 7) : '';
+}
+function paidDateOf(f, mk){
+  const m = mk || todayISO().slice(0, 7);
+  const d = (f && f.paidDates && f.paidDates[m]) ? String(f.paidDates[m]) : '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
+}
+function paidTxt(f){
+  /* v394: على الكارت بنعرض ميعاد الانتهاء للباقة، وميعاد الدفع للبند العادي/الجمعية */
+  if (fixKind(f) === 'pkg') {
+    const e = pkgEnd(f);
+    return 'مدفوع ✓' + (e ? ' · ينتهي ' + e.slice(8, 10) + '/' + e.slice(5, 7) : '');
+  }
+  return 'مدفوع ✓ · ميعاد الدفع ' + fixPayDay(f);
+}
+/* v392: ليبل الباقة — الدورة شغالة من تاريخ الدفع الفعلي ومش بتتصفر لما الشهر يتغير */
+function pkgLabelFor(f){
+  const dl = pkgDaysLeft(f);
+  if (dl === null) return { txt: 'حدّد آخر دفعة', cls: ' off' };
+  if (dl < 0) return { txt: 'خلصت', cls: ' warn' };
+  if (dl === 0) return { txt: 'هتخلص النهاردة', cls: ' warn' };
+  if (dl === 1) return { txt: 'هتخلص بكرة', cls: ' warn' };
+  if (dl <= 5) return { txt: 'باقي ' + dl + ' أيام', cls: ' warn' };
+  const e2 = pkgEnd(f);
+  return { txt: 'مدفوع ✓' + (e2 ? ' · ينتهي ' + e2.slice(8, 10) + '/' + e2.slice(5, 7) : ''), cls: ' ok' };
+}
 function fixMiniStatus(f){
   const kd = fixKind(f);
+  /* v392: أي بند متعلم مدفوع الشهر ده بيعرض «مدفوع ✓» — حتى الباقات (مش «هتخلص انهاردة») */
+  if (fixedPaid(f, todayISO().slice(0, 7))) return { txt: paidTxt(f), cls: ' ok' };
   if (kd === 'plain') return { txt: 'يوم الدفع ' + fixPayDay(f), cls: ' off' };
   if (kd === 'jam') {
     const run = jamRun(f);
@@ -906,7 +957,38 @@ function fixMiniStatus(f){
     if (!run.cells.length) return { txt: 'حدّد الشهور', cls: ' off' };
     return { txt: paidCount + ' من ' + run.cells.length + ' مدفوع', cls: '' };
   }
-  return pkgStatus(f);
+  return pkgLabelFor(f);
+}
+/* v389: قلم واحد بس في هيدر «المصاريف» — أقلام البنود بتظهر في وضع التعديل */
+function expEdBtn(act, id, cls){
+  if (!S.expEdit) return '';
+  return `<button class="fxc-ed${cls ? ' ' + cls : ''}" type="button" data-act="${act}" data-id="${esc(id || '')}" aria-label="تعديل">${IC_PENCIL}</button>`;
+}
+/* v391: دوسة على بند ثابت → قايمة «دفعته / لسه مدفعتهوش» */
+function fixPayMenu(id){
+  const f = (DB.fixed || []).filter(x => x.id === id)[0];
+  if (!f) return;
+  const mk = monthKeyNow();
+  const paid = fixedPaid(f, mk);
+  const pd = paidDateOf(f, mk);
+  modal(f.name, `
+    <button class="paym${paid ? ' on' : ''}" type="button" data-act="fixPaySet" data-id="${esc(f.id)}" data-on="1">
+      <i class="paym-dot"></i><span>دفعته</span>
+      <span class="paym-right">${paid && pd ? paidShort(pd) : ''}${paid ? '<b class="paym-tk">✓</b>' : ''}</span>
+    </button>
+    <div class="paym-daterow">
+      <span>تاريخ الدفع</span>
+      <label class="paym-datewrap">
+        <b class="paym-datetxt">${dmy(pd || todayISO())}</b>
+        <input class="paym-date" type="date" value="${pd || todayISO()}" max="${todayISO()}" aria-label="تاريخ الدفع">
+      </label>
+    </div>
+    <button class="paym${paid ? '' : ' on'}" type="button" data-act="fixPaySet" data-id="${esc(f.id)}" data-on="0">
+      <i class="paym-dot"></i><span>لسه مدفعتهوش</span>
+      <span class="paym-right">${paid ? '' : '<b class="paym-tk">✓</b>'}</span>
+    </button>
+  `, false, null, null);
+  try { const w = document.getElementById('modalWrap'); if (w) w.classList.add('ntf-sheet'); } catch(e){}
 }
 function fixMiniCard(f){
   const kd = fixKind(f);
@@ -914,9 +996,9 @@ function fixMiniCard(f){
   const open = S.fixOpen === f.id;
   return `<div class="fxc-mini ${kd === 'jam' ? 'jam' : (kd === 'pkg' ? 'pkg' : 'pln')}${open ? ' on' : ''}" data-act="fixOpen" data-id="${esc(f.id)}" role="button">
       <div class="m-top"><span class="m-nm">${esc(f.name)}</span>
-        <button class="fxc-ed m-ed" type="button" data-act="fixMiniEdit" data-id="${esc(f.id)}" aria-label="تعديل">${IC_PENCIL}</button></div>
+        ${expEdBtn('fixMiniEdit', f.id, 'm-ed')}</div>
       <b class="m-am num">${money(Number(f.amount) || 0)} <i>ج.م</i></b>
-      <span class="m-st tag${st.cls || ''}">${st.txt}</span>
+      <span class="m-st tag${st.cls || ''}">${(st.cls === ' ok' && st.txt.indexOf(' · ') > 0) ? (st.txt.split(' · ')[0] + '<i class="m-sub">' + st.txt.split(' · ')[1] + '</i>') : st.txt}</span>
     </div>`;
 }
 /* v368: تفاصيل البند العادي — بتفتح جوه الشاشة زي الجمعية والباقة */
@@ -926,7 +1008,7 @@ function fxcPlnBody(f){
       <span class="fxc-ic">${expIconSvg(f.icon || expIconKey(f.name), 18)}</span>
       <b class="fxc-nm">${esc(f.name)}</b>
       <span class="fxc-amt2 num">${money(Number(f.amount) || 0)} <i>ج.م</i></span>
-      <button class="fxc-ed" type="button" data-act="editFixed" data-id="${esc(f.id)}" aria-label="تعديل">${IC_PENCIL}</button>
+      ${expEdBtn('editFixed', f.id)}
     </div>
     <div class="fxc-ln"><s>يوم الدفع</s><div class="ctl">${ed ? [1, 5, 10, 15, 25].map(d => `<button class="fxc-p${d === fixPayDay(f) ? ' on' : ''}" type="button" data-act="fixDay" data-id="${esc(f.id)}" data-d="${d}">${d}</button>`).join('') : `<b>${fixPayDay(f)}</b>`}</div></div>
     <div class="fxc-ln"><s>الجاية</s><div class="ctl"><b>${fixDayText(fixNextPay(f))}</b></div></div>
@@ -1037,7 +1119,7 @@ function varMiniCard(it){
   }
   return `<div class="fxc-mini var${open ? ' on' : ''}" data-act="varOpen" data-id="${esc(rid)}" role="button">
       <div class="m-top"><span class="m-nm">${esc(it.name)}</span>
-        ${it.act === 'purchGroup' ? '' : `<button class="fxc-ed m-ed" type="button" data-act="varEditOpen" data-id="${esc(it.id || '')}" aria-label="تعديل">${IC_PENCIL}</button>`}</div>
+        ${it.act === 'purchGroup' ? '' : expEdBtn('varEditOpen', it.id || '', 'm-ed')}</div>
       <b class="m-am num">${money(Number(it.amount) || 0)} <i>ج.م</i></b>
       ${sub ? `<span class="m-st off">${esc(sub)}</span>` : ''}
     </div>`;
@@ -1051,7 +1133,7 @@ function varDetailsHTML(it){
         <s>${esc(purchNameOf(x))}</s>
         ${n > 1 ? `<em class="num">${n} بنود</em>` : ''}
         <b class="num">${money(varEntryIn(x, null, null))} <i>ج.م</i></b>
-        <button class="fxc-ed vx-ed2" type="button" data-act="varEditOpen" data-id="${esc(x.id)}" aria-label="تعديل">${IC_PENCIL}</button>
+        ${expEdBtn('varEditOpen', x.id, 'vx-ed2')}
       </div>`;
     }).join('');
     /* v378: الكارت ثابت والبنود بس هي اللي بتتحرك جواه */
@@ -1120,7 +1202,10 @@ function openExp(noPush){
     <div class="sheet log-sheet exp-sheet">
       <div class="log-top">
         <div class="sheet-h">المصاريف</div>
-        <button class="x" data-act="closeExp">✕</button>
+        <div class="lt-acts">
+          <button class="exp-ed${S.expEdit ? ' on' : ''}" type="button" data-act="expEditToggle" aria-label="تعديل البنود">${IC_PENCIL}</button>
+          <button class="x" data-act="closeExp">✕</button>
+        </div>
       </div>
       <div class="log-body" id="expBody">${expSheetBodyHTML()}</div>
     </div>`;
@@ -1132,7 +1217,7 @@ function expScrollSave(){ const b = document.getElementById('expBody'); if (b) S
 function expScrollRestore(){ const b = document.getElementById('expBody'); if (b && typeof S.expScroll === 'number') b.scrollTop = S.expScroll; }
 /* أي حفظ جوه شاشة الثابتة: الشاشة تفضل مفتوحة زي ما هي */
 function reopenExpSheet(){ if (S.seg && !document.getElementById('expSheet')) { openExp(true); expScrollRestore(); } }
-function closeExp(){ const w = document.getElementById('expSheet'); if (!w) return; S.expWasOpen = false; S.expScroll = 0; w.remove(); sheetHistoryPop(); }
+function closeExp(){ const w = document.getElementById('expSheet'); if (!w) return; S.expWasOpen = false; S.expScroll = 0; S.expEdit = false; w.remove(); sheetHistoryPop(); }
 function refreshExp(){
   const b = document.getElementById('expBody');
   if (!b) return;
@@ -1898,8 +1983,14 @@ function fixedPaid(f, mk){
   const d = String(f.paidDate || f.date || '').slice(0, 7);
   return d ? d === mk : false;
 }
-function setFixedPaid(f, mk, on){
+function setFixedPaid(f, mk, on, onDate){
   if (!Array.isArray(f.paidMonths)) f.paidMonths = [];
+  /* v393: بنسجل تاريخ التعليم نفسه لكل شهر */
+  if (!f.paidDates || typeof f.paidDates !== 'object') f.paidDates = {};
+  if (on) {
+    const pick = /^\d{4}-\d{2}-\d{2}$/.test(String(onDate || '')) ? String(onDate) : '';
+    f.paidDates[mk] = pick || f.paidDates[mk] || todayISO();
+  } else { delete f.paidDates[mk]; }
   const i = f.paidMonths.indexOf(mk);
   if (on && i < 0) f.paidMonths.push(mk);
   if (!on && i >= 0) f.paidMonths.splice(i, 1);
@@ -2570,6 +2661,228 @@ function fillLineHTML(){
   const num = neg ? '\u2212' + money(Math.abs(left)) : money(left);
   return `<div class="exG-fill${neg ? ' neg' : ''}"><span>فاضل للتفويلة</span><b class="num">${num} <i>كم</i></b><em class="exG-fillbar"><i style="width:${pct}%"></i></em></div>`;
 }
+
+/* ================= v386: تنبيهات — باقة هتخلص / ميعاد دفع بند ثابت ================= */
+function ntfShift(iso, days){
+  const p = String(iso || '').split('-');
+  if (p.length !== 3) return '';
+  const d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  if (isNaN(d)) return '';
+  d.setDate(d.getDate() + Number(days || 0));
+  return isoOf(d.getFullYear(), d.getMonth(), d.getDate());
+}
+function ntfAt(iso, hour){
+  const p = String(iso || '').split('-');
+  if (p.length !== 3) return 0;
+  const d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), Number(hour) || 9, 0, 0, 0);
+  const t = d.getTime();
+  return isNaN(t) ? 0 : t;
+}
+/* كل التنبيهات اللي على الشاشة — مرتبة: المتأخر الأول وبعده اللي النهاردة */
+function ntfDaysWord(n){
+  const k = Number(n) || 0;
+  if (k === 1) return 'يوم';
+  if (k === 2) return 'يومين';
+  if (k >= 3 && k <= 10) return 'أيام';
+  return 'يوم';
+}
+function ntfPrevMk(mk){
+  const s = String(mk || '');
+  if (!/^\d{4}-\d{2}$/.test(s)) return '';
+  let y = Number(s.slice(0, 4)), m = Number(s.slice(5, 7)) - 1;
+  if (m < 1) { m = 12; y -= 1; }
+  return y + '-' + String(m).padStart(2, '0');
+}
+function ntfStartMk(f){
+  const d = String((f && f.date) || '').slice(0, 7);
+  if (/^\d{4}-\d{2}$/.test(d)) return d;
+  const pm = Array.isArray(f && f.paidMonths) ? f.paidMonths : [];
+  return pm.length ? String(pm[0]) : '';
+}
+function ntfAlerts(){
+  const out = [];
+  const mk = monthKeyNow();
+  const dnum = Number(todayISO().slice(8, 10));
+  (DB.fixed || []).forEach(f => {
+    const kd = fixKind(f);
+    const amt = Number(f.amount) || 0;
+    if (kd === 'pkg') {
+      const dl0 = pkgDaysLeft(f);
+      /* v393: الباقة بتتشال من التنبيهات بس لو متعلمة «دفعته» الشهر ده صراحةً ودورتها لسه مريحة (>5 أيام) */
+      const paidNow = Array.isArray(f.paidMonths) && f.paidMonths.indexOf(mk) >= 0;
+      if (paidNow && dl0 !== null && dl0 > 5) return;
+      const dl = pkgDaysLeft(f);
+      if (dl === null) return;
+      let txt = '', lvl = 'amber', ord = 2;
+      if (dl < 0) { txt = 'الباقة خلصت — جددها'; lvl = 'red'; ord = 0; }
+      else if (dl === 0) { txt = 'الباقة بتخلص النهاردة'; lvl = 'red'; ord = 1; }
+      else if (dl === 1) { txt = 'الباقة بتخلص بكرة'; lvl = 'amber'; }
+      else if (dl <= 5) { txt = 'الباقة بتخلص بعد ' + (dl === 2 ? 'يومين' : dl + ' أيام'); lvl = 'amber'; }
+      else return;
+      const pEnd = pkgEnd(f);
+      out.push({ key: 'pkg:' + f.id, id: f.id, kind: 'pkg', name: f.name, amt: amt, txt: txt, lvl: lvl, ord: ord,
+                 due: /^\d{4}-\d{2}-\d{2}$/.test(pEnd) ? pEnd : todayISO() });
+      return;
+    }
+    if (fixedPaid(f, mk)) return;
+    /* v389: شهر فات ومش متعلم مدفوع — التنبيه يفضل لحد ما يدوس «علّمها مدفوعة» */
+    const day = fixPayDay(f);
+    const dim = new Date(Number(mk.slice(0, 4)), Number(mk.slice(5, 7)), 0).getDate();
+    const dueCur = mk + '-' + String(Math.min(day, dim)).padStart(2, '0');
+    const prevMk = ntfPrevMk(mk);
+    const startMk = ntfStartMk(f);
+    const paidMks = Array.isArray(f.paidMonths) ? f.paidMonths : [];
+    /* «فات شهر» للبند اللي استخدم فيه «علّمها مدفوعة» مرة على الأقل وبعدها عدّى شهر من غير دفع */
+    if (prevMk && paidMks.length && prevMk >= paidMks[0] && (!startMk || prevMk >= startMk) && !fixedPaid(f, prevMk)) {
+      const dimP = new Date(Number(prevMk.slice(0, 4)), Number(prevMk.slice(5, 7)), 0).getDate();
+      out.push({ key: 'fxp:' + f.id, id: f.id, kind: kd, mk: prevMk, name: f.name, amt: amt,
+                 txt: 'فات شهر — ' + (AR_MONTHS[Number(prevMk.slice(5, 7)) - 1] || prevMk) + ' مش مدفوع', lvl: 'red', ord: 0,
+                 due: prevMk + '-' + String(Math.min(day, dimP)).padStart(2, '0') });
+      return;
+    }
+    const diff = day - dnum;
+    let txt = '', lvl = '', ord = 3;
+    if (diff === 0) { txt = 'القسط النهاردة (يوم ' + day + ')'; lvl = 'red'; ord = 1; }
+    else if (diff === 1) { txt = 'القسط بكرة (يوم ' + day + ')'; lvl = 'amber'; ord = 2; }
+    else if (diff < 0) { const late = -diff; txt = 'فات ' + (late === 1 ? 'يوم' : late === 2 ? 'يومين' : late + ' ' + ntfDaysWord(late)) + ' — يوم الدفع ' + day; lvl = 'red'; ord = 1; }
+    else return;
+    out.push({ key: 'fx:' + f.id, id: f.id, kind: kd, mk: mk, name: f.name, amt: amt, txt: txt, lvl: lvl, ord: ord, due: dueCur });
+  });
+  /* v389: الترتيب بميعاد الدفع — الأقدم فات الأول، وبعده النهاردة، وبعده الجاي */
+  out.sort((a, b) => (String(a.due) < String(b.due) ? -1 : String(a.due) > String(b.due) ? 1 : 0) || (b.amt - a.amt));
+  return out;
+}
+function ntfGroups(){
+  const al = ntfAlerts();
+  return { pkg: al.filter(a => a.kind === 'pkg'), fx: al.filter(a => a.kind !== 'pkg'), all: al };
+}
+/* v390: حالة إشعارات الموبايل + تحذير أحمر لو مش شغالة */
+function ntfState(){
+  try {
+    if (window.AndroidNotify && window.AndroidNotify.state) {
+      const s = window.AndroidNotify.state();
+      if (s) return JSON.parse(s);
+    }
+  } catch(e){}
+  return null;
+}
+function ntfWarnList(){
+  const st = ntfState();
+  if (!st) return [];
+  const out = [];
+  if (!st.perm || !st.notif) out.push({ t: 'الإشعارات مقفولة للتطبيق — مش هيوصلك أي تنبيه على الموبايل', act: 'ntfOpenSettings', b: 'افتح الإعدادات' });
+  else if (st.channel === 0) out.push({ t: 'قناة إشعارات مصاريفي متقفلة — مش هيوصلك تنبيه', act: 'ntfOpenSettings', b: 'افتح الإعدادات' });
+  if (!st.exact) out.push({ t: 'المنبهات والتذكيرات مش مسموحة — التنبيه ممكن يتأخر', act: 'ntfOpenAlarm', b: 'اسمح بالمنبهات' });
+  if (st.selftest === 'failed') out.push({ t: 'جرّبنا نبعت إشعار ومجاش — الإشعارات مش بتوصل', act: 'ntfOpenSettings', b: 'افتح الإعدادات' });
+  return out;
+}
+function ntfWarnHTML(){
+  const ws = ntfWarnList();
+  if (!ws.length) return '';
+  return ws.map(w => `<div class="ntf-warn"><span class="ntf-warn-ic">!</span><span class="ntf-warn-t">${esc(w.t)}</span><button class="ntf-warn-b" type="button" data-act="${w.act}">${w.b}</button></div>`).join('');
+}
+/* v388: الجرس بيفتح كل التنبيهات في بانل بينزل تحته، ودوسة تانية تقفله */
+function ntfPanelHTML(){
+  const g = ntfGroups();
+  const row = (a, act, label) => `<div class="ntf-srow" data-act="ntfOpenItem" data-id="${esc(a.id)}" role="button">
+      <i class="ntf-dot ${a.lvl}"></i>
+      <span class="ntf-n">${esc(a.name)}<em>${esc(a.txt)}</em></span>
+      <b class="num ntf-v">${a.amt ? money(a.amt) : ''}</b>
+      <button class="ntf-act" type="button" data-act="${act}" data-id="${esc(a.id)}"${a.mk ? ` data-mk="${esc(a.mk)}"` : ''}>${label}</button>
+    </div>`;
+  const sec = (t, arr, act, label) => arr.length
+    ? `<div class="ntf-grp">${t}</div>` + arr.map(a => row(a, act, label)).join('')
+    : '';
+  return `<div class="drawer-wrap ntf-wrap" id="ntfPanel">
+    <div class="ntf-panel">
+      <div class="ntf-panel-h">
+        <span>التنبيهات</span>${g.all.length ? `<b class="num">${g.all.length}</b>` : ''}
+        <button class="sheet-x" type="button" data-act="ntfClose" aria-label="قفل">✕</button>
+      </div>
+      <div class="ntf-panel-b">
+        ${ntfWarnHTML()}
+        ${sec('الباقات اللي هتخلص', g.pkg, 'ntfOpen', 'افتح الباقة')}
+        ${sec('ميعاد دفع كل بند', g.fx, 'ntfPaid', 'علّمها مدفوعة')}
+        ${g.all.length ? '' : '<div class="ntf-empty">مفيش تنبيهات دلوقتي</div>'}
+      </div>
+    </div>
+  </div>`;
+}
+function ntfOpenPanel(){
+  if (!ntfAlerts().length && !ntfWarnList().length) { toast('مفيش تنبيهات'); return; }
+  ntfClosePanel();
+  try { document.getElementById('app').insertAdjacentHTML('beforeend', ntfPanelHTML()); } catch(e){ return; }
+  const b = document.getElementById('ntfBtn'); if (b) b.classList.add('on');
+}
+function ntfClosePanel(){
+  const p = document.getElementById('ntfPanel');
+  if (p) p.remove();
+  const b = document.getElementById('ntfBtn'); if (b) b.classList.remove('on');
+}
+function ntfToggle(){
+  if (document.getElementById('ntfPanel')) { ntfClosePanel(); return; }
+  ntfOpenPanel();
+}
+/* الجرس في الهيدر: رقم التنبيهات */
+function ntfSyncBadge(){
+  const b = document.getElementById('ntfBadge');
+  if (!b) return;
+  let n = 0;
+  try { n = ntfAlerts().length; } catch(e) { n = 0; }
+  if (n > 0) { b.textContent = String(n); b.hidden = false; } else { b.hidden = true; }
+}
+/* إشعارات الموبايل: ميعاد كل واحد بالساعة — الأبلكيشن بيحوّلها لـAlarmManager */
+function ntfPhoneList(){
+  const out = [];
+  const now = Date.now();
+  const mk = monthKeyNow();
+  const push = (id, title, body, at) => { if (at && at > now + 60000) out.push({ id: id, title: title, body: body, at: at }); };
+  (DB.fixed || []).forEach(f => {
+    const kd = fixKind(f);
+    const amt = Number(f.amount) || 0;
+    const nm = String(f.name || '');
+    const amtTxt = money(amt) + ' ج.م';
+    if (kd === 'pkg') {
+      const dl1 = pkgDaysLeft(f);
+      const paidNow1 = Array.isArray(f.paidMonths) && f.paidMonths.indexOf(mk) >= 0;
+      if (paidNow1 && dl1 !== null && dl1 > 5) return;
+      const end = pkgEnd(f);
+      if (!end) return;
+      const rem = pkgRem(f);
+      const days = rem === 'd2' ? 2 : (rem === 'd1' ? 1 : 0);
+      const iso = ntfShift(end, -days);
+      const when = days === 0 ? 'النهاردة' : (days === 1 ? 'بكرة' : 'بعد يومين');
+      push('pkg-' + f.id, nm, 'الباقة بتخلص ' + when + ' — ' + amtTxt, ntfAt(iso, 9));
+      return;
+    }
+    if (fixedPaid(f, mk)) return;
+    const nx = fixNextPay(f);
+    push('fx-' + f.id, nm, 'القسط مستحق النهاردة — ' + amtTxt, ntfAt(nx, 9));
+    push('fxb-' + f.id, nm, 'القسط بكرة — ' + amtTxt, ntfAt(ntfShift(nx, -1), 20));
+  });
+  return out;
+}
+let __ntfT = null;
+function ntfSchedulePhone(){
+  if (!(window.AndroidNotify && window.AndroidNotify.setAlerts)) return;
+  if (__ntfT) clearTimeout(__ntfT);
+  __ntfT = setTimeout(function(){
+    __ntfT = null;
+    try { window.AndroidNotify.setAlerts(JSON.stringify(ntfPhoneList())); } catch(e){}
+  }, 1200);
+}
+function ntfJump(){ ntfToggle(); }
+try {
+  document.addEventListener('DOMContentLoaded', function(){
+    const b = document.getElementById('ntfBtn');
+    if (b) b.addEventListener('click', ntfJump);
+  });
+  if (document.readyState !== 'loading') {
+    const b = document.getElementById('ntfBtn');
+    if (b && !b._ntfBound) { b._ntfBound = 1; b.addEventListener('click', ntfJump); }
+  }
+} catch(e) {}
+
 function expensesG(){
   const { D, tot, fix, vr } = expItemsSorted();
   const u = uberToday();
@@ -4859,6 +5172,30 @@ document.addEventListener('input', function(e){
     }
   }
 });
+/* v391: ضغطة مطولة على بند ثابت = تفاصيله (التعديل والحذف من جواه) */
+let __lpT = null, __lpFired = false;
+document.addEventListener('pointerdown', function(e){
+  try {
+    const el = e.target && e.target.closest ? e.target.closest('[data-act="fixOpen"]') : null;
+    if (!el) return;
+    if (e.target.closest('[data-act="fixMiniEdit"]')) return;
+    const id = el.dataset.id;
+    __lpFired = false;
+    clearTimeout(__lpT);
+    __lpT = setTimeout(function(){
+      __lpFired = true;
+      S.fixOpen = (S.fixOpen === id) ? '' : id;
+      S.fixEdit = '';
+      render(); keepExpSoon();
+    }, 550);
+  } catch(err) {}
+}, true);
+document.addEventListener('pointerup', function(){
+  clearTimeout(__lpT);
+  if (__lpFired) setTimeout(function(){ __lpFired = false; }, 350);
+}, true);
+document.addEventListener('pointercancel', function(){ clearTimeout(__lpT); }, true);
+document.addEventListener('pointermove', function(){ clearTimeout(__lpT); }, true);
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
@@ -4977,6 +5314,44 @@ document.addEventListener('click', e => {
     if (!/^\d{4}-\d{2}$/.test(String(mk || ''))) return;
     setFixedPaid(f, mk, !fixedPaid(f, mk));
     render();
+    return;
+  }
+  if (act === 'expEditToggle') {
+    S.expEdit = !S.expEdit;
+    expScrollSave();
+    openExp(true);
+    expScrollRestore();
+    return;
+  }
+  if (act === 'ntfOpenSettings') {
+    try { if (window.AndroidNotify && window.AndroidNotify.openSettings) window.AndroidNotify.openSettings(); } catch(e){}
+    return;
+  }
+  if (act === 'ntfOpenAlarm') {
+    try { if (window.AndroidNotify && window.AndroidNotify.openAlarmSettings) window.AndroidNotify.openAlarmSettings(); } catch(e){}
+    return;
+  }
+  if (act === 'ntfClose') { ntfClosePanel(); return; }
+  if (act === 'ntfOpenItem') {
+    const id2 = el.dataset.id;
+    ntfClosePanel();
+    setTimeout(function(){ try { fixedSheet(id2); } catch(e){} }, 60);
+    return;
+  }
+  if (act === 'ntfOpen') {
+    const id = el.dataset.id;
+    ntfClosePanel();
+    setTimeout(function(){ try { fixedSheet(id); } catch(e){} }, 60);
+    return;
+  }
+  if (act === 'ntfPaid') {
+    const f = (DB.fixed || []).find(x => x.id === el.dataset.id);
+    if (!f) return;
+    const mkPay = (el.dataset.mk && /^\d{4}-\d{2}$/.test(el.dataset.mk)) ? el.dataset.mk : monthKeyNow();
+    setFixedPaid(f, mkPay, true);
+    toast('مدفوع ✓');
+    render();
+    if (ntfAlerts().length) ntfOpenPanel(); else ntfClosePanel();
     return;
   }
   if (act === 'fixedSheet') return fixedSheet(el.dataset.id);
@@ -5152,10 +5527,45 @@ document.addEventListener('click', e => {
   }
   if (act === 'varPurch') return purchSheet(el.dataset.id);
   if (act === 'fixOpen') {
+    if (__lpFired) { __lpFired = false; return; }
+    return fixPayMenu(el.dataset.id);
+  }
+  if (act === 'fixDetails') {
     const id0 = el.dataset.id;
     S.fixOpen = (S.fixOpen === id0) ? '' : id0;
     S.fixEdit = '';
     render(); keepExpSoon();
+    return;
+  }
+  if (act === 'fixPaySet') {
+    const f0 = (DB.fixed || []).filter(x => x.id === el.dataset.id)[0];
+    if (!f0) return;
+    const on = el.dataset.on === '1';
+    const mk0 = monthKeyNow();
+    const wasPaid = fixedPaid(f0, mk0);
+    const inp = document.querySelector('#modalWrap .paym-date');
+    let pickISO = inp ? String(inp.value || '') : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(pickISO) || pickISO > todayISO()) pickISO = todayISO();
+    /* v392: الباقة — «دفعته» بتحرّك آخر دفعة/بداية الدورة على النهاردة، والعدّاد يتحسب من جديد */
+    if (fixKind(f0) === 'pkg') {
+      if (!f0.pkg || typeof f0.pkg !== 'object') f0.pkg = {};
+      if (on && !wasPaid) {
+        f0.pkg._prevLast = String(f0.pkg.last || '');
+        f0.pkg.last = pickISO;
+      } else if (on && wasPaid) {
+        f0.pkg.last = pickISO;
+      } else if (!on && wasPaid) {
+        if (typeof f0.pkg._prevLast === 'string') {
+          f0.pkg.last = f0.pkg._prevLast;
+          delete f0.pkg._prevLast;
+        }
+      }
+    }
+    setFixedPaid(f0, mk0, on, pickISO);
+    toast(on ? 'مدفوع ✓' : 'لسه مدفوعة');
+    closeModal();
+    render();
+    keepExpSoon();
     return;
   }
   if (act === 'fixMiniEdit') {
@@ -5170,7 +5580,9 @@ document.addEventListener('click', e => {
     const f0 = DB.fixed.find(x => x.id === el.dataset.id);
     if (!f0) return;
     if (!f0.pkg || typeof f0.pkg !== 'object') f0.pkg = {};
+    f0.pkg._prevLast = String(f0.pkg.last || '');
     f0.pkg.last = todayISO();
+    setFixedPaid(f0, monthKeyNow(), true);
     saveDB(); toast('تم ✓'); render(); keepExpSoon();
     return;
   }
