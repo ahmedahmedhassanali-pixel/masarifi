@@ -3106,3 +3106,7 @@ html[data-theme="dark"] .pg-row .pg-plus{background:#22C55E!important;color:#061
   display:flex;align-items:center;justify-content:center;cursor:pointer}
 .vx-ent .vx-plus:active{background:var(--green);color:#fff}
 html[data-theme="dark"] .vx-ent .vx-plus{background:#22C55E!important;color:#06180D!important;border:0!important}
+
+/* v403: «مصاريفي» في الهيدر زرار بيرجّع للصفحة الرئيسية */
+.appbar-brand[data-act]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.appbar-brand[data-act]:active{opacity:.65;transform:scale(.97)}

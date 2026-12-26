@@ -6093,6 +6093,12 @@ document.addEventListener('click', e => {
     const hid = w.querySelector('[data-mk="icon"]'); if (hid) hid.value = el.dataset.k;
     return;
   }
+  if (act === 'home') {
+    /* v403: كلمة «مصاريفي» فوق = زرار بيرجّع للصفحة الرئيسية من أي شاشة */
+    try { closeAllSheets(); } catch(e){}
+    try { if (!drawer.hidden) closeDrawer(true); } catch(e){}
+    return go(homeRoute());
+  }
   if (act === 'goToday') return go('#/today');
   if (act === 'goExpenses') return go('#/expenses');
   if (act === 'goMaint') return go('#/maint');
