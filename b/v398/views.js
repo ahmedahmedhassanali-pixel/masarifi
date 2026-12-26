@@ -2907,6 +2907,11 @@ function expensesG(){
           <div class="exG-side v" data-act="openExpSeg" data-seg="var" role="button" tabindex="0">
             <i class="one-dot"></i><span>المتغيرة</span><b class="num">${money(D.vr)}</b><em class="num">${tot ? 100 - Math.round((Number(D.fx) || 0) / tot * 100) : 0}%</em>
           </div>
+          <div class="exG-mbar" data-act="goMaint" role="button" tabindex="0">
+            <span class="mbar-ic">${IC_WRENCH}</span>
+            <span class="mbar-t">الصيانة والزيوت</span>
+            <em class="mbar-c">\u2039</em>
+          </div>
         </div>
       </div>
       ${dayHeroHTML()}
@@ -4449,6 +4454,9 @@ function viewMaint(){
       </div>`;
     moneyBlock = moneyBlock.replace(/<\/div>$/, `<div class="mm-r"><span>العداد وقت الصيانة</span><b class="num">${money(Math.round(itOdo))} كم</b></div><div class="mm-r"><span>${dateLbl}</span><b class="num">${dateVal ? dmyy(dateVal) : '<span class="nodate">تاريخ غير مسجل</span>'}</b></div></div>`);
     if (memo) moneyBlock += `<div class="mc-memo"><span>ملاحظات</span>${esc(memo)}</div>`;
+    /* v396: مبلغ البار = متبقي احتياطي البند من نفس سلسلة البرنامج (كم × المعدل − المدفوع) */
+    const ckRes = carryMap[it.k] || {};
+    const resMoney = Math.round(((Number(ckRes.rem) || 0)) * 100) / 100;
     const srcC = srcOf(it.k);
     if (srcC) moneyBlock += `<div class="mc-memo"><span>التاجر</span>${esc(srcC.name)}</div>`;
     const mchC = mechOf(it.k);
@@ -4459,7 +4467,7 @@ function viewMaint(){
       : ((o.kmLeft < 0 ? '\u2212' : '') + money(Math.round(Math.abs(o.kmLeft))) + ' كم');
     return `<div class="mcard ${cls}${cardOpen(it.k) ? '' : ' collapsed'}">
         <div class="mc-head" data-act="toggleCard" data-k="${it.k}">
-          <div class="mc-nmwrap" data-act="editMaintItem" data-k="${it.k}"><div class="mc-nm"><span class="mc-ic">${itemIcon(it.k)}</span>${esc(itemName(it.k))}</div>${partsLine(it.k)}</div>
+          <div class="mc-nmwrap" data-act="editMaintItem" data-k="${it.k}"><div class="mc-nm"><span class="mc-ic">${itemIcon(it.k)}</span><span class="mc-nmtxt">${esc(itemName(it.k))}</span><b class="num mc-amt${resMoney < 0 ? ' neg' : ''}">${resMoney < 0 ? '\u2212' + money(-resMoney) : money(resMoney)}<i>ج.م</i></b></div>${partsLine(it.k)}</div>
           <span class="mc-lbl">المتبقي</span><b class="num sub-pr">${hdrKm}</b>
           <div class="mc-acts">
             <span class="mc-chev">${IC_CHEV}</span>
@@ -5975,6 +5983,7 @@ document.addEventListener('click', e => {
   }
   if (act === 'goToday') return go('#/today');
   if (act === 'goExpenses') return go('#/expenses');
+  if (act === 'goMaint') return go('#/maint');
   if (act === 'goResult') return go('#/result');
   if (act === 'addVar') return expAddSheet(el.dataset.only || '');
   if (act === 'expAddClose') { S.expAddOpen = false; S.expAdd = null; render(); return; }
