@@ -3280,6 +3280,21 @@ function maintLastSet(k, odo, date){
   if (!DB.settings.maintLast) DB.settings.maintLast = {};
   DB.settings.maintLast[k] = { odo: Number(odo) || 0, date: date || todayISO() };
 }
+/* v395: آخر قراءة عداد مسجلة — الأحدث بين آخر بند صيانة وآخر يوم في السجل */
+function lastOdoReading(){
+  let best = null;
+  const ds = (DB.days || []).filter(d => Number(d.end) > 0).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  if (ds.length) { const d = ds[ds.length-1]; best = { odo: Number(d.end) || 0, date: String(d.date || ''), src:'log' }; }
+  const ml = (DB.settings && DB.settings.maintLast) || {};
+  Object.keys(ml).forEach(k => {
+    const r = ml[k] || {};
+    const o = Number(r.odo) || 0;
+    if (!(o > 0)) return;
+    const dt = String(r.date || '');
+    if (!best || dt > best.date || (dt === best.date && o > best.odo)) best = { odo: o, date: dt, src:'maint' };
+  });
+  return best;
+}
 function itemName(k){
   const nm = ((DB.settings && DB.settings.maintNames) || {})[k];
   if (nm) return nm;
@@ -3675,6 +3690,7 @@ function maintEverySheet(){
 }
 function addMaintItemSheet(grp){
   const g0 = (grp === 'oils' ? 'oils' : 'maint');
+  const lastRd = lastOdoReading();
   return modal('بند صيانة جديد', `
       <div class="fsec">
         <div class="fsec-h">البيانات الأساسية</div>
@@ -3706,15 +3722,15 @@ function addMaintItemSheet(grp){
       <div class="fsec">
         <div class="fsec-h">عداد الكيلومتر <span class="fopt">اختياري</span></div>
         <div class="grid2">
-          <div class="field"><label>آخر كم</label><input class="input num-in" type="text" inputmode="numeric" data-mk="last" placeholder="\u2014"></div>
+          <div class="field"><label>آخر كم</label><input class="input num-in" type="text" inputmode="numeric" data-mk="last" value="${lastRd ? Math.round(lastRd.odo) : ''}" placeholder="\u2014"></div>
           <div class="field"><label>كل كم</label><input class="input num-in" type="text" inputmode="numeric" data-mk="km" placeholder="\u2014"></div>
         </div>
+        ${lastRd ? `<div class="fhint" style="margin:2px 4px 0">آخر قراءة مسجلة${lastRd.date ? ' \u00b7 ' + dmyy(lastRd.date) : ''} \u2014 عدّلها لو مشيت مسافة</div>` : ''}
       </div>
       <div class="fsec">
         <div class="fsec-h">التاريخ والملاحظات</div>
-        ${g0 === 'oils'
-          ? `<div class="field"><label>التاريخ</label>${dateFieldHTML('changeDate', todayISO())}</div>`
-          : `<div class="field"><label>التاريخ</label><input class="input locked" readonly value="${dmy(todayISO())}"><div class="fhint" style="margin:4px 4px 0">بيتسجل أوتوماتيك بتاريخ النهاردة</div></div>`}
+        <div class="field"><label>التاريخ</label>${dateFieldHTML('changeDate', todayISO())}
+          <div class="fhint" style="margin:4px 4px 0">بيتسجل أوتوماتيك بتاريخ النهاردة — عدّله لو حابب</div></div>
         <div class="field" style="margin-bottom:0"><label>ملاحظات <span class="fopt">اختياري</span></label><input class="input" data-mk="memo" placeholder=""></div>
       </div>`, v => {
         const sel = String(v.part || '').split('|').map(x => x.trim()).filter(Boolean);
@@ -3728,7 +3744,8 @@ function addMaintItemSheet(grp){
         const laborRawNew = String(v.labor == null ? '' : v.labor).trim();
         if (!laborRawNew) { toast('اكتب المصناعية'); return false; }
         const laborNew = numv(laborRawNew) || 0;
-        const chRawNew = (g0 === 'oils') ? String(v.changeDate || '').trim() : todayISO();
+        /* v395: التاريخ بيتسجل لوحده (النهاردة افتراضي) وبيتعدل من التقويم */
+        const chRawNew = String(v.changeDate || '').trim() || todayISO();
         if (!/^\d{4}-\d{2}-\d{2}$/.test(chRawNew)) { toast('اختار التاريخ الأول'); return false; }
         const km = Number(v.km) || 0;
         /* لو الاسم لبند أساسي كان اتمسح: نرجّعه بدل ما نعمل بند مكرر */
@@ -3750,7 +3767,10 @@ function addMaintItemSheet(grp){
         if (v.src) { if (!DB.settings.maintSrc) DB.settings.maintSrc = {}; DB.settings.maintSrc[k] = v.src; }
         if (!DB.settings.maintEvery) DB.settings.maintEvery = {};
         DB.settings.maintEvery[k] = { km:km };
-        maintLastSet(k, odoNow(), chRawNew);
+        /* v395: العداد اللي في الخانة هو اللي بيتحفظ (متعبّي بآخر قراءة، وبيتعدل لو مشى مسافة) */
+        const lastRawNew = String(v.last == null ? '' : v.last).trim();
+        const lastValNew = lastRawNew ? (Number(lastRawNew.replace(/[^0-9.]/g, '')) || 0) : odoNow();
+        maintLastSet(k, lastValNew > 0 ? lastValNew : odoNow(), chRawNew);
         setItemAdded(k, chRawNew);
         if (!DB.settings.maintPrice) DB.settings.maintPrice = {};
         DB.settings.maintPrice[k] = Math.round(priceNew * 100) / 100;
