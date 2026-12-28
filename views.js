@@ -2918,9 +2918,12 @@ function expensesG(){
   const left = profit - tot;
   return `<div class="exG${(S.dayDate || S.expAddOpen) ? ' dayf-open' : ''}">
     <div class="exG-hero">
+      <div class="exG-pills">
+        <span class="exG-kpill">الأيام <b class="num">${money(r.count)}</b> · الكيلومترات <b class="num">${money(r.t.km)}</b> كم</span>
+        <span class="exG-dpill">${periodLabel()}</span>
+      </div>
       <div class="exG-top">
         <div class="exG-ringcol">
-          <span class="exG-per">${periodLabel()}</span>
           <div class="exG-ring" role="img" aria-label="صافي ربح الفترة والمتبقي">${ringHero(D.fx, D.vr, profit, left)}</div>
         </div>
         <div class="exG-left">

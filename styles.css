@@ -3110,3 +3110,14 @@ html[data-theme="dark"] .vx-ent .vx-plus{background:#22C55E!important;color:#061
 /* v403: «مصاريفي» في الهيدر زرار بيرجّع للصفحة الرئيسية */
 .appbar-brand[data-act]{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .appbar-brand[data-act]:active{opacity:.65;transform:scale(.97)}
+
+/* ============ v404: إجمالي الأيام والكيلومترات فوق الدائرة + التاريخ على الشمال فوق الكروت ============ */
+.exG-pills{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:0 0 4px}
+.exG-kpill{display:inline-flex;align-items:center;gap:4px;background:var(--card,#fff);border:1px solid #E3EDE8;border-radius:999px;padding:7px 13px;font-size:12px;font-weight:800;color:#136F54;white-space:nowrap;line-height:1;box-shadow:0 1px 2px rgba(19,111,84,.06)}
+.exG-kpill b{font-size:13px;font-weight:800;color:#0F5A45;letter-spacing:-.2px}
+.exG-dpill{display:inline-flex;align-items:center;background:#E8F3EE;border:1px solid #D5E8DF;border-radius:999px;padding:7px 12px;font-size:11.5px;font-weight:800;color:#136F54;white-space:nowrap;line-height:1}
+@media (max-width:360px){
+  .exG-kpill{font-size:11px;padding:6px 10px}
+  .exG-kpill b{font-size:12px}
+  .exG-dpill{font-size:10.5px;padding:6px 10px}
+}
