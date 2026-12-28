@@ -1,6 +1,6 @@
 /* مصاريفي وأوبر — الشاشات */
 const viewEl = document.getElementById('view');
-const S = { draft:null, seg:null, editingDay:null, openVar:[], perSide:null, calY:null, calM:null, logY:null, logM:null, logFrom:'', logTo:'' };
+const S = { draft:null, seg:null, editingDay:null, openVar:[], perSide:null, calY:null, calM:null, logY:null, logM:null, logFrom:'', logTo:'', datePanel:false };
 
 const TITLES = { today:'أوبر', log:'أوبر', expenses:'المصاريف', maint:'الصيانة والزيوت',
                  result:'النتيجة', rates:'معدلات التكلفة', debts:'الديون', backup:'نسخ احتياطي',
@@ -420,8 +420,9 @@ function render(){
     const hh = hd ? Math.round(hd.getBoundingClientRect().height) : 62;
     document.documentElement.style.setProperty('--hdr', (hh + 12) + 'px');
   } catch(e){}
+  if (route !== 'expenses') S.datePanel = false;
   try {
-    const lock = route === 'expenses';
+    const lock = route === 'expenses' && !S.datePanel;
     document.documentElement.classList.toggle('exp-lock', lock);
     document.body.classList.toggle('exp-lock', lock);
   } catch(e){}
@@ -2909,6 +2910,43 @@ try {
   }
 } catch(e) {}
 
+/* v406: لوحة الشهر — بتفتح تحت بادج التاريخ في نفس الشاشة (مش نافذة منبثقة ومش صفحة) */
+function datePanelHTML(){
+  const ms = workMonths();
+  const cur = monthIdxNow();
+  const per = periodGet();
+  const t = todayISO();
+  const endTxt = (per.to && String(per.to) < t) ? dmy(per.to) : 'النهاردة';
+  const rows = ms.map((m, i) => ({ i, start: String(m.start || '') })).reverse().map(o => {
+    const nm = o.i === cur ? 'الشهر الحالي' : ('شهر ' + monthLabel(o.start).replace(/\s+\d{4}$/, ''));
+    return `<button type="button" class="dp-row${o.i === cur ? ' on' : ''}" data-act="pickMonth" data-i="${o.i}">
+      <span>${nm}</span><b class="num">${dmy(o.start)}</b></button>`;
+  }).join('');
+  return `<div class="exG-dp">
+    <div class="dp-h">الشهر الحالي</div>
+    <div class="dp-range">من ${dmy(per.from)} لحد ${endTxt}</div>
+    <button type="button" class="dp-new" data-act="newMonth">ابدأ شهر جديد</button>
+    <div class="dp-h">الشهور السابقة</div>
+    <div class="dp-list">${rows}</div>
+  </div>`;
+}
+/* بدء شهر جديد: الشهر الحالي يقفل قبل النهاردة، وشهر جديد يبدأ من صفر — والقديم بيفضل في القائمة */
+function datePanelNewMonth(){
+  const ms = workMonths();
+  const last = ms[ms.length - 1];   /* الشهر الجديد بيبدأ بعد آخر شهر — مهما كان الشهر المفتوح */
+  const start = todayISO();
+  if (last && start <= String(last.start)) { toast('الشهر بيبدأ من ' + dmy(last.start)); return; }
+  if (last && !last.end) last.end = addDays(start, -1);
+  ms.push({ start: start, end: null });
+  ms.sort((a, b) => String(a.start) < String(b.start) ? -1 : 1);
+  DB.settings.months = ms;
+  DB.settings.monthIdx = ms.findIndex(m => String(m.start) === start);
+  if (!(DB.settings.monthIdx >= 0)) DB.settings.monthIdx = ms.length - 1;
+  saveDB();
+  S.datePanel = false;
+  render();
+  toast('شهر جديد من ' + dmy(start) + ' — الأرقام بدأت من صفر');
+}
 function expensesG(){
   const { D, tot, fix, vr } = expItemsSorted();
   const u = uberToday();
@@ -2916,12 +2954,17 @@ function expensesG(){
   const r = reportRange(per.from, per.to);
   const profit = Number(r.t.profit) || 0;
   const left = profit - tot;
-  return `<div class="exG${(S.dayDate || S.expAddOpen) ? ' dayf-open' : ''}">
+  const perEnd = monthRange(monthIdxNow()).to;
+  return `<div class="exG${(S.dayDate || S.expAddOpen) ? ' dayf-open' : ''}${S.datePanel ? ' dp-open' : ''}">
     <div class="exG-hero">
       <div class="exG-pills">
         <span class="exG-kpill">الأيام <b class="num">${money(r.count)}</b> · الكيلومترات <b class="num">${money(r.t.km)}</b> كم</span>
-        <span class="exG-dpill">${periodLabel()}</span>
+        <button type="button" class="exG-dpill${S.datePanel ? ' on' : ''}" data-act="datePanel" aria-expanded="${S.datePanel ? 'true' : 'false'}" aria-label="شهر الشغل">
+          <span class="dp-l">${perEnd ? dmy(perEnd) : 'النهاردة'} \u2190</span>
+          <b class="dp-d num">${dmy(per.from)}</b>
+        </button>
       </div>
+      ${S.datePanel ? datePanelHTML() : ''}
       <div class="exG-top">
         <div class="exG-ringcol">
           <div class="exG-ring" role="img" aria-label="صافي ربح الفترة والمتبقي">${ringHero(D.fx, D.vr, profit, left)}</div>
@@ -6345,6 +6388,19 @@ document.addEventListener('click', e => {
     const rng = { from: el.dataset.from, to: el.dataset.to };
     closeModal();
     return exportExcelNow(false, 'month', rng);
+  }
+  if (act === 'datePanel') { S.datePanel = !S.datePanel; render(); return; }
+  if (act === 'newMonth') { datePanelNewMonth(); return; }
+  if (act === 'pickMonth') {
+    const i = Number(el.dataset.i);
+    const ms = workMonths();
+    if (!(i >= 0 && i < ms.length)) return;
+    DB.settings.monthIdx = i;
+    saveDB({ noSnap:true });
+    S.datePanel = false;
+    render();
+    toast(i === ms.length - 1 ? 'الشهر الحالي' : 'فتحنا ' + monthLabel(ms[i].start));
+    return;
   }
   if (act === 'monthStep') {
     const ms = workMonths();

@@ -3115,11 +3115,11 @@ html[data-theme="dark"] .vx-ent .vx-plus{background:#22C55E!important;color:#061
 .exG-pills{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:0 0 4px}
 .exG-kpill{display:inline-flex;align-items:center;gap:4px;background:var(--card,#fff);border:1px solid #E3EDE8;border-radius:999px;padding:7px 13px;font-size:12px;font-weight:800;color:#136F54;white-space:nowrap;line-height:1;box-shadow:0 1px 2px rgba(19,111,84,.06)}
 .exG-kpill b{font-size:13px;font-weight:800;color:#0F5A45;letter-spacing:-.2px}
-.exG-dpill{display:inline-flex;align-items:center;background:#E8F3EE;border:1px solid #D5E8DF;border-radius:999px;padding:7px 12px;font-size:11.5px;font-weight:800;color:#136F54;white-space:nowrap;line-height:1}
+.exG-dpill{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;background:#fff;border:1.5px solid #136F54;border-radius:14px;padding:5px 12px;font-family:inherit;white-space:nowrap;line-height:1.2;cursor:pointer}
 @media (max-width:360px){
   .exG-kpill{font-size:11px;padding:6px 10px}
   .exG-kpill b{font-size:12px}
-  .exG-dpill{font-size:10.5px;padding:6px 10px}
+  .exG-dpill{padding:5px 9px}
 }
 
 /* ============ v405: النسبة «100%» كانت بتتقص برّه بار «إجمالي المصاريف» على الموبايل ============ */
@@ -3136,3 +3136,23 @@ html[data-theme="dark"] .vx-ent .vx-plus{background:#22C55E!important;color:#061
   .exG-left .exG-side.tot b{font-size:12px}
   .exG-left .exG-side.tot em{font-size:8px}
 }
+
+/* ============ v406: بادج التاريخ زرار بيفتح لوحة الشهر تحتيه في نفس الشاشة ============ */
+.exG-dpill .dp-l{font-size:9.5px;font-weight:800;color:#5C6D77}
+.exG-dpill .dp-d{font-size:12.5px;font-weight:800;color:#0F5A45;letter-spacing:-.2px}
+.exG-dpill.on{background:#EAF3EF}
+.exG-dpill:active{transform:scale(.98)}
+.exG-dp{width:100%;box-sizing:border-box;background:var(--card,#fff);border:1px solid #E6EDEA;border-radius:18px;padding:11px 14px 8px;box-shadow:0 6px 18px rgba(18,33,28,.06)}
+.dp-h{font-size:10.5px;font-weight:800;color:#8FA3AA;margin:2px 0 3px}
+.dp-range{font-size:12.5px;font-weight:800;color:#12211C;margin:0 0 10px}
+.dp-new{width:100%;border:0;border-radius:12px;background:#136F54;color:#fff;font:inherit;font-size:13.5px;font-weight:800;padding:11px 0;cursor:pointer}
+.dp-new:active{transform:scale(.99)}
+.dp-list{margin-top:2px;max-height:34vh;overflow-y:auto;overflow-x:hidden}
+.dp-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:none;border:0;border-top:1px solid #EDF2F0;padding:10px 2px;font:inherit;font-size:12px;font-weight:800;color:#12211C;cursor:pointer;text-align:right;font-family:inherit}
+.dp-row:first-child{border-top:0}
+.dp-row.on,.dp-row.on b{color:#136F54}
+.dp-row b{font-size:11.5px;font-weight:800;color:#7A8A93}
+.dp-row:active{background:#F4F8F6}
+
+/* ============ v406: لوحة الشهر مفتوحة = الصفحة تتمدّد وتتسكرول عادي ============ */
+.exG.dp-open{height:auto;min-height:calc(100dvh - var(--hdr,74px))}
