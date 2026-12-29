@@ -756,7 +756,8 @@ function refreshLog(){ const b = document.getElementById('logBody'); if (b) b.in
 /* الاسم بيدل على النوع بس لو بيقولها صريح: «باقة» أو «جمعية». أي اسم تاني (نت/انترنت/…) ميتخمنش — النوع بيتحدد بإيده */
 const PKG_NAME_RE = /باق[ةه]/;
 /* v409: «علاج شهري» — بند متغير بمدة وتنبيه قبل ما يخلص بيومين */
-const MED_NAME_RE = /علاج\s*شهر[يى]/;
+/* v410: أي بند فيه كلمة «علاج» يبقى علاج شهري (مش لازم مكتوب «شهري») */
+const MED_NAME_RE = /علاج/;
 function fixKind(f){
   const k = f && f.kind;
   if (k === 'jam' || k === 'pkg' || k === 'plain') return k;
@@ -5859,7 +5860,8 @@ document.addEventListener('click', e => {
     if (fixKind(f0) === 'pkg') {
       if (!f0.pkg || typeof f0.pkg !== 'object') f0.pkg = {};
       if (on && !wasPaid) {
-        f0.pkg._prevLast = String(f0.pkg.last || '');
+        /* v410: ما نمسحش تاريخ قديم متسجل قبل كده */
+        if (typeof f0.pkg._prevLast !== 'string') f0.pkg._prevLast = String(f0.pkg.last || '');
         f0.pkg.last = pickISO;
       } else if (on && wasPaid) {
         f0.pkg.last = pickISO;
@@ -5889,7 +5891,9 @@ document.addEventListener('click', e => {
     const f0 = DB.fixed.find(x => x.id === el.dataset.id);
     if (!f0) return;
     if (!f0.pkg || typeof f0.pkg !== 'object') f0.pkg = {};
-    f0.pkg._prevLast = String(f0.pkg.last || '');
+    /* v410: التاريخ القديم يتسجل مرة واحدة بس — دوسة «دفعت» تانية ما تمسحوش، عشان «مدفعتش» ترجع صح */
+    const wasPaidP = fixedPaid(f0, monthKeyNow());
+    if (!wasPaidP && typeof f0.pkg._prevLast !== 'string') f0.pkg._prevLast = String(f0.pkg.last || '');
     f0.pkg.last = todayISO();
     setFixedPaid(f0, monthKeyNow(), true);
     saveDB(); toast('تم ✓'); render(); keepExpSoon();
