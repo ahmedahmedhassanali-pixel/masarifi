@@ -278,6 +278,68 @@ function purchGroupSheet(){
   const mwG = document.getElementById('modalWrap');
   if (mwG) mwG._baseTotal = tot;
 }
+
+/* ================= v409: علاج شهري ================= */
+function isMed(v){ if (!v) return false; if (v.med && Number(v.med.dur) > 0) return true; return MED_NAME_RE.test(String(v.name || '')); }
+function medOf(v){
+  if (!isMed(v)) return null;
+  const m = v.med || {};
+  const dur = Number(m.dur) > 0 ? Number(m.dur) : 30;
+  const unit = m.unit === 'm' ? 'm' : 'd';
+  const last = /^\d{4}-\d{2}-\d{2}$/.test(String(m.last || '')) ? String(m.last) : '';
+  return { dur: dur, unit: unit, last: last };
+}
+function medDays(v){ const m = medOf(v); if (!m) return null; return m.unit === 'm' ? Math.round(Number(m.dur) * 30) : Math.round(Number(m.dur)); }
+function medEnd(v){
+  const m = medOf(v); if (!m || !m.last) return '';
+  const d = new Date(m.last + 'T00:00:00'); if (isNaN(d)) return '';
+  d.setDate(d.getDate() + medDays(v));
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function medLeft(v){
+  const e = medEnd(v); if (!e) return null;
+  const t = new Date(todayISO() + 'T00:00:00'), d = new Date(e + 'T00:00:00');
+  return Math.round((d - t) / 86400000);
+}
+function medSub(v){
+  const m = medOf(v); if (!m) return '';
+  if (!m.last) return 'حدّد آخر دفعة';
+  const n = medLeft(v);
+  if (n === null) return 'حدّد آخر دفعة';
+  if (n < 0) { const k = Math.abs(n); return 'خلص من ' + (k === 1 ? 'يوم' : k === 2 ? 'يومين' : k + ' أيام') + ' · اشتري تاني'; }
+  if (n === 0) return 'هيخلص النهاردة · اشتري تاني';
+  if (n === 1) return 'هيخلص بكرة · اشتري تاني';
+  if (n === 2) return 'هيخلص بعد يومين · اشتري تاني';
+  return 'باقي ' + n + ' يوم · بيخلص ' + dmy(medEnd(v));
+}
+function medBoxHTML(v){
+  const m = medOf(v), end = medEnd(v);
+  const opts = [['30', '30 يوم'], ['60', '60 يوم'], ['90', '90 يوم'], ['3m', '3 شهور']];
+  const cur = m.unit === 'm' ? (Number(m.dur) + 'm') : String(Number(m.dur));
+  return `<div class="med-box">
+    <div class="med-name"><s>اسم العلاج</s>
+      <div class="med-nrow">
+        <input class="input med-in" id="medName" type="text" autocomplete="off" value="${esc(String(v.name || ''))}" placeholder="اكتب اسم الدوا">
+        <button class="fxc-p two" type="button" data-act="medRename" data-id="${esc(v.id)}">حفظ</button>
+      </div>
+    </div>
+    <div class="fxc-ln"><s>المدة</s><div class="ctl"><div class="fxc-seg">${opts.map(o => `<button type="button" class="${o[0] === cur ? 'on' : ''}" data-act="medDur" data-id="${esc(v.id)}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div></div></div>
+    <div class="med-line"><span>${esc(medSub(v))}</span>${end ? `<b class="num">${dmy(end)}</b>` : ''}</div>
+    <button class="btn med-pay" type="button" data-act="medPaid" data-id="${esc(v.id)}">دفعت — ابدأ المدة من جديد</button>
+  </div>`;
+}
+function medPay(v){
+  if (!v) return;
+  if (!v.med) v.med = { dur: 30, unit: 'd', last: '' };
+  if (!(Number(v.med.dur) > 0)) v.med.dur = 30;
+  if (v.med.unit !== 'm') v.med.unit = 'd';
+  v.med.last = todayISO();
+  saveDB();
+  try { ntfSchedulePhone(); } catch(e){}
+  render();
+  try { refreshExp(); } catch(e){}
+}
+
 function purchSheet(id, fromList){
   const v0 = DB.variable.find(x => x.id === id);
   if (!v0) return;
@@ -693,6 +755,8 @@ function refreshLog(){ const b = document.getElementById('logBody'); if (b) b.in
 /* الباقة بتتعرف من الاسم (باقة / نت / انترنت / واي فاي / داتا)، وأي بند ممكن يتحدد نوعه من شيت التعديل */
 /* الاسم بيدل على النوع بس لو بيقولها صريح: «باقة» أو «جمعية». أي اسم تاني (نت/انترنت/…) ميتخمنش — النوع بيتحدد بإيده */
 const PKG_NAME_RE = /باق[ةه]/;
+/* v409: «علاج شهري» — بند متغير بمدة وتنبيه قبل ما يخلص بيومين */
+const MED_NAME_RE = /علاج\s*شهر[يى]/;
 function fixKind(f){
   const k = f && f.kind;
   if (k === 'jam' || k === 'pkg' || k === 'plain') return k;
@@ -1134,20 +1198,21 @@ function varMiniCard(it){
   const rid = it.act === 'purchGroup' ? 'grp' : (it.id || '');
   const open = S.varOpen === rid;
   /* v376: مفيش تاريخ على الكارت — بس عدد البنود أو علامة تذكير */
-  let sub = '';
+  let sub = '', medDue = false;
   if (it.act === 'purchGroup') { const n0 = purchItemsAll().length; sub = n0 + (n0 === 1 ? ' بند' : ' بنود'); }
   else {
     const v = (DB.variable || []).filter(x => x.id === it.id)[0];
     const n = (v && Array.isArray(v.items)) ? v.items.length : 0;
     const rem = (DB.reminders || {})['v:' + it.id];
-    if (n > 1) sub = n + ' بنود';
+    if (isMed(v)) { sub = medSub(v); const ml = medLeft(v); medDue = (ml !== null && ml <= 2); }
+    else if (n > 1) sub = n + ' بنود';
     else if (rem && rem.on && rem.date) sub = 'تذكير';
   }
   return `<div class="fxc-mini var${open ? ' on' : ''}" data-act="varOpen" data-id="${esc(rid)}" role="button">
       <div class="m-top"><span class="m-nm">${esc(it.name)}</span>
         ${it.act === 'purchGroup' ? '' : expEdBtn('varEditOpen', it.id || '', 'm-ed')}</div>
       <b class="m-am num">${money(Number(it.amount) || 0)} <i>ج.م</i></b>
-      ${sub ? `<span class="m-st off">${esc(sub)}</span>` : ''}
+      ${sub ? `<span class="m-st ${medDue ? 'warn' : 'off'}">${esc(sub)}</span>` : ''}
     </div>`;
 }
 function varDetailsHTML(it){
@@ -1188,7 +1253,7 @@ function varDetailsHTML(it){
   /* v377: وقت التعديل بيبان الفورم بس — أبسط وأنضف */
   if (ed) return `<div class="fxc-card vx-card">${head}${varEditHTML(v)}</div>`;
   /* عرض: المبلغ + الإضافة + البنود */
-  return `<div class="fxc-card vx-card">${head}${rows.join('')}${addRow}${list}</div>`;
+  return `<div class="fxc-card vx-card">${head}${rows.join('')}${isMed(v) ? medBoxHTML(v) : ''}${addRow}${list}</div>`;
 
 }
 /* شيت المصاريف في الشكل الجديد (صفحة واحدة): تابات ثابتة/متغيرة وقايمة بنود */
@@ -2775,13 +2840,25 @@ function ntfAlerts(){
     else return;
     out.push({ key: 'fx:' + f.id, id: f.id, kind: kd, mk: mk, name: f.name, amt: amt, txt: txt, lvl: lvl, ord: ord, due: dueCur });
   });
+  /* v409: العلاج الشهري في التنبيهات */
+  (DB.variable || []).forEach(v => {
+    if (!isMed(v)) return;
+    const e = medEnd(v); if (!e) return;
+    const dl = medLeft(v); if (dl === null || dl > 2) return;
+    let txt = '', lvl = 'amber', ord = 2;
+    if (dl < 0) { const k = Math.abs(dl); txt = 'خلص من ' + (k === 1 ? 'يوم' : k === 2 ? 'يومين' : k + ' أيام') + ' — اشتري تاني'; lvl = 'red'; ord = 0; }
+    else if (dl === 0) { txt = 'هيخلص النهاردة — اشتري تاني'; lvl = 'red'; ord = 1; }
+    else if (dl === 1) { txt = 'هيخلص بكرة — اشتري تاني'; }
+    else { txt = 'هيخلص بعد يومين — اشتري تاني'; }
+    out.push({ key: 'med:' + v.id, id: v.id, kind: 'med', name: String(v.name || 'علاج شهري'), amt: varEntryIn(v, null, null), txt: txt, lvl: lvl, ord: ord, due: e });
+  });
   /* v389: الترتيب بميعاد الدفع — الأقدم فات الأول، وبعده النهاردة، وبعده الجاي */
   out.sort((a, b) => (String(a.due) < String(b.due) ? -1 : String(a.due) > String(b.due) ? 1 : 0) || (b.amt - a.amt));
   return out;
 }
 function ntfGroups(){
   const al = ntfAlerts();
-  return { pkg: al.filter(a => a.kind === 'pkg'), fx: al.filter(a => a.kind !== 'pkg'), all: al };
+  return { pkg: al.filter(a => a.kind === 'pkg'), med: al.filter(a => a.kind === 'med'), fx: al.filter(a => a.kind !== 'pkg' && a.kind !== 'med'), all: al };
 }
 /* v390: حالة إشعارات الموبايل + تحذير أحمر لو مش شغالة */
 function ntfState(){
@@ -2797,7 +2874,7 @@ function ntfWarnList(){
   const st = ntfState();
   if (!st) return [];
   const out = [];
-  if (!st.perm || !st.notif) out.push({ t: 'الإشعارات مقفولة للتطبيق — مش هيوصلك أي تنبيه على الموبايل', act: 'ntfOpenSettings', b: 'افتح الإعدادات' });
+  if (!st.perm || !st.notif) out.push({ t: 'الإشعارات مقفولة للتطبيق — مش هيوصلك أي تنبيه على الموبايل', act: 'ntfAsk', b: 'فعّل الإشعارات' });
   else if (st.channel === 0) out.push({ t: 'قناة إشعارات مصاريفي متقفلة — مش هيوصلك تنبيه', act: 'ntfOpenSettings', b: 'افتح الإعدادات' });
   if (!st.exact) out.push({ t: 'المنبهات والتذكيرات مش مسموحة — التنبيه ممكن يتأخر', act: 'ntfOpenAlarm', b: 'اسمح بالمنبهات' });
   if (st.selftest === 'failed') out.push({ t: 'جرّبنا نبعت إشعار ومجاش — الإشعارات مش بتوصل', act: 'ntfOpenSettings', b: 'افتح الإعدادات' });
@@ -2829,6 +2906,7 @@ function ntfPanelHTML(){
       <div class="ntf-panel-b">
         ${ntfWarnHTML()}
         ${sec('الباقات اللي هتخلص', g.pkg, 'ntfOpen', 'افتح الباقة')}
+        ${sec('العلاج الشهري', g.med, 'ntfMedPaid', 'دفعت')}
         ${sec('ميعاد دفع كل بند', g.fx, 'ntfPaid', 'علّمها مدفوعة')}
         ${g.all.length ? '' : '<div class="ntf-empty">مفيش تنبيهات دلوقتي</div>'}
       </div>
@@ -2886,6 +2964,14 @@ function ntfPhoneList(){
     const nx = fixNextPay(f);
     push('fx-' + f.id, nm, 'القسط مستحق النهاردة — ' + amtTxt, ntfAt(nx, 9));
     push('fxb-' + f.id, nm, 'القسط بكرة — ' + amtTxt, ntfAt(ntfShift(nx, -1), 20));
+  });
+  /* v409: العلاج الشهري — تنبيه قبل ما يخلص بيومين الساعة 9 */
+  (DB.variable || []).forEach(v => {
+    if (!isMed(v)) return;
+    const e = medEnd(v); if (!e) return;
+    const a = varEntryIn(v, null, null);
+    const amtTxt2 = a ? ' — ' + money(a) + ' ج.م' : '';
+    push('med-' + v.id, String(v.name || 'علاج شهري'), 'هيخلص بعد يومين' + amtTxt2, ntfAt(ntfShift(e, -2), 9));
   });
   return out;
 }
@@ -5491,6 +5577,48 @@ document.addEventListener('click', e => {
   }
   if (act === 'ntfOpenAlarm') {
     try { if (window.AndroidNotify && window.AndroidNotify.openAlarmSettings) window.AndroidNotify.openAlarmSettings(); } catch(e){}
+    return;
+  }
+  if (act === 'ntfAsk') {
+    try { if (window.AndroidNotify && window.AndroidNotify.ask) { window.AndroidNotify.ask(); return; } } catch(e){}
+    try { if (window.AndroidNotify && window.AndroidNotify.openSettings) window.AndroidNotify.openSettings(); } catch(e){}
+    return;
+  }
+  if (act === 'medPaid') {
+    const v0 = (DB.variable || []).find(x => x.id === el.dataset.id);
+    if (!v0) return;
+    medPay(v0); toast('تمام — المدة بدأت من جديد'); return;
+  }
+  if (act === 'ntfMedPaid') {
+    const v1 = (DB.variable || []).find(x => x.id === el.dataset.id);
+    if (!v1) return;
+    medPay(v1); toast('تمام — المدة بدأت من جديد');
+    if (ntfAlerts().length) ntfOpenPanel(); else ntfClosePanel();
+    return;
+  }
+  if (act === 'medDur') {
+    const v2 = (DB.variable || []).find(x => x.id === el.dataset.id);
+    if (!v2) return;
+    const raw = String(el.dataset.v || '30');
+    const isM = raw === '3m';
+    if (!v2.med) v2.med = { dur: 30, unit: 'd', last: '' };
+    v2.med.dur = isM ? 3 : Number(raw) || 30;
+    v2.med.unit = isM ? 'm' : 'd';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v2.med.last || ''))) v2.med.last = todayISO();
+    saveDB(); try { ntfSchedulePhone(); } catch(e){}
+    render(); try { refreshExp(); } catch(e){}
+    return;
+  }
+  if (act === 'medRename') {
+    const v3 = (DB.variable || []).find(x => x.id === el.dataset.id);
+    if (!v3) return;
+    const inp = document.getElementById('medName');
+    const nm = inp ? String(inp.value || '').trim() : '';
+    if (!nm) { toast('اكتب اسم العلاج'); return; }
+    v3.name = nm;
+    if (!v3.med) v3.med = { dur: 30, unit: 'd', last: '' };
+    saveDB(); render(); try { refreshExp(); } catch(e){}
+    toast('اتحفظ');
     return;
   }
   if (act === 'ntfClose') { ntfClosePanel(); return; }

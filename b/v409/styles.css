@@ -3156,3 +3156,13 @@ html[data-theme="dark"] .vx-ent .vx-plus{background:#22C55E!important;color:#061
 
 /* ============ v406: لوحة الشهر مفتوحة = الصفحة تتمدّد وتتسكرول عادي ============ */
 .exG.dp-open{height:auto;min-height:calc(100dvh - var(--hdr,74px))}
+
+/* ================= v409: علاج شهري ================= */
+.med-box{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:16px;background:#F7FAF8}
+.med-name s{display:block;text-decoration:none;font-size:12.5px;font-weight:800;color:var(--muted);margin-bottom:6px}
+.med-nrow{display:flex;gap:8px;align-items:center}
+.med-in{flex:1 1 auto;min-width:0}
+.med-nrow .fxc-p{flex:none}
+.med-line{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:13px;font-weight:800;color:var(--green)}
+.med-line b{margin-inline-start:auto;font-size:12.5px;color:var(--muted);font-weight:800}
+.med-pay{width:100%;margin-top:11px}
