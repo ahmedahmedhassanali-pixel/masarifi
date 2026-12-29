@@ -280,7 +280,7 @@ function purchGroupSheet(){
 }
 
 /* ================= v409: علاج شهري ================= */
-function isMed(v){ if (!v) return false; if (v.med && Number(v.med.dur) > 0) return true; return MED_NAME_RE.test(String(v.name || '')); }
+function isMed(v){ return false; } /* v412: أحمد طلب إلغاء صندوق العلاج خالص — «علاج» بند عادي زي باقي البنود */
 function medOf(v){
   if (!isMed(v)) return null;
   const m = v.med || {};
