@@ -314,16 +314,17 @@ function medSub(v){
 }
 function medBoxHTML(v){
   const m = medOf(v), end = medEnd(v);
-  const opts = [['30', '30 يوم'], ['60', '60 يوم'], ['90', '90 يوم'], ['3m', '3 شهور']];
-  const cur = m.unit === 'm' ? (Number(m.dur) + 'm') : String(Number(m.dur));
   return `<div class="med-box">
     <div class="med-name"><s>اسم العلاج</s>
-      <div class="med-nrow">
-        <input class="input med-in" id="medName" type="text" autocomplete="off" value="${esc(String(v.name || ''))}" placeholder="اكتب اسم الدوا">
-        <button class="fxc-p two" type="button" data-act="medRename" data-id="${esc(v.id)}">حفظ</button>
-      </div>
+      <input class="input med-in" id="medName" type="text" autocomplete="off" value="${esc(String(v.name || ''))}" placeholder="اكتب اسم الدوا">
     </div>
-    <div class="fxc-ln"><s>المدة</s><div class="ctl"><div class="fxc-seg">${opts.map(o => `<button type="button" class="${o[0] === cur ? 'on' : ''}" data-act="medDur" data-id="${esc(v.id)}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div></div></div>
+    <div class="med-date"><s>تاريخ الشراء</s>
+      <input class="input med-in med-date-in" id="medDate" type="date" value="${m.last || todayISO()}" max="${todayISO()}">
+    </div>
+    <div class="med-dur"><s>المدة (أيام)</s>
+      <input class="input med-in med-dur-in" id="medDur" type="number" inputmode="numeric" min="1" max="3650" step="1" value="${medDays(v)}" placeholder="اكتب عدد الأيام">
+    </div>
+    <button class="btn ghost med-save" type="button" data-act="medSave" data-id="${esc(v.id)}">حفظ</button>
     <div class="med-line"><span>${esc(medSub(v))}</span>${end ? `<b class="num">${dmy(end)}</b>` : ''}</div>
     <button class="btn med-pay" type="button" data-act="medPaid" data-id="${esc(v.id)}">دفعت — ابدأ المدة من جديد</button>
   </div>`;
@@ -5597,28 +5598,24 @@ document.addEventListener('click', e => {
     if (ntfAlerts().length) ntfOpenPanel(); else ntfClosePanel();
     return;
   }
-  if (act === 'medDur') {
-    const v2 = (DB.variable || []).find(x => x.id === el.dataset.id);
-    if (!v2) return;
-    const raw = String(el.dataset.v || '30');
-    const isM = raw === '3m';
-    if (!v2.med) v2.med = { dur: 30, unit: 'd', last: '' };
-    v2.med.dur = isM ? 3 : Number(raw) || 30;
-    v2.med.unit = isM ? 'm' : 'd';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v2.med.last || ''))) v2.med.last = todayISO();
-    saveDB(); try { ntfSchedulePhone(); } catch(e){}
-    render(); try { refreshExp(); } catch(e){}
-    return;
-  }
-  if (act === 'medRename') {
+  if (act === 'medSave') {
     const v3 = (DB.variable || []).find(x => x.id === el.dataset.id);
     if (!v3) return;
-    const inp = document.getElementById('medName');
-    const nm = inp ? String(inp.value || '').trim() : '';
+    const nmIn = document.getElementById('medName');
+    const dtIn = document.getElementById('medDate');
+    const duIn = document.getElementById('medDur');
+    const nm = nmIn ? String(nmIn.value || '').trim() : '';
     if (!nm) { toast('اكتب اسم العلاج'); return; }
+    const n = Math.round(Number(String(duIn ? duIn.value : '').replace(/[^0-9]/g, '')));
+    if (!(n > 0)) { toast('اكتب عدد الأيام'); return; }
+    const dt = (dtIn && /^\d{4}-\d{2}-\d{2}$/.test(String(dtIn.value || ''))) ? String(dtIn.value) : todayISO();
     v3.name = nm;
     if (!v3.med) v3.med = { dur: 30, unit: 'd', last: '' };
-    saveDB(); render(); try { refreshExp(); } catch(e){}
+    v3.med.dur = Math.min(3650, n);
+    v3.med.unit = 'd';
+    v3.med.last = dt;
+    saveDB(); try { ntfSchedulePhone(); } catch(e){}
+    render(); try { refreshExp(); } catch(e){}
     toast('اتحفظ');
     return;
   }

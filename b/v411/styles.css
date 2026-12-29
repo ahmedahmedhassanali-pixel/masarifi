@@ -3175,3 +3175,12 @@ html[data-theme="dark"] .vx-ent .vx-plus{background:#22C55E!important;color:#061
 .day-hero .hero-profit .v{font-size:32px;letter-spacing:-1px}
 .day-hero .hero-profit .v .egp{font-size:13px;font-weight:800}
 .day-hero .hero-profit .k{font-size:12px;font-weight:800}
+
+/* ===== v411: العلاج — اسم + تاريخ شراء + مدة أيام بتتكتب بإيده ===== */
+.med-box .med-in{width:100%}
+.med-date,.med-dur{margin-top:10px}
+.med-date s,.med-dur s{display:block;text-decoration:none;font-size:12.5px;font-weight:800;color:var(--muted);margin-bottom:6px}
+.med-date-in,.med-dur-in{text-align:center;font-weight:800}
+.med-save{width:100%;margin-top:11px}
+/* v411: علامة + بتاعة تسجيل اليوم عند أوبر أكبر */
+.exG-hero>.day-hero .hero-add,.exG-hero .day-hero .hero-add{width:34px;height:34px;font-size:23px;padding:0 0 2px;border-width:1.5px;vertical-align:middle;margin-inline-start:6px}
