@@ -4940,6 +4940,17 @@ function fuelOdoNow(){
   if (S.draft && S.draft.date === t && numv(S.draft.end) > 0) return numv(S.draft.end);
   return odoFromLog();
 }
+/* v414: آخر قراءة كيلومتر محفوظة — قراءة نفس يوم التفويلة لو موجودة، وإلا أحدث قراءة في السجل */
+function lastSavedOdo(iso){
+  const d = (DB.days || []).filter(x => x && x.date === iso && numv(x.end) > 0)[0];
+  if (d) return Math.round(numv(d.end));
+  if (S.draft && S.draft.date === iso) {
+    const dv = Math.round(numv(S.draft.end)) || 0;
+    if (dv > 0) return dv;
+  }
+  const ds = (DB.days || []).filter(x => x && Number(x.end) > 0).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  return ds.length ? Math.round(Number(ds[ds.length - 1].end)) || 0 : 0;
+}
 /* التفويلة بعدادها لوحدها: الرقم اللي بيتكتب عند كل تفويلة، مالوش علاقة بعداد أوبر ولا بسجل الأيام */
 /* عدّاد العربية: آخر قراءة مسجلة في السجل بعد آخر تفويلة */
 function fuelOdoSince(last){
@@ -4978,7 +4989,7 @@ function fuelRangeHTML(){
     return `<div class="fill-strip none">
       <div class="fs-mid">
         <span class="fs-lbl">عداد التفويلة</span>
-        <span class="fs-val"><b class="num">${lastNum ? money(lastNum) : ''}</b><i>كم</i></span>
+        <span class="fs-val"><b class="num">${lastNum ? money(lastNum) : '\u2014'}</b>${lastNum ? '<i>كم</i>' : ''}</span>
       </div>
       <div class="fs-bar-row"><span class="fs-bar"><i style="width:0%"></i></span>${btn}</div>
     </div>`;
@@ -5015,8 +5026,9 @@ function fillQuickModal(isoIn){
   const iso = isoIn || (S.draft && S.draft.date) || todayISO();
   const g1 = fuelFind(iso, 'gas1'), g2 = fuelFind(iso, 'gas2');
   const prev = fuelLastFill(iso);
-  /* العداد: أكبر قراءة اتكتبت في اليوم من تاريخ آخر تفويلة — مفيش خانة يدوية */
-  const auto = prev ? fuelOdoSince(prev) : fuelOdoNow();
+  /* v414: العداد بياخد آخر قراءة كيلومتر محفوظة أوتوماتيك — مفيش خانة كتابة.
+     لو مفيش أي قراءة محفوظة خالص، التفويلة تتسجل بالفلوس بس والشريط يفضل زي ما هو. */
+  const auto = lastSavedOdo(iso);
   const dist = (prev && auto > prev.odo) ? Math.round(auto - prev.odo) : 0;
   return modal('تفويلة', `
       ${gasPrevHTML(iso, dist ? ('المسافة ' + money(dist) + ' كم') : '')}
@@ -5027,11 +5039,13 @@ function fillQuickModal(isoIn){
         <label class="gp"><span class="gp-ic">${GAS_ICON.gas2}</span><span class="gp-n">تفويلة ٢</span>
           <input class="gp-num num" type="text" inputmode="decimal" data-mk="qg2" value="${g2 ? esc(g2.amount) : ''}" placeholder="0"><span class="gp-u">ج.م</span></label>
       </div>
-      <div class="fp-odo"><span class="fp-ol">العداد</span><b class="num">${money(auto || 0)} كم</b></div>`,
+      ${auto ? `<div class="fp-odo"><span class="fp-ol">آخر قراءة كيلومتر</span><b class="num">${money(auto)} كم</b></div>` : ''}`,
       v => {
         const a1 = Number(v.qg1) || 0, a2 = Number(v.qg2) || 0;
         if (!a1 && !a2) { toast('اكتب مبلغ التفويلة'); return false; }
-        const odo = Math.round(auto) || 0;
+        /* مفيش اختراع أرقام: القراءة بتتحفظ زي ما هي، ولو أقل من التفويلة اللي قبلها بنسيب التفويلة بالفلوس بس */
+        let odo = Math.round(auto) || 0;
+        if (prev && odo && odo < prev.odo) odo = 0;
         /* عدّاد كل صف بيفضل زي ما هو لو مبلغه مااتغيرش — كل تفويلة ليها رقمها */
         const keep1 = (g1 && (Number(g1.amount) || 0) === a1) ? fuelOdoOf(g1) : 0;
         const keep2 = (g2 && (Number(g2.amount) || 0) === a2) ? fuelOdoOf(g2) : 0;
@@ -5039,11 +5053,17 @@ function fillQuickModal(isoIn){
           const ex = fuelFind(iso, k);
           if (ex) { fuelDayApply(iso, -(Number(ex.amount) || 0)); DB.fuel = (DB.fuel || []).filter(x => x.id !== ex.id); }
         });
-        if (a1 > 0) DB.fuel.push({ id: uid('fl'), date: iso, amount: a1, kind: 'gas1', odo: keep1 || odo });
-        if (a2 > 0) DB.fuel.push({ id: uid('fl'), date: iso, amount: a2, kind: 'gas2', odo: keep2 || odo });
+        const put = (k, amt, keep) => {
+          const o = keep || odo;
+          const row = { id: uid('fl'), date: iso, amount: amt, kind: k };
+          if (o > 0) row.odo = o;
+          DB.fuel.push(row);
+        };
+        if (a1 > 0) put('gas1', a1, keep1);
+        if (a2 > 0) put('gas2', a2, keep2);
         fuelDayApply(iso, a1 + a2);
         saveDB(); render();
-        toast(odo ? 'اتسجلت \u2713' : 'اتسجلت · اكتب عداد نهاية اليوم يبدأ العد');
+        toast('اتسجلت \u2713');
       }, 'تم');
 }
 /* كارت «آخر تفويلة» اللي جوه شيت التفويلة — بيتغيّر مع التاريخ */
