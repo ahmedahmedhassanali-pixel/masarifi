@@ -973,7 +973,7 @@ function fxcJamBody(f){
 function fxcPkgBody(f){
   const ed = S.fixEdit === f.id; /* v370: التعديل بالقلم بس */
   const dur = pkgDur(f), last = pkgLast(f), end = pkgEnd(f), rem = pkgRem(f);
-  const st = fixedPaid(f, todayISO().slice(0, 7)) ? { txt: paidTxt(f), cls: ' ok' } : pkgLabelFor(f);
+  const st = fixedPaid(f, paidMonthNow()) ? { txt: paidTxt(f), cls: ' ok' } : pkgLabelFor(f);
   const remOpts = [['d1', 'قبل يوم'], ['d2', 'قبل يومين'], ['d0', 'يوم الخلاص']];
   return `<div class="fxc-hd">
       <span class="fxc-ic">${expIconSvg(f.icon || expIconKey(f.name), 18)}</span>
@@ -1007,12 +1007,17 @@ document.addEventListener('change', function(e){
   } catch(err) {}
 }, true);
 /* v393: «مدفوع ✓ · 26/12» — تاريخ التعليم جنب الكلمة */
+/* v415: «مدفوع» بتتقرأ من نفس الشهر اللي بنحفظ فيه — شهر الشغل المفتوح، مش شهر التقويم */
+function paidMonthNow(){
+  const mk = String(monthKeyNow() || '');
+  return /^\d{4}-\d{2}$/.test(mk) ? mk : todayISO().slice(0, 7);
+}
 function paidShort(iso){
   const s = String(iso || '');
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.slice(8, 10) + '/' + s.slice(5, 7) : '';
 }
 function paidDateOf(f, mk){
-  const m = mk || todayISO().slice(0, 7);
+  const m = mk || paidMonthNow();
   const d = (f && f.paidDates && f.paidDates[m]) ? String(f.paidDates[m]) : '';
   return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
 }
@@ -1038,7 +1043,7 @@ function pkgLabelFor(f){
 function fixMiniStatus(f){
   const kd = fixKind(f);
   /* v392: أي بند متعلم مدفوع الشهر ده بيعرض «مدفوع ✓» — حتى الباقات (مش «هتخلص انهاردة») */
-  if (fixedPaid(f, todayISO().slice(0, 7))) return { txt: paidTxt(f), cls: ' ok' };
+  if (fixedPaid(f, paidMonthNow())) return { txt: paidTxt(f), cls: ' ok' };
   if (kd === 'plain') return { txt: 'يوم الدفع ' + fixPayDay(f), cls: ' off' };
   if (kd === 'jam') {
     const run = jamRun(f);
@@ -2854,13 +2859,30 @@ function ntfAlerts(){
     else { txt = 'هيخلص بعد يومين — اشتري تاني'; }
     out.push({ key: 'med:' + v.id, id: v.id, kind: 'med', name: String(v.name || 'علاج شهري'), amt: varEntryIn(v, null, null), txt: txt, lvl: lvl, ord: ord, due: e });
   });
+  /* v415: الزيوت اللي قربت تتغير — ماتور وفتيس بنفس المنطق (أقل من 1000 كم) */
+  try {
+    const dueO = maintDue();
+    maintItems().forEach(it => {
+      if (grpOfItem(it) !== 'oils') return;
+      const o = dueO.out[it.k] || {};
+      if (o.kmLeft === null || o.kmLeft === undefined) return;
+      if (o.kmLeft >= 1000) return;
+      const over = o.kmLeft < 0;
+      out.push({ key: 'mnt:' + it.k, id: it.k, kind: 'mnt', name: itemName(it.k), amt: 0,
+        txt: over ? ('عدّيت ' + money(-o.kmLeft) + ' كم') : ('فاضل ' + money(o.kmLeft) + ' كم'),
+        lvl: over ? 'red' : 'amber', ord: over ? 0 : 2, due: todayISO() });
+    });
+  } catch(e){}
   /* v389: الترتيب بميعاد الدفع — الأقدم فات الأول، وبعده النهاردة، وبعده الجاي */
   out.sort((a, b) => (String(a.due) < String(b.due) ? -1 : String(a.due) > String(b.due) ? 1 : 0) || (b.amt - a.amt));
   return out;
 }
 function ntfGroups(){
   const al = ntfAlerts();
-  return { pkg: al.filter(a => a.kind === 'pkg'), med: al.filter(a => a.kind === 'med'), fx: al.filter(a => a.kind !== 'pkg' && a.kind !== 'med'), all: al };
+  const isOil = a => a.kind === 'mnt';
+  return { pkg: al.filter(a => a.kind === 'pkg'), med: al.filter(a => a.kind === 'med'),
+           oil: al.filter(isOil),
+           fx: al.filter(a => a.kind !== 'pkg' && a.kind !== 'med' && !isOil(a)), all: al };
 }
 /* v390: حالة إشعارات الموبايل + تحذير أحمر لو مش شغالة */
 function ntfState(){
@@ -2909,6 +2931,7 @@ function ntfPanelHTML(){
         ${ntfWarnHTML()}
         ${sec('الباقات اللي هتخلص', g.pkg, 'ntfOpen', 'افتح الباقة')}
         ${sec('العلاج الشهري', g.med, 'ntfMedPaid', 'دفعت')}
+        ${sec('الزيوت اللي قربت تتغير', g.oil, 'ntfOil', 'غيرته')}
         ${sec('ميعاد دفع كل بند', g.fx, 'ntfPaid', 'علّمها مدفوعة')}
         ${g.all.length ? '' : '<div class="ntf-empty">مفيش تنبيهات دلوقتي</div>'}
       </div>
@@ -2938,12 +2961,35 @@ function ntfSyncBadge(){
   try { n = ntfAlerts().length; } catch(e) { n = 0; }
   if (n > 0) { b.textContent = String(n); b.hidden = false; } else { b.hidden = true; }
 }
+/* v415: الزيوت — إشعار لما المتبقي يقل عن 1000 كم، وبعدها كل 500 كم (ماتور وفتيس) */
+function oilNtfPhone(push){
+  try {
+    const dueO = maintDue();
+    const seen = (DB.settings.oilNtfSeen && typeof DB.settings.oilNtfSeen === 'object') ? DB.settings.oilNtfSeen : (DB.settings.oilNtfSeen = {});
+    let changed = false;
+    maintItems().forEach(it => {
+      if (grpOfItem(it) !== 'oils') return;
+      const o = dueO.out[it.k] || {};
+      if (o.kmLeft === null || o.kmLeft === undefined) return;
+      if (o.kmLeft >= 1000) { if (seen[it.k] !== undefined) { delete seen[it.k]; changed = true; } return; }
+      const bucket = Math.floor(o.kmLeft / 500);   /* 1000→1، 500→1؟ لا: 999→1، 499→0، سالب→-1… */
+      if (seen[it.k] === bucket) return;
+      seen[it.k] = bucket;
+      changed = true;
+      push('oil-' + it.k + '-' + bucket, 'غيّر ' + itemName(it.k),
+        (o.kmLeft >= 0 ? ('فاضل ' + money(o.kmLeft) + ' كم') : ('عدّيت ' + money(-o.kmLeft) + ' كم')),
+        Date.now() + 120000);
+    });
+    if (changed) { try { saveDB({ noSnap: true }); } catch(e){} }
+  } catch(e){}
+}
 /* إشعارات الموبايل: ميعاد كل واحد بالساعة — الأبلكيشن بيحوّلها لـAlarmManager */
 function ntfPhoneList(){
   const out = [];
   const now = Date.now();
   const mk = monthKeyNow();
   const push = (id, title, body, at) => { if (at && at > now + 60000) out.push({ id: id, title: title, body: body, at: at }); };
+  oilNtfPhone(push);
   (DB.fixed || []).forEach(f => {
     const kd = fixKind(f);
     const amt = Number(f.amount) || 0;
@@ -4885,6 +4931,16 @@ function viewResult(){
 /* ================= تفويلة الغاز: عداد العربية والمسافة ================= */
 /* التفويلة الواحدة = كل تفويلات اليوم (غاز ١/غاز ٢)، والعداد بيتسجل عليها */
 const FUEL_RANGE0 = 100;            /* المتوقع قبل ما يبقى عنده بيانات: ١٠٠ كم */
+/* v416: مسافة التفويلة من الفلوس — الفلوس ÷ سعر اللتر × كم للتر */
+const FUEL_PRICE0 = 15.5;
+const FUEL_KML0 = 10;
+function fuelPriceNow(){ const v = Number(DB.settings.fuelPrice); return v > 0 ? v : FUEL_PRICE0; }
+function fuelKmLNow(){ const v = Number(DB.settings.fuelKmL); return v > 0 ? v : FUEL_KML0; }
+function fuelExpectedKm(total){
+  const t = Number(total) || 0;
+  if (t <= 0) return FUEL_RANGE0;
+  return Math.max(1, Math.round(t / fuelPriceNow() * fuelKmLNow()));
+}
 function fuelOdoOf(f){ const v = numv(f && f.odo); return (v > 0) ? v : 0; }
 /* عدّاد العربية في تاريخ معيّن من سجل الأيام — للتفويلات القديمة اللي اتسجلت قبل الخانة دي */
 function fuelOdoGuess(date){
@@ -4972,8 +5028,8 @@ function fuelRangeState(){
   const now = fuelOdoSince(last);
   if (!now) return null;
   const km = Math.max(0, Math.round(now - last.odo));
-  /* المتوقع ثابت ١٠٠ كم — مفيش متوسط ولا حساب من التفويلات القديمة */
-  return { last: last, now: now, km: km, expected: FUEL_RANGE0 };
+  /* v416: المتوقع بيتحسب من فلوس آخر تفويلة (÷ سعر اللتر × كم للتر) */
+  return { last: last, now: now, km: km, expected: fuelExpectedKm(last.total) };
 }
 /* الشريط اللي في كارت أوبر: فاضل كام كم للتفويلة، واللون بيقول حالته */
 function fuelRangeHTML(){
@@ -5305,6 +5361,11 @@ function viewRates(){
       <div class="rate-row"><span>صيانة</span><input type="text" inputmode="decimal" value="${DB.settings.maint}" data-r="maint"></div>
       <div class="rate-row"><span>زيت فتيس</span><input type="text" inputmode="decimal" value="${DB.settings.gear}" data-r="gear"></div>
       <div class="rate-row"><span>زيت ماتور</span><input type="text" inputmode="decimal" value="${DB.settings.oil}" data-r="oil"></div>
+    </div>
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:4px">التفويلة</div>
+      <div class="rate-row"><span>سعر اللتر (ج.م)</span><input type="text" inputmode="decimal" value="${fuelPriceNow()}" data-r="fuelPrice"></div>
+      <div class="rate-row"><span>كم للتر</span><input type="text" inputmode="decimal" value="${fuelKmLNow()}" data-r="fuelKmL"></div>
     </div>
     <div class="card">
       <div style="font-weight:700;margin-bottom:6px">سعر البنزين القديم</div>
@@ -5645,6 +5706,10 @@ document.addEventListener('click', e => {
     ntfClosePanel();
     setTimeout(function(){ try { fixedSheet(id2); } catch(e){} }, 60);
     return;
+  }
+  if (act === 'ntfOil') {
+    ntfClosePanel();
+    return oilChangeSheet(el.dataset.id);
   }
   if (act === 'ntfOpen') {
     const id = el.dataset.id;
