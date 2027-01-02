@@ -210,7 +210,7 @@ function confirmSheet(title, yes){
 }
 /* شيت المشتريات: كل مرة بتنزل لوحدها بتاريخها */
 function purchFolder(){
-  const per = periodGet(); const ranged = !!(per.from && per.to);
+  const per = expPeriod(); const ranged = !!(per.from && per.to);
   const rows = (ranged ? DB.variable.filter(x => !x.date || (x.date >= per.from && x.date <= per.to)) : DB.variable)
     .filter(v => v.purch).slice().sort((a,b)=> (a.date||'') < (b.date||'') ? 1 : -1);
   const tot = Math.round(rows.reduce((a,v)=> a + (ranged ? varEntryIn(v, per.from, per.to) : varItemsTotal(v)), 0) * 100) / 100;
@@ -254,7 +254,7 @@ function purchLastDate(v){
   return ds.length ? ds[ds.length - 1] : '';
 }
 function purchGroupSheet(){
-  const per = periodGet();
+  const per = expPeriod();
   const list = purchItemsAll().slice().sort(varByOrd);
   const tot = Math.round(list.reduce((a, v) => a + varEntryIn(v, per.from, per.to), 0) * 100) / 100;
   const rows = list.map(v => {
@@ -968,7 +968,8 @@ function fxcJamBody(f){
     ${more}
     <div class="fxc-ln"><s>هتنتهي</s><div class="ctl"><b class="g">${jamMonthLabel(run.end || jamEndAuto(f))}</b>${jamHasAuto(f) ? `<b>· ${monthsWord(jamMonthsCount(f))}</b>` : ''}</div></div>
     ${ed ? fixInlineHTML(f) : ''}
-    <div class="fxc-ln"><s>الجاية</s><div class="ctl"><b>${fixDayText(fixNextPay(f))}</b></div></div>`;
+    <div class="fxc-ln"><s>الجاية</s><div class="ctl"><b>${fixDayText(fixNextPay(f))}</b></div></div>
+    <button class="fxc-pay renew" type="button" data-act="jamRenew" data-id="${esc(f.id)}">جددت</button>`;
 }
 function fxcPkgBody(f){
   const ed = S.fixEdit === f.id; /* v370: التعديل بالقلم بس */
@@ -985,7 +986,7 @@ function fxcPkgBody(f){
     <div class="fxc-ln"><s>آخر دفعة</s><div class="ctl">${ed ? `<button class="fxc-p two" type="button" data-act="pkgLast" data-id="${esc(f.id)}">${last ? dmy(last) : 'اختار التاريخ'}</button>` : `<b>${last ? dmy(last) : 'محددش'}</b>`}</div></div>
     ${end ? `<div class="fxc-ln"><s>تنتهي</s><div class="ctl"><b class="g">${dmy(end)}</b></div></div>` : ''}
     <div class="fxc-ln"><s>التذكير</s><div class="ctl">${ed ? `<div class="fxc-seg">${remOpts.map(o => `<button type="button" class="${o[0] === rem ? 'on' : ''}" data-act="pkgRem" data-id="${esc(f.id)}" data-r="${o[0]}">${o[1]}</button>`).join('')}</div>` : `<b>${(remOpts.filter(o => o[0] === rem)[0] || remOpts[0])[1]}</b>`}</div></div>
-    ${ed ? `<button class="fxc-pay" type="button" data-act="pkgPaidNow" data-id="${esc(f.id)}">دفعت</button>` : ''}
+    <button class="fxc-pay renew" type="button" data-act="pkgRenew" data-id="${esc(f.id)}">جددت</button>
     ${ed ? fixInlineHTML(f) : ''}`;
 }
 /* v367: الشكل (ب) — كروت مصغّرة اتنين في السطر، ودوسة على كارت تفتح تفاصيله تحتها */
@@ -1082,6 +1083,7 @@ function fixPayMenu(id){
       <i class="paym-dot"></i><span>لسه مدفعتهوش</span>
       <span class="paym-right">${paid ? '' : '<b class="paym-tk">✓</b>'}</span>
     </button>
+    ${(fixKind(f) === 'pkg' || fixKind(f) === 'jam') ? `<button class="fxc-pay renew" type="button" data-act="${fixKind(f) === 'pkg' ? 'pkgRenew' : 'jamRenew'}" data-id="${esc(f.id)}">جددت</button>` : ''}
   `, false, null, null);
   try { const w = document.getElementById('modalWrap'); if (w) w.classList.add('ntf-sheet'); } catch(e){}
 }
@@ -2069,11 +2071,11 @@ function expIconSvg(k, sz){
 
 /* ================= المصاريف ================= */
 function expPeriodTotal(){
-  const per = periodGet();
+  const per = expPeriod();
   const ranged = !!(per.from && per.to);   /* المصاريف بتتبع الشهر المختار في «اليوم» */
   return ranged ? (fixedIn(per.from, per.to) + varIn(per.from, per.to)) : (fixedTotal() + varTotal());
 }
-function monthKeyNow(){ const p = periodGet(); const d = (p && p.from) ? p.from : todayISO(); return String(d).slice(0,7); }
+function monthKeyNow(){ const p = expPeriod(); const d = (p && p.from) ? p.from : todayISO(); return String(d).slice(0,7); }
 function fixedPaid(f, mk){
   const list = Array.isArray(f.paidMonths) ? f.paidMonths : null;
   if (list) return list.indexOf(mk) >= 0;
@@ -2358,7 +2360,7 @@ function remCardHTML(){
 }
 
 function expData(){
-  const per = periodGet();
+  const per = expPeriod();
   const ranged = !!(per.from && per.to);
   const fx = ranged ? fixedIn(per.from, per.to) : fixedTotal();
   const vr = ranged ? varIn(per.from, per.to) : varTotal();
@@ -3084,8 +3086,9 @@ function datePanelNewMonth(){
 function expensesG(){
   const { D, tot, fix, vr } = expItemsSorted();
   const u = uberToday();
-  const per = periodGet();
-  const r = reportRange(per.from, per.to);
+  const per = periodGet();          /* شهر أوبر */
+  const eper = expPeriod();         /* شهر المصاريف الميلادي */
+  const r = reportRange(per.from, per.to, eper.from, eper.to);
   const profit = Number(r.t.profit) || 0;
   const left = profit - tot;
   const perEnd = monthRange(monthIdxNow()).to;
@@ -3588,7 +3591,7 @@ function maintPaidInFor(k, from, to){
 }
 /* مصناعية البند في الشهر المعروض (بتتحسب في شهر تاريخها بس) */
 function itemLaborMonth(k){
-  const per = periodGet();
+  const per = expPeriod();
   return (typeof maintLaborInFor === 'function') ? maintLaborInFor(k, per.from, per.to) : itemLabor(k);
 }
 /* سعر القطعة اللي بيكتبه في البند (إجباري في الشاشة) */
@@ -3827,7 +3830,7 @@ function oilFilterAmt(k){
   return isFinite(v) && v > 0 ? v : 0;
 }
 function oilFilterMonth(k){
-  const per = periodGet();
+  const per = expPeriod();
   return (typeof maintFilterInFor === 'function') ? maintFilterInFor(k || 'oil', per.from, per.to) : oilFilterAmt(k);
 }
 /* ملاحظة البند: من أحدث دفعة، أو ملاحظة محفوظة على البند نفسه */
@@ -4158,7 +4161,7 @@ function editMaintItemSheet(k){
         const chDate = chRaw;
         if (!DB.settings.maintChange) DB.settings.maintChange = {};
         if (chDate) DB.settings.maintChange[k] = chDate; else delete DB.settings.maintChange[k];
-        const chPer = chDate ? monthRangeForDate(chDate) : periodGet();
+        const chPer = chDate ? monthRangeForDate(chDate) : expPeriod();
         /* سعر القطعة والمصناعية إجباريين */
         const priceIn = (v.price === '' || v.price == null) ? 0 : (numv(v.price) || 0);
         if (!(priceIn > 0)) { toast('اكتب سعر القطعة'); return false; }
@@ -4445,7 +4448,7 @@ function maintPaymentsInFor(from, to){
   });
   return out;
 }
-function maintPaymentsIn(){ const per = periodGet(); return maintPaymentsInFor(per.from, per.to); }
+function maintPaymentsIn(){ const per = expPeriod(); return maintPaymentsInFor(per.from, per.to); }
 function isOilsItem(k){
   const it = maintItems().filter(x => x.k === k)[0];
   return !!(it && it.grp === 'oils');
@@ -4851,8 +4854,9 @@ function viewMaint(){
 /* نسخ صفحة النتيجة: ١ = كل بند في كارت لوحده · ٢ = كارت ملخص واحد متدرج · ٣ (الافتراضي) = كارت واحد من الربح للفرق بشريط نسب */
 const RES_VARIANT = (function(){ const v = (new URLSearchParams(location.search)).get('res'); return v === '1' ? 1 : (v === '2' ? 2 : 3); })();
 function viewResult(){
-  const per = periodGet();
-  const r = reportRange(per.from, per.to), t = r.t;
+  const per = periodGet();          /* شهر أوبر */
+  const eper = expPeriod();         /* شهر المصاريف الميلادي */
+  const r = reportRange(per.from, per.to, eper.from, eper.to), t = r.t;
   const diffCls = r.diff >= 0 ? 'pos' : 'neg';
   const hero = `
     <div class="res-hero res-hero-solo">
@@ -5966,6 +5970,27 @@ document.addEventListener('click', e => {
     S.fixEdit = el.dataset.id;
     render(); keepExpSoon();
     try { setTimeout(() => { const p0 = document.querySelector('.fxc-edit'); if (p0) p0.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 140); } catch (e) {}
+    return;
+  }
+  if (act === 'pkgRenew') {
+    /* v417: «جددت» ظاهر دايمًا — دفعة جديدة من النهاردة، والمبلغ في شهر المصاريف الميلادي */
+    const f0 = DB.fixed.find(x => x.id === el.dataset.id);
+    if (!f0) return;
+    if (!f0.pkg || typeof f0.pkg !== 'object') f0.pkg = {};
+    if (typeof f0.pkg._prevLast !== 'string') f0.pkg._prevLast = String(f0.pkg.last || '');
+    f0.pkg.last = todayISO();
+    setFixedPaid(f0, monthKeyNow(), true, todayISO());
+    try { closeModal(); } catch(e){}
+    saveDB(); toast('اتجددت ✓ · تبدأ من ' + dmy(todayISO())); render(); keepExpSoon();
+    return;
+  }
+  if (act === 'jamRenew') {
+    /* v417: «جددت» على الجمعية = دفعة الشهر ده */
+    const f0 = DB.fixed.find(x => x.id === el.dataset.id);
+    if (!f0) return;
+    setFixedPaid(f0, monthKeyNow(), true, todayISO());
+    try { closeModal(); } catch(e){}
+    saveDB(); toast('اتجددت ✓'); render(); keepExpSoon();
     return;
   }
   if (act === 'pkgPaidNow') {

@@ -379,7 +379,7 @@ function maintEstimateFor(from, to){
   out.total = Math.round((km * out.perKm + laborAll + filtAll) * 100) / 100;
   return out;
 }
-function maintEstimate(){ const p = periodGet(); return maintEstimateFor(p.from, p.to); }
+function maintEstimate(){ const p = expPeriod(); return maintEstimateFor(p.from, p.to); }
 /* كل شهر مستقل: الدفعة بتتحسب على شهرها بس — مفيش دفعة بتتحسب مرتين.
    اللي يفضل آخر الشهر (أو الزيادة) بيتحسب في الشهر اللي بعده بالترحيل. */
 function maintPaidFor(from, to){
@@ -417,7 +417,7 @@ function maintPaidFor(from, to){
   });
   return out;
 }
-function maintPaid(){ const p = periodGet(); return maintPaidFor(p.from, p.to); }
+function maintPaid(){ const p = expPeriod(); return maintPaidFor(p.from, p.to); }
 function report(){
   const t = dayTotals(DB.days);
   const fx = fixedTotal(), vr = varTotal();
@@ -553,21 +553,49 @@ function workMonthsIn(from, to){
   }
   return n;
 }
-function fixedIn(from, to){ return fixedTotal() * workMonthsIn(from, to); }
+/* v417: عدد الشهور الميلادية في الفترة (شهر المصاريف دايمًا شهر ميلادي واحد) */
+function calMonthsIn(from, to){
+  if (!from || !to) return 1;
+  const a = Number(String(from).slice(0,4)) * 12 + Number(String(from).slice(5,7));
+  const b = Number(String(to).slice(0,4)) * 12 + Number(String(to).slice(5,7));
+  return Math.max(1, b - a + 1);
+}
+/* v417: شهر المصاريف = الشهر الميلادي (يوم ١ لآخر يوم) — شهر أوبر لسه بإيده */
+function monthEndOf(iso){
+  const y = Number(String(iso).slice(0,4)), m = Number(String(iso).slice(5,7));
+  const dim = new Date(y, m, 0).getDate();
+  return String(iso).slice(0,8) + String(dim).padStart(2, '0');
+}
+function expPeriod(){
+  /* الشهر الحالي = الشهر الميلادي بتاع النهاردة. الشهور القديمة = الشهر الميلادي بتاع بدايتها */
+  const ms = workMonths();
+  const i = monthIdxNow();
+  const isLast = (i === ms.length - 1) || !ms.length;
+  const r = monthRange(i);
+  const ref = isLast ? todayISO() : ((r && r.from) ? r.from : todayISO());
+  const from = monthStartOf(ref);
+  return { from: from, to: monthEndOf(from) };
+}
+function fixedIn(from, to){ return fixedTotal() * calMonthsIn(from, to); }
 function varIn(from, to){
   const ms = workMonths();
   const firstStart = ms.length ? ms[0].start : '';
+  const firstCal = firstStart ? monthStartOf(firstStart) : '';
   return DB.variable.reduce((a, v) => {
     const dated = !!(v.date) || ((v.items || []).some(it => it.date));
-    if (!dated) return a + ((!from || from === firstStart) ? varItemsTotal(v) : 0);   /* بدون تاريخ: أول شهر بس */
+    /* v417: بدون تاريخ → أول شهر ميلادي بس */
+    if (!dated) return a + ((!from || monthStartOf(from) === firstCal) ? varItemsTotal(v) : 0);
     return a + varEntryIn(v, from, to);
   }, 0);
 }
 function undatedCount(){ return DB.variable.filter(v => !v.date).length; }
-function reportRange(from, to){
+function reportRange(from, to, eFrom, eTo){
   const days = DB.days.filter(d => (!from || d.date >= from) && (!to || d.date <= to));
   const t = dayTotals(days);
-  const fx = fixedIn(from, to), vr = varIn(from, to);
+  /* v417: أرقام أوبر من فترة أوبر، والمصاريف من شهر المصاريف الميلادي */
+  const eF = (eFrom === undefined || eFrom === null) ? from : eFrom;
+  const eT = (eTo === undefined || eTo === null) ? to : eTo;
+  const fx = fixedIn(eF, eT), vr = varIn(eF, eT);
   const expenses = fx + vr;
   return { t, fixed: fx, variable: vr, expenses, diff: t.profit - expenses,
            count: days.length, from, to, undated: undatedCount(),

@@ -3184,3 +3184,7 @@ html[data-theme="dark"] .vx-ent .vx-plus{background:#22C55E!important;color:#061
 .med-save{width:100%;margin-top:11px}
 /* v411: علامة + بتاعة تسجيل اليوم عند أوبر أكبر */
 .exG-hero>.day-hero .hero-add,.exG-hero .day-hero .hero-add{width:34px;height:34px;font-size:23px;padding:0 0 2px;border-width:1.5px;vertical-align:middle;margin-inline-start:6px}
+
+/* v417: زر «جددت» ظاهر دايمًا على الباقة والجمعية */
+.fxc-pay.renew{background:var(--green);color:#fff}
+.fxc-pay.renew:active{background:var(--green-dk)}
