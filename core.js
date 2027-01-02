@@ -505,20 +505,22 @@ function monthStartOf(iso){ return String(iso || todayISO()).slice(0,8) + '01'; 
 function ensureCurMonth(){
   const ms = workMonths();
   const t = todayISO();
-  const last = ms[ms.length - 1];
-  if (!last) return false;
-  const lastKey = String(last.start || '').slice(0, 7);
-  const nowKey = String(t).slice(0, 7);
+  if (!ms.length) return false;
   let added = false;
-  /* بنزوّد شهر جديد لوحده بس لو الشهر الأخير بدايته أول الشهر الميلادي (يعني اتزود تلقائي).
-     لو بدايته بإيده (زي ٣٠ نوفمبر) منلمسش حاجة — هو اللي بيقفل الشهر ويبدأ اللي بعده. */
-  if (nowKey > lastKey && String(last.start || '').slice(8,10) === '01') {
-    const st = nowKey + '-01';
-    if (!ms.some(m => String(m.start || '').slice(0, 7) === nowKey)) {
-      ms.push({ start: st, end: null });
-      DB.settings.months = ms;
-      added = true;
-    }
+  /* v420: الشهر بيقفل لوحده أول حد في الشهر الميلادي الجديد، واللي بعده (الاتنين) بيبدأ من صفر.
+     لو التطبيق اتفتح بعد يوم الحد بأيام، بيتلم كل اللي فات شهر ورا شهر. */
+  for (let guard = 0; guard < 60; guard++){
+    const last = ms[ms.length - 1];
+    const end = uberMonthEnd(last.start);
+    if (!(t > end)) break;
+    const st = addDays(end, 1);
+    if (ms.some(m => String(m.start || '') === st)) break;
+    if (!last.end) last.end = end;
+    ms.push({ start: st, end: null });
+    DB.settings.months = ms;
+    added = true;
+  }
+  if (added) {
     DB.settings.monthIdx = ms.length - 1;
     saveDB({ noSnap: true });
   }
@@ -560,6 +562,20 @@ function calMonthsIn(from, to){
   const b = Number(String(to).slice(0,4)) * 12 + Number(String(to).slice(5,7));
   return Math.max(1, b - a + 1);
 }
+/* v420: قاعدة شهر أوبر — بيخلص أول يوم حد (الأحد) في الشهر الميلادي اللي بعد شهر بدايته،
+   والشهر الجديد بيبدأ الاتنين اللي بعده. مثال: ديسمبر ٢٠٢٦ يخلص الأحد ٣ يناير ٢٠٢٧، وينتهي عند ٤ يناير. */
+function firstSundayOfMonth(iso){
+  const y = Number(String(iso).slice(0,4)), m = Number(String(iso).slice(5,7));
+  const dow = new Date(y, m - 1, 1).getDay();   /* 0 = الأحد */
+  const day = 1 + ((7 - dow) % 7);
+  return y + '-' + String(m).padStart(2,'0') + '-' + String(day).padStart(2,'0');
+}
+function uberMonthEnd(startISO){
+  const y = Number(String(startISO).slice(0,4)), m = Number(String(startISO).slice(5,7));
+  const ny = (m === 12) ? y + 1 : y, nm = (m === 12) ? 1 : m + 1;
+  return firstSundayOfMonth(ny + '-' + String(nm).padStart(2,'0') + '-01');
+}
+function uberNextStart(startISO){ return addDays(uberMonthEnd(startISO), 1); }
 /* v417: شهر المصاريف = الشهر الميلادي (يوم ١ لآخر يوم) — شهر أوبر لسه بإيده */
 function monthEndOf(iso){
   const y = Number(String(iso).slice(0,4)), m = Number(String(iso).slice(5,7));
